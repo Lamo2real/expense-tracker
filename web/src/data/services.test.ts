@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { createCatalogue, searchBrands, searchServices, serviceById, services, type Entry } from "./services";
+import { createCatalogue, guides, searchBrands, searchServices, serviceById, services, type Entry } from "./services";
 
 const burgers = "burger,hamburgare,snabbmat,fast food";
 const small = createCatalogue([
@@ -33,6 +33,21 @@ test.each(["Netflx", "netfliix", "ntflix", "netlfix", "nwtflix", "netflixx"])("%
 test("accents do not matter, and a double id is one company with all its words", () => {
   for (const q of ["hemkop", "HEMKÖP", "livsmedel", "mataffar"]) expect(found(q), q).toEqual(["hemkop"]);
   expect(small.byId.get("hemkop")?.name).toBe("Hemköp");
+});
+
+test("words that very many names share do not decide alone, and a statement's shop comes before how it was paid", () => {
+  const shops = createCatalogue([
+    ["tinder", "Tinder", "fun", "tinder.com", "love,dejting"],
+    ["cafe", "Café Kaka", "food", "example.com", "coffee,kaffe"],
+    ["airbnb", "Airbnb", "transport", "airbnb.com", "resa"],
+    ["paypal", "PayPal", "other", "paypal.com", ""],
+  ]);
+  const names = (q: string) => shops.search(q).map((s) => s.id);
+  expect(names("love coffee")).toEqual(["cafe"]);
+  expect(names("scale ai")).toEqual([]);
+  expect(names("cheap kaffe")).toEqual(["cafe"]);
+  expect(names("kaffebutik")).toEqual(["cafe"]);
+  expect(names("paypal *cafe kaka")).toEqual(["cafe", "paypal"]);
 });
 
 test("only other spellings of the name count as aliases", () => {
@@ -71,6 +86,76 @@ test.each([
   ["ai", ["chatgpt", "claude", "gemini"]],
 ])("%s finds them all", (q, wanted) => expect(ids(q, 30)).toEqual(expect.arrayContaining(wanted)));
 
+test.each([
+  // Statement text, brand plus a place or another plain word
+  ["apple.com/bill", ["apple", "icloud", "applemusic"]], ["paypal *steam", ["steam", "paypal"]], ["subway lund", ["subway"]],
+  ["ICA Malmborgs", ["ica"]], ["kfc sverige", ["kfc"]], ["netflix premium", ["netflix"]], ["burger king meny", ["burgerking"]],
+  ["Claude by Anthropic", ["claude"]], ["Telia Företag", ["telia"]], ["mitt friskis", ["friskissvettis"]], ["Notion Calendar", ["notion"]],
+  // Meaning
+  ["falafel", ["foodora", "ubereats", "wolt", "boltfood"]], ["cigaretter", ["pressbyran", "7eleven"]],
+  ["donuts", ["espressohouse", "waynescoffee", "pressbyran"]], ["busskort", ["sl", "vasttrafik", "skanetrafiken", "ul"]],
+  ["vattenkokare", ["elgiganten", "ikea", "clasohlson"]], ["ai kodning", ["claude", "cursor", "github", "lovable"]],
+  ["lön", ["fortnox", "bokio", "visma"]], ["akne", ["cerave", "larocheposay"]], ["barberare", ["bokadirekt", "cutters"]],
+  // Companies in a town first, then those all over the country
+  ["taxi malmö", ["uber", "bolt"]], ["gym umeå", ["iksu", "sats", "nordicwellness"]], ["bio umeå", ["filmstaden"]],
+  // Typing mistakes, also in words
+  ["västraffik", ["vasttrafik"]], ["resturang", ["thefork", "foodora"]], ["hambrugare", ["mcdonalds", "maxburgers", "burgerking"]],
+  ["piza", ["dominos", "pizzahut"]], ["electricty", ["vattenfall", "eon"]], ["ikae", ["ikea"]],
+  // Everyday words
+  ["ägg", ["ica", "coop", "willys"]], ["tofu", ["ica", "coop", "willys"]], ["dim sum", ["pongbuffe", "foodora"]], ["lakan", ["ikea", "jysk"]],
+  ["vantar", ["hm", "stadium"]], ["hårtork", ["dyson", "elgiganten"]], ["speglar", ["ikea", "jysk"]], ["kablar", ["kjell", "clasohlson"]], ["nycklar", ["yalehome", "airkey"]],
+  ["hard drive", ["sandisk", "samsung", "elgiganten"]], ["blomsterbud", ["interflora"]], ["ansiktsmask", ["kicks", "lyko", "normal"]],
+  ["ungdomsbiljett", ["sl", "vasttrafik", "skanetrafiken"]], ["epa", ["biltema", "okq8", "circlek"]], ["risktvåan", ["trafikverket"]],
+  ["övningskörning", ["trafikverket", "korkortonline"]], ["bankapp", ["swedbank", "nordea", "seb", "revolut"]], ["hyresrätt", ["qasa"]],
+  // Work and school
+  ["skolarbete", ["quizlet", "chatgpt", "studentlitteratur"]], ["ssl cert", ["cloudflare", "loopia"]], ["webhook", ["zapier", "n8n"]],
+  ["stockbilder", ["shutterstock", "istock"]], ["löneprogram", ["fortnox", "bokio", "visma"]], ["arbetsgivaravgift", ["skatteverket"]],
+  ["ai verktyg", ["chatgpt", "claude", "gemini"]], ["ai app", ["chatgpt", "claude", "gemini"]],
+  // Filler words, glued endings, and two words that share no company
+  ["cheap burgers", ["mcdonalds", "maxburgers", "burgerking"]], ["hamburgerrestaurang", ["mcdonalds", "maxburgers", "burgerking"]],
+  ["tasty burgers", ["mcdonalds", "maxburgers", "burgerking"]], ["musikapp", ["spotify", "applemusic"]],
+  ["klarna*spotify", ["spotify", "klarna"]], ["google *youtube", ["youtubepremium"]],
+  // Compound words, and words that begin like others
+  ["grillkorv", ["sibylla", "ica"]], ["cykellås", ["biltema", "sportson"]], ["hyra cykel", ["lime", "voi", "donkeyrepublic"]], ["sovsäck", ["naturkompaniet", "xxl"]],
+  ["trans", ["rfsl", "taimi", "her"]], ["bra", ["lindex", "hunkemoller"]], ["mus", ["logitech", "razer"]], ["mattor", ["rugvista", "ikea"]], ["mc", ["mcdonalds", "ducati"]],
+  ["lån", ["swedbank", "nordea", "lendo", "zmarta"]], ["pr", ["meltwater"]], ["ps5", ["playstationplus", "webhallen", "elgiganten"]],
+  // Phrases
+  ["late night food", ["mcdonalds", "foodora", "7eleven"]], ["gym plus", ["sats", "nordicwellness"]], ["send money abroad", ["wise", "revolut"]],
+  ["suicide hotline", ["mind", "suicidezero", "bris"]], ["summer job", ["ledigajobb", "arbetsformedlingen"]], ["indisk restaurang", ["indiangarden", "foodora"]],
+  ["bygga hemsida", ["wix", "squarespace", "webflow"]], ["pokemonkort värde", ["collectr", "tcgplayer"]],
+])("%s finds them among the first", (q, wanted) => expect(ids(q, 8)).toEqual(expect.arrayContaining(wanted)));
+
+test.each([
+  ["dator", "apple"], ["lås", "yalehome"], ["säng", "ikea"], ["vin", "systembolaget"], ["Di", "di"], ["x", "xpremium"], ["wa", "whatsapp"],
+  ["maccen", "mcdonalds"], ["poké", "hawaiipoke"], ["dagbladet", "svd"], ["loppia", "loopia"], ["vatt", "vattenfall"], ["chat", "chatgpt"],
+  ["app store", "apple"], ["apple köp", "apple"], ["airkey app", "airkey"], ["gsm taxi", "greensm"], ["cgpt", "chatgpt"], ["udemi", "udemy"],
+  ["sl student", "sl"], ["chicken", "kfc"], ["sushi", "sushiyama"], ["dating app", "tinder"], ["stream anime", "crunchyroll"], ["edge", "edge"],
+  ["pub umeå", "rexumea"], ["umebuss", "umealokaltrafik"], ["lund c", "skanetrafiken"], ["tågkompaniet", "vy"], ["rizzo", "neye"],
+  ["AMZN Mktp", "amazon"], ["UBR* PENDING", "uber"], ["ICA NARA MOLLAN", "ica"], ["grön sm", "greensm"], ["hallån", "hallon"], ["bokning.com", "bookingcom"],
+  ["skype", "teams"], ["outlook", "outlook"], ["teams premium", "teams"], ["posten", "postnord"], ["voice", "elevenlabs"], ["barcelona", "barcelona"], ["svea", "svea"],
+  ["folkbladet", "folkbladetvasterbotten"], ["taxi umeå", "umeataxi"], ["umeå simhall", "navetumea"], ["båt till gotland", "destinationgotland"],
+  ["buss till flygplatsen", "flygbussarna"], ["tåg till köpenhamn", "oresundstag"], ["night bus", "sl"], ["shopify email", "shopify"], ["goland", "jetbrains"],
+  ["route 53", "aws"], ["identifiera mynt", "coinsnap"], ["ultimate custom night", "fivenightsatfreddys"], ["barnbidrag", "forsakringskassan"],
+  ["microsoft forms", "microsoft365"], ["adobe bridge", "adobecreativecloud"], ["hyra lager", "shurgard"], ["hyra skidor", "skistar"],
+  ["kalender", "googlecalendar"], ["projekt", "trello"], ["tenta", "quizlet"], ["flightradar", "flightradar24"], ["elektronik", "elgiganten"], ["skrivare", "hp"], ["tax", "skatteverket"], ["cystem", "systembolaget"],
+])("%s starts with %s", (q, id) => expect(ids(q)[0]).toBe(id));
+
+test.each([
+  ["dator", ["tinder", "hinge"]], ["lås", ["storytel", "bookbeat"]], ["säng", ["yousician", "smule"]], ["poker", ["sushiyama", "hawaiipoke"]],
+  ["abort", ["photoroom", "moises"]], ["cat food", ["kitkat"]], ["orca", ["capture"]], ["swix", ["swish", "tinder"]], ["h&m", ["hemkop"]],
+  ["fylm.ai", ["airbnb", "airalo"]], ["napkin ai", ["airbnb", "airalo"]], ["peace & love", ["tinder", "hinge"]], ["love street vintage", ["tinder"]],
+  ["surf & turf", ["telia", "tele2"]], ["lords mobile", ["apple", "telia"]], ["rent camera", ["sssb", "hsb"]], ["hyra skidor", ["sssb", "qasa"]],
+  ["guns of glory", ["callofduty", "leagueoflegends"]], ["ring light", ["ring", "pandora"]], ["company email", ["kjell"]], ["maria black", ["mariacasino", "inkclub"]],
+  ["trans", ["sats", "nordicwellness"]], ["mattor", ["gauth", "wolframalpha"]], ["goland", ["legoland"]], ["noir", ["nordea", "nordvpn"]], ["ICA NARA MOLLAN", ["jallajalla"]],
+  ["UBR* PENDING", ["pendla"]], ["klarna*asos", ["appleads", "appsflyer"]], ["malmö fbc", ["skanetrafiken", "sj"]], ["taxi umeå", ["taxistockholm"]], ["taxi malmö", ["taxistockholm"]],
+  ["the past within", ["kungsornen", "barilla"]], ["google ai pro", ["sas", "ryanair"]], ["the fork", ["strepsils", "forklift"]], ["teams phone", ["spond", "apple"]],
+])("%s does not show unrelated companies", (q, wrong) => expect(ids(q, 40).filter((id) => wrong.includes(id))).toEqual([]));
+
+test("no search word is explained twice", () => {
+  const searches = guides.flatMap(([words]) => words.split(","));
+  expect(searches.filter((word, i) => searches.indexOf(word) !== i)).toEqual([]);
+});
+
 /** Width and height of a WebP file, or null when it is something else. */
 function webpSize(file: Uint8Array): [number, number] | null {
   const text = (from: number, to: number) => String.fromCharCode(...file.subarray(from, to));
@@ -106,7 +191,7 @@ test("every company has a real 144 by 144 WebP logo, and no logo is left over", 
   expect(wanted.filter((file) => !have.has(file)), "companies without a logo").toEqual([]);
   expect(files.filter((file) => !known.has(file)), "files without a company").toEqual([]);
   expect(files.filter((file) => String(webpSize(readFileSync(new URL(file, folder)))) !== "144,144"), "not 144x144 WebP").toEqual([]);
-});
+}, 60_000); // reads thousands of files
 
 // The live search.
 const answer = (body: object, status = 200) =>

@@ -37,7 +37,7 @@ const insurance: Entry[] = [
   ["visionsakassa", "A-kassan Vision", "insurance", "akassanvision.se", "visions a-kassa,vision,sktf,a-kassa,akassa,a kassa,akasa,arbetslöshetskassa,arbetslöshet,arbetslös,unemployment insurance,unemployment fund,medlemsavgift,inkomstförsäkring,försäkring,insurance,jobb"],
   ["byggnadsakassa", "Byggnads a-kassa", "insurance", "byggnadsakassa.se", "byggnads,bygg a-kassa,a-kassa,akassa,a kassa,akasa,arbetslöshetskassa,arbetslöshet,arbetslös,unemployment insurance,unemployment fund,medlemsavgift,inkomstförsäkring,försäkring,insurance,jobb"],
   ["transportakassa", "Transports a-kassa", "insurance", "transportsakassa.se", "transport,transportarbetarnas a-kassa,chaufför,a-kassa,akassa,a kassa,akasa,arbetslöshetskassa,arbetslöshet,arbetslös,unemployment insurance,unemployment fund,medlemsavgift,inkomstförsäkring,försäkring,insurance,jobb"],
-  ["smakassa", "Småföretagarnas a-kassa", "insurance", "smakassa.se", "småa,smakassan,småföretagarna,egenföretagare,företagare,self employed,a-kassa,akassa,a kassa,akasa,arbetslöshetskassa,arbetslöshet,arbetslös,unemployment insurance,unemployment fund,medlemsavgift,inkomstförsäkring,försäkring,insurance,jobb,småföretagarnas,arbete,work"],
+  ["smakassa", "Småföretagarnas a-kassa", "insurance", "smakassa.se", "småa,småa-kassan,smås a-kassa,småas a-kassa,egenföretagarnas a-kassa,smakassan,småföretagarna,egenföretagare,företagare,self employed,a-kassa,akassa,a kassa,akasa,arbetslöshetskassa,arbetslöshet,arbetslös,unemployment insurance,unemployment fund,medlemsavgift,inkomstförsäkring,försäkring,insurance,jobb,småföretagarnas,arbete,work"],
   ["sekosakassa", "Sekos a-kassa", "insurance", "sekosakassa.se", "seko,a-kassa,akassa,a kassa,akasa,arbetslöshetskassa,arbetslöshet,arbetslös,unemployment insurance,unemployment fund,medlemsavgift,inkomstförsäkring,försäkring,insurance,jobb"],
   ["stsakassa", "STs a-kassa", "insurance", "stsakassa.se", "st,st a-kassa,statstjänstemän,statligt anställda,a-kassa,akassa,a kassa,akasa,arbetslöshetskassa,arbetslöshet,arbetslös,unemployment insurance,unemployment fund,medlemsavgift,inkomstförsäkring,försäkring,insurance,jobb"],
   ["ledarnasakassa", "Ledarnas a-kassa", "insurance", "ledarnasakassa.se", "ledarna,chef,a-kassa,akassa,a kassa,akasa,arbetslöshetskassa,arbetslöshet,arbetslös,unemployment insurance,unemployment fund,medlemsavgift,inkomstförsäkring,försäkring,insurance,jobb"],
@@ -193,6 +193,15 @@ const insurance: Entry[] = [
   ["hallandsnation", "Hallands Nation", "other", "hallandsnation.se", "hallands,lund,studentlund,nation,nationer,studentnation,student nation,nationskort,nationsavgift,medlemsavgift,terminsavgift,student,studenter,klubb,studentliv"],
   ["kristianstadsnation", "Kristianstads Nation", "other", "krnation.se", "krischan,krischansta,lund,studentlund,nation,nationer,studentnation,student nation,nationskort,nationsavgift,medlemsavgift,terminsavgift,student,studenter,klubb,studentliv"],
   ["wermlandsnation", "Wermlands Nation", "other", "wermlandsnation.se", "wermlands,värmlands nation,lund,studentlund,nation,nationer,studentnation,student nation,nationskort,nationsavgift,medlemsavgift,terminsavgift,student,studenter,klubb,studentliv"],
+
+  // Found missing by searching, less well known
+  ["soderbergpartners", "Söderberg & Partners", "insurance", "soderbergpartners.se", "söderberg och partners,soderberg partners,söderberg partners,söderbergs,tjänstepension,pension,försäkringsmäklare,sjukvårdsförsäkring,företagsförsäkring,fonder,sparande"],
+  ["svenskhandel", "Svensk Handel", "other", "svenskhandel.se", "svenskhandel,svensk handel medlem,arbetsgivarorganisation,employer organisation,branschorganisation,butik,retail,medlemsavgift,företag"],
+  ["svenskatecknare", "Svenska Tecknare", "other", "svenskatecknare.se", "svenska tecknarna,tecknare,illustratör,illustrator,grafisk designer,serietecknare,fackförbund,medlemsavgift,medlemskap"],
+  ["seniordays", "SeniorDays", "other", "seniordays.com", "senior days,seniorday,seniorrabatt,senior discount,pensionär,pensionärsrabatt,pensioner,rabatt,rabattkod,discount,mecenat"],
+  ["hiscox", "Hiscox", "insurance", "hiscox.com", "hiscoks,hiskox,företagsförsäkring,business insurance,ansvarsförsäkring,liability insurance,konsult"],
+  ["tco", "TCO", "other", "tco.se", "tjänstemännens centralorganisation,facket,fack,fackförbund,facklig,union,trade union"],
+  ["saco", "Saco", "other", "saco.se", "saco studentråd,sacos,sveriges akademikers centralorganisation,sveriges akademiker,fackförbund,fack,facket,studentmedlem,union,trade union,lönesök,akademiker"],
 ];
 
 export default insurance;

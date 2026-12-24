@@ -5,7 +5,10 @@ import type { Category } from "../../lib/types";
 const FEW = 5; // with fewer good hits than this in the catalogue, ask the live search too
 const WAIT_MS = 350;
 
-/** Hits from the catalogue at once. When they are few, more companies follow in `live`, to be shown below them. */
+/**
+ * Hits from the catalogue at once. When they are few, more companies follow in `live`,
+ * to be shown below them. Only one with exactly the name that was typed goes first in `found`.
+ */
 export function useCompanies(query: string, kinds: Category[]): { found: Service[]; live: Service[] } {
   const q = query.trim();
   const found = useMemo(() => searchServices(q, kinds), [q, kinds.join()]);
@@ -27,7 +30,15 @@ export function useCompanies(query: string, kinds: Category[]): { found: Service
     };
   }, [q, ask]);
 
-  return { found, live: ask ? live.filter((s) => !found.includes(s)) : [] };
+  return useMemo(() => joinLive(q, found, ask ? live : []), [q, found, ask, live]);
+}
+
+/** Puts a live company before the catalogue when only it has exactly the typed name. */
+export function joinLive(query: string, found: Service[], live: Service[]): { found: Service[]; live: Service[] } {
+  const exact = (s: Service) => compact(s.name) === compact(query);
+  const more = live.filter((s) => !found.includes(s));
+  const first = found.some(exact) ? undefined : more.find(exact);
+  return first ? { found: [first, ...found], live: more.filter((s) => s !== first) } : { found, live: more };
 }
 
 const BEST = 6;
