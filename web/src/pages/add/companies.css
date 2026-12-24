@@ -1,0 +1,3 @@
+/* Scrolls on its own, so a long list never pushes the rest of the form away. The padding keeps focus rings whole. */
+.companies-found { display: grid; gap: var(--s4); max-height: min(360px, 45dvh); margin: -5px; padding: 5px; overflow-y: auto; overscroll-behavior: contain; }
+.companies-found section { display: grid; gap: var(--s2); }

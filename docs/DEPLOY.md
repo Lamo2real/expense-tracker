@@ -1,0 +1,128 @@
+# Deploy
+
+After the one-time setup, every push to `main` deploys by itself. No AWS keys are stored in GitHub: each run gets a short-lived role
+that only the `main` branch of this repository can use.
+
+## One-time setup
+
+You need admin access to the AWS account, Terraform 1.11 or later, the AWS CLI and the GitHub CLI (`gh`), both signed in.
+Run everything from the root of the repository. Region: `eu-north-1`.
+
+### 1. Create the state bucket and the deploy role
+
+```sh
+aws iam list-open-id-connect-providers
+```
+
+If the list has `token.actions.githubusercontent.com`, it is reused and never changed. If not, add
+`-var create_oidc_provider=true` to the `apply` below, and to every later one.
+
+```sh
+terraform -chdir=infra/bootstrap init
+terraform -chdir=infra/bootstrap apply
+```
+
+In a fork, also set `-var github_subject=...`. Take the `sub_claim_prefix` from
+`gh api repos/OWNER/REPO/actions/oidc/customization/sub` and add `:ref:refs/heads/main`.
+
+### 2. Move the bootstrap state into the bucket
+
+So that it does not live on one computer only. Git ignores the file this creates.
+
+```sh
+cat > infra/bootstrap/backend_override.tf <<EOF
+terraform {
+  backend "s3" {
+    bucket       = "$(terraform -chdir=infra/bootstrap output -raw state_bucket)"
+    key          = "bootstrap/terraform.tfstate"
+    region       = "eu-north-1"
+    use_lockfile = true
+  }
+}
+EOF
+terraform -chdir=infra/bootstrap init -migrate-state
+rm infra/bootstrap/terraform.tfstate*
+```
+
+Delete the local files only after Terraform says the move succeeded.
+
+### 3. Tell GitHub which account to use
+
+```sh
+aws sts get-caller-identity --query Account --output text | gh secret set AWS_ACCOUNT_ID
+```
+
+It is a secret and not a variable because the logs of a public repository are public, and GitHub hides secrets in them.
+
+Optional:
+
+| Name | Kind | What |
+| --- | --- | --- |
+| `ALARM_EMAIL` | secret | Gets alarms. AWS sends a link to confirm. |
+| `MONTHLY_BUDGET_USD` | variable | Warns when the whole AWS account is heading above this. Needs `ALARM_EMAIL`. |
+| `DOMAIN_NAME` | variable | Your own domain, see below. |
+| `CERTIFICATE_ARN` | secret | The certificate for that domain. |
+
+Set them with `gh secret set NAME` (it asks for the value) or `gh variable set NAME`.
+
+Anyone who can push to `main` can deploy, so protect it: GitHub > Settings > Rules > Rulesets, require a pull request and the checks
+`web`, `backend` and `terraform`.
+
+### 4. Deploy
+
+Merge to `main`, or start it by hand: `gh workflow run deploy.yml`. The first run takes several minutes. Then show the address:
+
+```sh
+terraform -chdir=infra/app init -backend-config="bucket=$(terraform -chdir=infra/bootstrap output -raw state_bucket)"
+terraform -chdir=infra/app output -raw url
+```
+
+### 5. Turn on email
+
+Kolla sends sign-in codes and invites from a Gmail account. Use one made for this, not your private one.
+
+1. Sign in to that account and turn on 2-Step Verification: <https://myaccount.google.com/signinoptions/two-step-verification>
+2. Open <https://myaccount.google.com/apppasswords>, write `Kolla` as the name and choose **Create**.
+3. Keep the window with the 16 letters open. Google shows them only once.
+4. Run this and answer the three questions:
+
+```sh
+scripts/set-secrets.sh
+```
+
+Typing is hidden, and the values never reach the shell history, the process list or a file. They are stored encrypted in SSM Parameter
+Store. Run it again to change one; press Enter to keep the others. A change works within five minutes, without a deploy.
+
+Now open the site and sign in with the owner's email. That creates the owner.
+
+If Google says app passwords are not available, 2-Step Verification is off, uses only security keys, or a company manages the account.
+Changing the Google password removes all app passwords: make a new one and run the script again.
+
+### 6. The Mac and Windows apps
+
+Nothing to do. The first deploy starts the workflow `Desktop apps`, which reads the site's address and builds it into the apps. They end
+up at `/downloads/Kolla.dmg` and `/downloads/Kolla-Setup.exe`, usually within half an hour.
+
+They are built again when something in `desktop/` changes, when the site gets a new address, and on the next deploy if the last build
+failed. To start a build by hand: `gh workflow run desktop.yml`.
+
+## Your own domain
+
+Do this before people join: passkeys and installed apps belong to one address and do not follow to a new one.
+
+1. Request a certificate for the domain in ACM, in region **us-east-1**, and wait until it is issued.
+2. Set `DOMAIN_NAME` and `CERTIFICATE_ARN`, then run the deploy.
+3. Point the domain's DNS (CNAME or alias) at `terraform -chdir=infra/app output -raw distribution_domain`, then run the deploy again.
+   The first of the two runs fails its smoke test, because the domain does not lead anywhere yet.
+
+The second run also starts new desktop apps for the new address. People who installed the old ones must download them again.
+
+## When something is wrong
+
+- **A bad release:** revert the commit on `main`. That deploys the version before it.
+- **Test a site by hand:** `scripts/smoke.sh https://<site>`
+- **Read the API's log:** `aws logs tail /aws/lambda/kolla-api --since 1h --region eu-north-1`
+- **`AccessDenied` in a deploy:** `infra/app` uses something new. Add that one permission in `infra/bootstrap/deploy_role.tf` and apply
+  it by hand; the deploy role cannot change its own permissions.
+- **Lost data:** the table can be restored to any second of the last 35 days (DynamoDB > Backups > Point-in-time recovery).
+- The deploy role cannot delete the table or the secrets. Only an admin can.

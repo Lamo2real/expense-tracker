@@ -1,0 +1,219 @@
+import type { ComponentChildren } from "preact";
+import { useEffect, useState } from "preact/hooks";
+import { api } from "../lib/api";
+import { categoryName, money, month as monthName } from "../lib/format";
+import { state } from "../lib/store";
+import type { Category, State } from "../lib/types";
+import { Button, Empty, Icon } from "../ui";
+import { addOpen } from "./add/open";
+import { Chart } from "./stats/Chart";
+import { t } from "./stats/copy";
+import { bars, change, type Filter, type Kind, normalMonth, periodTotal, ranked } from "./stats/logic";
+import { More } from "./stats/More";
+import "./Stats.css";
+
+const FIRST_YEAR = 2000;
+const SHORT_LIST = 6;
+
+const upperFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** The current year is already in the store. Other years are fetched, and again after every change. */
+function useYear(now: State, year: number) {
+  const [fetched, setFetched] = useState(now);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const isNow = year === now.overview.year;
+
+  useEffect(() => {
+    setFailed(false);
+    if (isNow) return setFetched(now);
+    let stale = false;
+    api.get<State>(`/api/state?year=${year}`).then(
+      (data) => { if (!stale) setFetched(data); },
+      () => { if (!stale) setFailed(true); },
+    );
+    return () => { stale = true; };
+  }, [now, year, attempt]);
+
+  const data = isNow ? now : fetched; // the year before stays on screen while the next one loads
+  const waiting = data.overview.year !== year;
+  return { data, waiting: waiting && !failed, failed: waiting && failed, retry: () => setAttempt(attempt + 1) };
+}
+
+function Figure({ title, value, note, main }: { title: string; value: string; note: string; main?: boolean }) {
+  return (
+    <section class={main ? "stats-figure stats-figure-main" : "stats-figure"} aria-live={main ? "polite" : undefined}>
+      <h2>{title}</h2>
+      <p class="stats-amount" style={{ "--chars": Math.max(value.length, 9) }}>{value}</p>
+      <p class="stats-note">{note}</p>
+    </section>
+  );
+}
+
+function Select<T extends string>({ label, value, options, onChange }: {
+  label: string; value: T; options: { value: T; label: string }[]; onChange: (value: T) => void;
+}) {
+  return (
+    <span class="stats-select">
+      <select aria-label={label} value={value} onChange={(e) => onChange(e.currentTarget.value as T)}>
+        {options.map((o) => <option key={o.value} value={o.value} selected={o.value === value}>{o.label}</option>)}
+      </select>
+      <Icon name="chevron-down" size={20} />
+    </span>
+  );
+}
+
+function Categories({ list, chosen, onChoose }: {
+  list: { category: Category; amount: number }[]; chosen: Category | null; onChoose: (category: Category | null) => void;
+}) {
+  const [all, setAll] = useState(false);
+  const shown = list.filter((c, i) => all || i < SHORT_LIST || c.category === chosen);
+  return (
+    <>
+      <ol class="stats-categories">
+        {shown.map(({ category, amount }) => (
+          <li key={category}>
+            <button type="button" aria-pressed={category === chosen} onClick={() => onChoose(category === chosen ? null : category)}>
+              <Icon name={category} />
+              <span class="stats-category-name">{categoryName(category)}</span>
+              <strong>{money(amount)}</strong>
+              <span class="stats-track"><span style={{ width: `${(amount / list[0]!.amount) * 100}%` }} /></span>
+            </button>
+          </li>
+        ))}
+      </ol>
+      {list.length > SHORT_LIST && (
+        <button type="button" class="stats-text-button" aria-expanded={all} onClick={() => setAll(!all)}>
+          {t(all ? "showFewer" : "showAll")}
+        </button>
+      )}
+    </>
+  );
+}
+
+function comparison(data: State, filter: Filter, month: string): string {
+  const { current_month } = data.overview;
+  if (month > current_month) return t("plannedNote");
+  const difference = change(data, filter, month, new Date().getDate());
+  if (difference === null) return "";
+  // Whole kronor, so that the words and the amount never disagree.
+  const kronor = Math.round(difference / 100);
+  const word = kronor < 0 ? "less" : kronor > 0 ? "more" : "same";
+  const amount = money(Math.abs(kronor) * 100);
+  if (month === current_month) return t(`${word}Now`, { amount });
+  const index = data.overview.months.findIndex((m) => m.month === month);
+  return t(word, { amount, month: monthName(data.overview.months[index - 1]!.month, "name") });
+}
+
+function Year({ now, data }: { now: State; data: State }) {
+  const { year, current_month: current } = data.overview;
+  const isNow = year === now.overview.year;
+  const [period, setPeriod] = useState<string | null>(isNow ? current : null); // a month, or null for the whole year
+  const [category, setCategory] = useState<Category | null>(null);
+  const [kind, setKind] = useState<Kind>("all");
+  const filter = { category, kind };
+
+  const all = bars(data, filter);
+  const chosen = periodTotal(all, period, current);
+  const normal = normalMonth(data, all);
+  const list = ranked(data, kind, period);
+
+  const used = new Set(data.overview.months.flatMap((m) => Object.keys(m.by_category) as Category[]));
+  const categories = [...used].map((c) => ({ value: c, label: categoryName(c) })).sort((a, b) => a.label.localeCompare(b.label));
+
+  const title =
+    period === null ? (isNow ? t("soFar") : t("allOf", { year }))
+    : period === current ? t("thisMonth")
+    : period > current ? t("plannedIn", { month: monthName(period, "name") })
+    : upperFirst(monthName(period));
+  const note = period ? comparison(data, filter, period) : t("until", { month: monthName(isNow ? current : `${year}-12`, "name") });
+
+  return (
+    <>
+      <div class="stats-figures">
+        <Figure main title={title} value={money(chosen.total)} note={note} />
+        <Figure
+          title={t("normal")}
+          value={normal ? money(normal.amount) : t("normalLater")}
+          note={!normal ? t("normalLaterNote") : normal.count === 1 ? t("normalOne") : t("normalMany", { count: normal.count })}
+        />
+      </div>
+
+      <div class="stats-filters" role="group" aria-label={t("filters")}>
+        <div class="stats-time">
+          {isNow && <button type="button" aria-pressed={period === current} onClick={() => setPeriod(current)}>{t("thisMonth")}</button>}
+          <button type="button" aria-pressed={period === null} onClick={() => setPeriod(null)}>{t("wholeYear")}</button>
+        </div>
+        <Select<Category | "all"> label={t("category")} value={category ?? "all"}
+          options={[{ value: "all", label: t("allCategories") }, ...categories]}
+          onChange={(value) => setCategory(value === "all" ? null : value)} />
+        <Select<Kind> label={t("kind")} value={kind} onChange={setKind}
+          options={[
+            { value: "all", label: t("all") },
+            { value: "fixed", label: t("fixedOnly") },
+            { value: "purchases", label: t("purchasesOnly") },
+          ]} />
+      </div>
+
+      <div class="stats-main">
+        <Chart bars={all} kind={kind} normal={normal && normal.amount > 0 ? normal.amount : null}
+          selected={period} onSelect={setPeriod} period={{ name: title, ...chosen }} />
+        <section class="stats-where">
+          <h2>{t("where")}</h2>
+          {list.length > 0 ? <Categories list={list} chosen={category} onChoose={setCategory} /> : <p class="stats-quiet">{t("nothing")}</p>}
+          {chosen.total === 0 && (category || kind !== "all") && (
+            <button type="button" class="stats-text-button" onClick={() => { setCategory(null); setKind("all"); }}>{t("clear")}</button>
+          )}
+        </section>
+      </div>
+
+      <More now={now} data={data} filter={filter} month={period} />
+    </>
+  );
+}
+
+function Page({ now }: { now: State }) {
+  const thisYear = now.overview.year;
+  const [year, setYear] = useState(thisYear);
+  const { data, waiting, failed, retry } = useYear(now, year);
+
+  let content: ComponentChildren;
+  if (failed) {
+    content = (
+      <Empty icon="globe" title={t("errorTitle")} text={t("errorText")}
+        action={<Button variant="cta" onClick={retry}>{t("retry")}</Button>} />
+    );
+  } else if (data.overview.months.some((m) => m.total > 0)) {
+    content = <Year key={data.overview.year} now={now} data={data} />;
+  } else if (data.overview.year === thisYear) {
+    content = (
+      <Empty icon="chart" title={t("emptyTitle")} text={t("emptyText")}
+        action={<Button variant="cta" icon="plus" onClick={() => (addOpen.value = {})}>{t("emptyAction")}</Button>} />
+    );
+  } else {
+    content = (
+      <Empty icon="chart" title={t("emptyYearTitle", { year: data.overview.year })} text={t("emptyYearText")}
+        action={<Button onClick={() => setYear(thisYear)}>{t("backToNow", { year: thisYear })}</Button>} />
+    );
+  }
+
+  return (
+    <div class="stats">
+      <header class="stats-head">
+        <h1>{t("title")}</h1>
+        <div class="stats-year">
+          <button type="button" aria-label={t("previousYear")} title={t("previousYear")} disabled={year <= FIRST_YEAR}
+            onClick={() => setYear(year - 1)}><Icon name="chevron-left" /></button>
+          <span aria-live="polite">{year}</span>
+          <button type="button" aria-label={t("nextYear")} title={t("nextYear")} disabled={year >= thisYear}
+            onClick={() => setYear(year + 1)}><Icon name="chevron-right" /></button>
+        </div>
+      </header>
+      <div class="stats-body" aria-busy={waiting}>{content}</div>
+    </div>
+  );
+}
+
+export default function Stats() {
+  return state.value && <Page now={state.value} />;
+}

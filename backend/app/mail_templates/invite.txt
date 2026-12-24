@@ -1,0 +1,12 @@
+$headline
+
+$intro
+
+$button:
+$link
+
+- $point1
+- $point2
+- $point3
+
+$expiry

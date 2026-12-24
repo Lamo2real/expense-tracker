@@ -1,0 +1,14 @@
+.login-code {
+  min-height: 80px;
+  padding-inline: var(--s3);
+  font-size: clamp(2rem, 11vw, 3rem);
+  font-weight: 720;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.18em;
+  text-align: center;
+  text-indent: 0.18em;
+}
+
+.login-help {
+  color: var(--muted);
+}

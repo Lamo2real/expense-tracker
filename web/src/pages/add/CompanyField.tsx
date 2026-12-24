@@ -1,0 +1,93 @@
+import { useState } from "preact/hooks";
+import { rememberBrand, searchServices, serviceById, type Service } from "../../data/services";
+import { categoryName } from "../../lib/format";
+import { defineCopy } from "../../lib/i18n";
+import type { Category } from "../../lib/types";
+import { Field, ServiceLogo, TextInput } from "../../ui";
+import { groupCompanies, serviceFor, useCompanies } from "./companies";
+import "./companies.css";
+
+const POPULAR = 12; // before anything is typed
+
+const t = defineCopy({
+  sv: { best: "Bästa träffar", more: "Fler" },
+  en: { best: "Best matches", more: "More" },
+});
+
+interface CompanyFieldProps {
+  label: string;
+  hint?: string;
+  error?: string | null;
+  autofocus?: boolean;
+  name: string;
+  service: string | null;
+  /** Kinds of companies to put first. */
+  kinds: Category[];
+  /** Show common companies of these kinds before anything is typed. */
+  popular?: boolean;
+  suggest?: boolean;
+  onChange: (name: string, service: string | null) => void;
+  onPick?: (service: Service) => void;
+}
+
+/** A name that turns into a company with its logo when there is one. */
+export function CompanyField({ label, hint, error, autofocus, name, service, kinds, popular, suggest = true, onChange, onPick }: CompanyFieldProps) {
+  useState(() => {
+    if (service?.startsWith("app:")) rememberBrand({ id: service, name, category: kinds[0] ?? "other" });
+  });
+  const chosen = serviceById(service);
+  const typed = suggest && !chosen ? name.trim() : "";
+  const { found, live } = useCompanies(typed, kinds);
+
+  const press = (s: Service) => {
+    if (s.id === service) return onChange("", null);
+    onChange(s.name, s.id);
+    onPick?.(s);
+  };
+  const chips = (list: Service[]) => <Chips companies={list} chosen={service} onPress={press} />;
+  const groups = typed ? groupCompanies(found) : [];
+  const common = suggest && popular && !chosen && !typed
+    ? searchServices("", kinds).filter((s) => kinds.includes(s.category)).slice(0, POPULAR) : [];
+
+  return (
+    <div class="add-company">
+      <Field label={label} hint={hint} error={error}>
+        <TextInput value={name} onInput={(next) => onChange(next, serviceFor(next, service, kinds))} maxLength={60}
+          autocomplete="off" autofocus={autofocus} />
+      </Field>
+      {suggest && chosen && chips([chosen])}
+      {(groups.length > 0 || live.length > 0) && (
+        <div class="companies-found">
+          {groups.map(({ category, companies }) => (
+            <section key={category ?? "best"}>
+              {(groups.length > 1 || live.length > 0) && <p class="add-note">{category ? categoryName(category) : t("best")}</p>}
+              {chips(companies)}
+            </section>
+          ))}
+          {live.length > 0 && (
+            <section key="live">
+              {groups.length > 0 && <p class="add-note">{t("more")}</p>}
+              {chips(live)}
+            </section>
+          )}
+        </div>
+      )}
+      {common.length > 0 && <div class="companies-found">{chips(common)}</div>}
+    </div>
+  );
+}
+
+function Chips({ companies, chosen, onPress }: { companies: Service[]; chosen: string | null; onPress: (s: Service) => void }) {
+  return (
+    <ul class="add-chips">
+      {companies.map((s) => (
+        <li key={s.id}>
+          <button type="button" class="add-chip" aria-pressed={s.id === chosen} onClick={() => onPress(s)}>
+            <ServiceLogo service={s.id} name={s.name} category={s.category} size={32} />
+            <span>{s.name}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}

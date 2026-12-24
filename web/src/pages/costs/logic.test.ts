@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+import type { Every, Recurring } from "../../lib/types";
+import { dueIn, isOver, matches, monthlyShare, nextPayment, nextPaymentFrom, priceAt, scheduleByYear, type FixedCost } from "./logic";
+
+const bill = ({ prices = [{ from: "2026-01", amount: 12900 }], ...over }: Partial<Omit<Recurring, "prices">> & { prices?: { from: string; amount: number; every?: Every }[] } = {}): Recurring => {
+  const start = over.start ?? "2026-01-31";
+  const every = over.every ?? 1;
+  return {
+    id: "1", name: "Netflix", category: "subscriptions", service: "netflix", every, start, end: null, pauses: [], ...over,
+    prices: prices.map((p, i) => ({ every, ...p, from: i === 0 ? start.slice(0, 7) : p.from })),
+  };
+};
+const cost = (over: Parameters<typeof bill>[0]): FixedCost => ({ kind: "bill", item: bill(over) });
+
+describe("costs logic", () => {
+  it("splits a yearly bill over twelve months and uses the price of that month", () => {
+    const prices = [{ from: "2026-01", amount: 120000 }, { from: "2026-06", amount: 240000 }];
+    expect(monthlyShare(cost({ every: 12, prices }), "2026-05")).toBe(10000);
+    expect(monthlyShare(cost({ every: 12, prices }), "2026-06")).toBe(20000);
+  });
+
+  it("uses the first price before the start", () => {
+    const r = bill({ prices: [{ from: "2026-01", amount: 100 }, { from: "2026-06", amount: 200 }] });
+    expect(["2025-12", "2026-05", "2026-06"].map((month) => priceAt(r, month))).toEqual([100, 100, 200]);
+  });
+
+  it("counts the last month, then nothing", () => {
+    const stopped = cost({ end: "2026-05" });
+    expect(isOver(stopped, "2026-05")).toBe(false);
+    expect(monthlyShare(stopped, "2026-05")).toBe(12900);
+    expect(monthlyShare(stopped, "2026-06")).toBe(0);
+  });
+
+  it("finds the next payment, also in short months and after a stop", () => {
+    expect(nextPayment(bill(), "2026-02")).toBe("2026-02-28");
+    expect(nextPayment(bill({ every: 12 }), "2026-03")).toBe("2027-01-31");
+    expect(nextPayment(bill({ every: 3, end: "2026-05" }), "2026-05")).toBeNull();
+    expect(nextPayment(bill({ start: "2027-03-01" }), "2026-03")).toBe("2027-03-01");
+  });
+
+  it("skips a payment that has already been made", () => {
+    const rent = bill({ start: "2026-01-01" });
+    expect(nextPaymentFrom(rent, "2026-12-24")).toBe("2027-01-01");
+    expect(nextPaymentFrom(rent, "2026-12-01")).toBe("2026-12-01");
+    expect(nextPaymentFrom(bill({ start: "2025-12-05", every: 12 }), "2026-12-24")).toBe("2027-12-05");
+    expect(nextPaymentFrom(bill({ start: "2026-01-01", end: "2026-12" }), "2026-12-24")).toBeNull();
+  });
+
+  it("follows a new interval and skips the months of a pause", () => {
+    const changed = bill({ start: "2026-01-10", prices: [{ from: "", amount: 100 }, { from: "2026-05", amount: 100, every: 3 }, { from: "2026-07", amount: 120, every: 3 }] });
+    expect(nextPayment(changed, "2026-06")).toBe("2026-08-10");
+    expect(nextPayment(bill({ pauses: [{ from: "2026-03", to: "2026-05" }] }), "2026-03")).toBe("2026-06-30");
+  });
+
+  it("counts a yearly bill in full in the month it is due", () => {
+    const yearly = cost({ start: "2026-03-01", every: 12 });
+    expect(["2026-12", "2027-03"].map((month) => dueIn(yearly, month))).toEqual([0, 12900]);
+  });
+
+  it("finds by the first letters, without accents", () => {
+    expect(matches("NE", "Netflix")).toBe(true);
+    expect(matches("ne", "Telefon Vinet")).toBe(false);
+    expect(matches("forsak", "Hemförsäkring")).toBe(true);
+    expect(matches("", "Hyra")).toBe(true);
+  });
+
+  it("sums a loan schedule per year", () => {
+    const years = scheduleByYear([
+      { month: "2026-12", payment: 110, interest: 10, principal: 100, balance: 200 },
+      { month: "2027-01", payment: 108, interest: 8, principal: 100, balance: 100 },
+      { month: "2027-02", payment: 104, interest: 4, principal: 100, balance: 0 },
+    ]);
+    expect(years.map((y) => [y.year, y.interest, y.principal, y.balance])).toEqual([
+      ["2026", 10, 100, 200], ["2027", 12, 200, 0],
+    ]);
+  });
+});
