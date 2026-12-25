@@ -30,7 +30,7 @@ export default function Profile() {
         <Install />
         <Devices />
       </div>
-      <PhonePayments phone={data.phone} />
+      <PhonePayments phone={data.phone} role={me.role} />
       <You me={me} />
       <Limits data={data} />
       <Counting me={me} />

@@ -10,7 +10,7 @@ import uuid
 
 KINDS = {
     "tap": ("Kolla", "WFWalletTransactionTrigger", ["Merchant", "Amount"]),
-    "bank": ("Kolla bank", "WFNotificationTrigger", ["Title", "Subtitle", "Body"]),
+    "bank": ("Kolla-bank", "WFNotificationTrigger", ["Title", "Subtitle", "Body"]),
 }
 KEY_QUESTION = "Klistra in din nyckel från Kolla / Paste your key from Kolla"
 BANK_QUESTION = "Vilken bankapp? / Which bank app?"

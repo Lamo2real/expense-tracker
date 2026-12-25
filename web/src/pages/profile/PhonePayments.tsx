@@ -5,13 +5,11 @@ import { mutate, refresh, state } from "../../lib/store";
 import type { State } from "../../lib/types";
 import { Button, Icon, Sheet, toast, toastFail } from "../../ui";
 import { t } from "./copy";
-import { shortcuts } from "./shortcuts";
+import { canTurnOn, linkTo, shortcuts } from "./shortcuts";
 import "../install/PhoneInstall.css";
 
 const ASK_MS = 3000;
 const ASKS = 40; // two minutes
-
-const canTurnOn = shortcuts.tap !== "" && /iPhone/.test(navigator.userAgent);
 
 /** Shown at once, also when the refresh after it fails. */
 function show(phone: State["phone"]) {
@@ -19,10 +17,11 @@ function show(phone: State["phone"]) {
 }
 
 /** Lets the iPhone send payments to Kolla by itself. It can be turned off on every device. */
-export function PhonePayments({ phone = "off" }: { phone: State["phone"] }) {
+export function PhonePayments({ phone = "off", role }: { phone: State["phone"]; role: State["me"]["role"] }) {
+  const offered = canTurnOn(role, navigator.userAgent);
   const [busy, setBusy] = useState<"on" | "off" | null>(null);
   const [key, setKey] = useState<string | null>(null);
-  if (phone === "off" && !canTurnOn) return null;
+  if (phone === "off" && !offered) return null;
 
   const run = async (what: "on" | "off", change: () => Promise<void>) => {
     setBusy(what);
@@ -50,7 +49,7 @@ export function PhonePayments({ phone = "off" }: { phone: State["phone"] }) {
     <section class="profile-phone" aria-labelledby="profile-phone">
       <h2 id="profile-phone">{t("phonePay")}</h2>
       {phone === "on" ? <p class="profile-on"><Icon name="check" size={22} />{t("phonePayOn")}</p> : <p class="profile-muted">{t("phonePayText")}</p>}
-      {canTurnOn && (
+      {offered && (
         <Button variant={phone === "on" ? "quiet" : "cta"} full busy={busy === "on"} disabled={busy === "off"} onClick={turnOn}>
           {t(phone === "on" ? "phonePayAgain" : "phonePayStart")}
         </Button>
@@ -99,18 +98,17 @@ function Steps({ value, done }: { value: string; done: boolean }) {
           <Button variant="cta" onClick={copy}>{t("copy")}</Button>
         </Step>
         <Step number={2} title={t("step2")} text={t("step2Text")}>
-          <a class="btn btn-cta" href={shortcuts.tap} target="_blank" rel="noreferrer"><span>{t("open")}</span></a>
+          <a class="btn btn-cta" href={linkTo(shortcuts.tap)}><span>{t("get")}</span></a>
         </Step>
         <Step number={3} title={t("step3")} text={t("step3Text")} />
         <Step number={4} title={t("step4")} text={t("step4Text")} />
+        <Step number={5} title={t("step5")} text={t("step5Text")} />
       </ol>
-      {shortcuts.bank && (
-        <div class="profile-phone-bank">
-          <h3>{t("bankCard")}</h3>
-          <p>{t("bankCardText")}</p>
-          <a class="btn btn-quiet btn-full" href={shortcuts.bank} target="_blank" rel="noreferrer"><span>{t("bankCardOpen")}</span></a>
-        </div>
-      )}
+      <div class="profile-phone-bank">
+        <h3>{t("bankCard")}</h3>
+        <p>{t("bankCardText")}</p>
+        <a class="btn btn-quiet btn-full" href={linkTo(shortcuts.bank)}><span>{t("bankCardOpen")}</span></a>
+      </div>
     </>
   );
 }

@@ -144,3 +144,8 @@ test("every other POST goes to the server untouched", async () => {
   expect(await post("/")).toBeUndefined();
   expect(await caches.keys()).toEqual([]);
 });
+
+test("the iPhone shortcuts come from the server, never the saved page", async () => {
+  const request = { method: "GET", mode: "navigate", url: "https://kolla.test/Kolla.shortcut" };
+  expect(await send("fetch", { request })).toBeUndefined();
+});
