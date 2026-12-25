@@ -4,7 +4,7 @@ import { categoryName } from "../../lib/format";
 import { state } from "../../lib/store";
 import type { Category } from "../../lib/types";
 import { Field, Icon, ServiceLogo, TextInput } from "../../ui";
-import { companyNamed, useCompanies } from "./companies";
+import { companyNamed, ownGoesFirst, useCompanies } from "./companies";
 import { t } from "./copy";
 import { HitCount } from "./HitCount";
 import type { Picked } from "./Pickers";
@@ -17,7 +17,7 @@ export function ServicePicker({ onPick }: { onPick: (picked: Picked) => void }) 
   const form = useRef<HTMLFormElement>(null);
   const [query, setQuery] = useState("");
   const name = query.trim();
-  const { found, live, waiting } = useCompanies(name, KINDS_FIRST);
+  const { found, live, waiting, looking } = useCompanies(name, KINDS_FIRST);
   const shown = [...found.slice(0, name ? RESULTS : POPULAR), ...live];
   const have = new Set(state.value?.recurring.filter((r) => !r.end).map((r) => r.service));
   // Always a subscription, also from a gym or a shop: that is where the person will look for it.
@@ -27,6 +27,18 @@ export function ServicePicker({ onPick }: { onPick: (picked: Picked) => void }) 
     if (company) pick(company);
     else onPick({ name, category: "subscriptions", service: null });
   };
+
+  // It stays put until the next hits are here.
+  const ownFirst = useRef(false);
+  if (!waiting) ownFirst.current = name !== "" && ownGoesFirst(name, found);
+  const own = (
+    <li key="own">
+      <button type="button" class="add-service" onClick={pickOwn}>
+        <span class="add-own"><Icon name="plus" /></span>
+        <span class="add-service-text add-service-name">{name ? t("ownNamed", { name }) : t("own")}</span>
+      </button>
+    </li>
+  );
 
   useLayoutEffect(() => form.current!.querySelector("input")!.focus(), []);
 
@@ -44,10 +56,11 @@ export function ServicePicker({ onPick }: { onPick: (picked: Picked) => void }) 
           spellcheck={false} maxLength={60} placeholder={t("searchHint")} />
       </Field>
       <p class={shown.length || waiting ? "field-label" : "add-none"}>
-        {shown.length || waiting ? t(name ? "results" : "popular") : t("none", { name })}
+        {shown.length || waiting ? t(name ? "results" : "popular") : t(looking ? "looking" : "none", { name })}
       </p>
-      <HitCount count={name && !waiting ? shown.length : null} />
+      <HitCount count={name && !waiting && (shown.length || !looking) ? shown.length : null} />
       <ul class="add-services">
+        {ownFirst.current && own}
         {shown.map((s) => (
           <li key={s.id}>
             <button type="button" class="add-service" onClick={() => pick(s)}>
@@ -59,12 +72,7 @@ export function ServicePicker({ onPick }: { onPick: (picked: Picked) => void }) 
             </button>
           </li>
         ))}
-        <li>
-          <button type="button" class="add-service" onClick={pickOwn}>
-            <span class="add-own"><Icon name="plus" /></span>
-            <span class="add-service-text add-service-name">{name ? t("ownNamed", { name }) : t("own")}</span>
-          </button>
-        </li>
+        {!ownFirst.current && own}
       </ul>
     </form>
   );

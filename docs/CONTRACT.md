@@ -69,7 +69,7 @@ A loan's balance counts a payment from the day after its pay day. Statistics sho
 ## Infra: Terraform, eu-north-1, project prefix `kolla`
 `infra/bootstrap` (state bucket, GitHub OIDC provider, deploy role; applied once by hand) and `infra/app` (everything else; applied by CI). S3 native state locking.
 CloudFront (HTTP/3, brotli, OAC to private S3, security headers, CSP), Lambda arm64 with SnapStart on an alias, DynamoDB on-demand with PITR, SSM parameters (values set by hand, ignored by Terraform), log retention, alarms.
-Assets under `/assets/*` immutable; `index.html`, `sw.js`, manifest no-cache; `/downloads/Kolla.dmg`, `/downloads/Kolla-Setup.exe`, `/downloads/Kolla.deb`.
+Assets under `/assets/*` immutable; `index.html`, `sw.js`, manifest no-cache; the companies are in `assets/catalogue-<hash>.js`, which imports nothing, so a release that changes no company keeps it; `/downloads/Kolla.dmg`, `/downloads/Kolla-Setup.exe`, `/downloads/Kolla.deb`.
 
 ## Desktop: Tauri 2 in `desktop/`, opens the CloudFront URL in a window, built on GitHub macOS (universal), Windows and Ubuntu 24.04 (x86_64) runners.
 
@@ -94,7 +94,7 @@ The target account already has the GitHub OIDC provider and other projects may u
 ## Amendment (binding): every company has its real logo
 - Everything a user can find by search shows the company's real logo, in full colour. No monograms, no look-alikes. A catalogue entry without a logo fails the tests.
 - The catalogue covers subscriptions, bills, shops (IKEA, ICA, Coop, Willys...) and lenders. `Purchase` and `LoanInput` therefore also have `service: string | null` (validated in the backend like on `Recurring`),
-  and the add sheet searches the catalogue for all four kinds. If a typed name equals a catalogue name or alias, its service is filled in automatically.
+  and the add sheet searches the catalogue for all four kinds. If a typed name equals a catalogue name or alias, its service is filled in automatically, also under "Other" in the welcome.
 - Only something the user names themselves and that no company matches (such as "Pocket money") shows its category icon.
 - Logos are 144px WebP files at `web/public/logos/<service id>.webp`, shown by URL and loaded only when visible; the browser never calls other sites for them.
 
@@ -103,10 +103,12 @@ The audience is Gen Z in Sweden, and the app is open to everyone. Search works b
 - **Catalogue**: `web/src/data/catalogue/<area>.ts`, each default-exporting `Entry[]` = `[id, name, category, domain, words]`; `words` is a comma-separated string of aliases, Swedish and English search words, common misspellings
   ("burger,hamburgare,snabbmat,fast food"). Ids are `[a-z0-9-]{1,40}`, permanent once released.
 - **Search order**: exact name, start of a name word, start of an alias, start of a meaning word, inside a name, then one-typo matches; popular first within each. "burgers" shows McDonald's, Max, Burger King, then Foodora, Uber Eats, Bolt Food.
+  In the subscription search, adding the typed name yourself comes last, but first when nothing in the catalogue has that name in its own and there are no hits or five or more; fewer are often a misspelled company.
 - **Live lookup**: when the catalogue gives few or no results, `GET /api/brands?q=` (signed in, rate limited) asks the iTunes Search API (country se, then us) and returns `{brands: {id: "app:<number>", name, category}[]}`;
   only the search text leaves our servers, never who the user is. The name fields for costs ask too, so `/privacy` says that what is typed there can go to Apple. A search is remembered per person, never shared: a quick answer would tell others that somebody had searched for that company.
   It is saved as `U#<id>`/`BRANDQ#<hash of the search>` for 90 days (1 day when nothing was found) and goes away with the account. Icons are shared by everyone (`BRAND#<number>`/`BRAND`).
-  So the same word from two people asks Apple twice, and all share 14 searches a minute; above that, live search gives nothing for a moment.
+  So the same word from two people asks Apple twice, and all share 14 searches a minute; above that, or above 5 new ones a minute for one person,
+  the app says it is still looking and asks again for the latest text a minute later. Adding the name yourself works all the time.
 - **Live logo**: `GET /brand/<number>` returns the official app icon as an image. The backend looks the number up itself, fetches only from `https://*.mzstatic.com`, limits size and type; CloudFront caches it for a year. No sign-in, no cookies, no query strings.
 - `service` anywhere is null, a catalogue id, or `app:<number>`; the backend validates it with `^([a-z0-9-]{1,40}|app:[0-9]{1,12})$`.
 - `ServiceLogo` needs no catalogue: id -> `/logos/<id>.webp`, `app:<n>` -> `/brand/<n>`, null or failed image -> category icon.

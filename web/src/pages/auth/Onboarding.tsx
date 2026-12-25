@@ -241,12 +241,18 @@ function CostStep({ leaving, onSkip, onAdded }: CostStepProps) {
   const [amount, setAmount] = useState<number | null>(null);
   const { busy, error, save } = useSave();
   const name = pick === "other" ? ownName.trim() : pick && pickName(pick);
+  // The catalogue is large, so it is fetched only for a name of one's own. Until it is here, a cost is saved without it.
+  const companies = useRef<typeof import("../add/companies")>(null);
+  useEffect(() => {
+    if (pick === "other") import("../add/companies").then((loaded) => { companies.current = loaded; }, () => {});
+  }, [pick]);
 
   const submit = (event: Event) => {
     event.preventDefault();
     if (!pick || !name || !amount) return;
     const input: RecurringInput = {
       name, amount, category: picks[pick], service: pick === "netflix" ? "netflix" : null, every: 1, start: dayString(),
+      ...(pick === "other" && companies.current?.costNamed(name)),
     };
     void save(async () => onAdded(await mutate(() => api.post<Recurring>("/api/recurring", { ...input, id }))));
   };

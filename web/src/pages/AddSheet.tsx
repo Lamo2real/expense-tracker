@@ -13,11 +13,8 @@ export { addOpen };
 type Steps = typeof import("./add/steps");
 const steps = signal<Steps | "failed" | null>(null);
 
-function loadSteps() {
-  steps.value = null;
-  import("./add/steps").then((loaded) => { steps.value = loaded; }, () => { steps.value = "failed"; });
-}
-loadSteps(); // at once, but the first screen does not wait for it
+// At once, but the first screen does not wait for it.
+import("./add/steps").then((loaded) => { steps.value = loaded; }, () => { steps.value = "failed"; });
 
 /** The one place to add or change anything. Mounted once in the shell. */
 export function AddSheet() {
@@ -83,11 +80,12 @@ function EditForm({ item, steps: { LoanForm, PurchaseForm, RecurringForm } }: { 
   }
 }
 
+/** Only a reload helps: Safari never asks again for a file that failed, and after an update an old file may be gone. */
 function StepsFailed() {
   return (
     <>
-      <p class="add-error" role="alert">{t("offline")}</p>
-      <Button onClick={loadSteps}>{t("retry")}</Button>
+      <p class="add-error" role="alert">{t(navigator.onLine ? "failed" : "offline")}</p>
+      <Button onClick={() => location.reload()}>{t("retry")}</Button>
     </>
   );
 }

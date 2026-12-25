@@ -12,7 +12,7 @@ export const t = defineCopy({
     added: "{name} har lagts till", saved: "{name} har sparats", removed: "{name} har tagits bort",
 
     search: "Sök", searchHint: "Till exempel Netflix",
-    popular: "Vanliga", results: "Träffar", hits: "{count} träffar", hit: "1 träff", noHits: "Inga träffar", none: "Vi hittar inte ”{name}”. Du kan lägga till det själv.",
+    popular: "Vanliga", results: "Träffar", hits: "{count} träffar", hit: "1 träff", noHits: "Inga träffar", looking: "Vi letar efter ”{name}”. Du kan lägga till det själv.", none: "Vi hittar inte ”{name}”. Du kan lägga till det själv.",
     own: "Lägg till eget", ownNamed: "Lägg till ”{name}”", have: "Har du redan",
 
     rent: "Hyra", avgift: "Avgift", electricity: "El", water: "Vatten", heating: "Värme", insurance: "Försäkring",
@@ -73,7 +73,7 @@ export const t = defineCopy({
     added: "{name} added", saved: "{name} saved", removed: "{name} removed",
 
     search: "Search", searchHint: "For example Netflix",
-    popular: "Popular", results: "Results", hits: "{count} results", hit: "1 result", noHits: "No results", none: "We cannot find “{name}”. You can add it yourself.",
+    popular: "Popular", results: "Results", hits: "{count} results", hit: "1 result", noHits: "No results", looking: "We are looking for “{name}”. You can add it yourself.", none: "We cannot find “{name}”. You can add it yourself.",
     own: "Add your own", ownNamed: "Add “{name}”", have: "You have this",
 
     rent: "Rent", avgift: "Housing fee", electricity: "Electricity", water: "Water", heating: "Heating", insurance: "Insurance",
