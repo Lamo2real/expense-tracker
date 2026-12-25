@@ -99,7 +99,7 @@ function LastMonth({ start, end, now, busy, onSave }: {
     <div class="costs-last">
       <MonthSelect label={t("lastPaid")} value={chosen} onChange={setChosen} min={start}
         years={Number(now.slice(0, 4)) + YEARS_AHEAD - Number(start.slice(0, 4))} />
-      <Button variant="quiet" busy={busy} disabled={chosen === end} onClick={() => onSave(chosen)}>{t("save")}</Button>
+      <Button variant="quiet" busy={busy && chosen !== end} disabled={chosen === end} onClick={() => onSave(chosen)}>{t("save")}</Button>
     </div>
   );
 }
