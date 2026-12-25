@@ -4,7 +4,7 @@
 # ///
 """Draws the Kolla mark and exports every icon. Run: uv run web/scripts/icons.py
 
-The mark is a K whose arms open like an eye around a coin: "kolla" means "take a look".
+The mark is a K made of three plain shapes: a bar, a coin and a quarter circle. Only the app's own colours.
 """
 
 import io
@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PUBLIC = ROOT / "web/public"
 TOKENS = (ROOT / "web/src/styles/tokens.css").read_text()
 
-K = "M112 120h64v78.7L254.7 120h90.6l-136 136 136 136h-90.6L176 313.3V392h-64z"
+K = "M132 116h84v280h-84zM240 256a140 140 0 0 1 140 140H240z"
 
 
 def color(name: str) -> str:
@@ -34,7 +34,7 @@ def svg(*, tile: int = 512, radius: int = 0, mark: float = 1) -> str:
         f'<rect x="{edge:g}" y="{edge:g}" width="{tile}" height="{tile}" rx="{radius}" fill="{color("burgundy")}"/>'
         f'<g transform="translate({shift:g} {shift:g}) scale({mark:g})">'
         f'<path fill="{color("beige")}" d="{K}"/>'
-        f'<circle cx="356" cy="256" r="46" fill="{color("sage")}"/>'
+        f'<circle cx="310" cy="178" r="62" fill="{color("sage")}"/>'
         "</g></svg>\n"
     )
 
