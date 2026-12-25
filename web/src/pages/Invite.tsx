@@ -57,6 +57,12 @@ export default function Invite() {
   const [invitation, setInvitation] = useState<Invitation | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [welcome, setWelcome] = useState(false);
+  const [gone, setGone] = useState(false); // the server refused the link
+
+  const refused = () => {
+    setGone(true);
+    setToken(null);
+  };
 
   // A second link opened in the same tab only changes the hash.
   useEffect(() => {
@@ -66,6 +72,7 @@ export default function Invite() {
       setInvitation(null);
       setError(null);
       setWelcome(false);
+      setGone(false);
       setToken(next);
     };
     addEventListener("hashchange", change);
@@ -83,7 +90,7 @@ export default function Invite() {
       },
       (cause) => {
         if (!current) return;
-        if (isGone(cause)) setToken(null);
+        if (isGone(cause)) refused();
         else setError(cause);
       },
     );
@@ -109,12 +116,12 @@ export default function Invite() {
 
   if (error) return <Failed key="failed" text={problem(error)} onRetry={() => setError(null)} />;
   if (token && invitation) {
-    return <Hello key="hello" token={token} invitation={invitation} onUsed={() => setToken(null)} />;
+    return <Hello key="hello" token={token} invitation={invitation} onUsed={() => setToken(null)} onRefused={refused} />;
   }
   if (!token && session.value === "failed") {
     return <Failed key="failed" text={problem(new ApiFail("offline", 0))} onRetry={() => void start()} />;
   }
-  if (!token && session.value === "out" && offerPasskey.value) return <ToLogin />;
+  if (!token && session.value === "out" && !gone) return <ToLogin />;
   if (!token && session.value === "out") {
     return (
       <Frame key="gone" title={t("goneTitle")} text={t("goneText")} low>
@@ -131,7 +138,7 @@ export default function Invite() {
   );
 }
 
-/** Signed out while Face ID or Touch ID was offered. No invite was opened, so it has nothing to say about one. */
+/** Signed out during the welcome, or a reload after the link left the address bar. No link failed, so nothing is said about one. */
 function ToLogin() {
   useEffect(() => {
     offerPasskey.value = false;
@@ -143,11 +150,12 @@ function ToLogin() {
 interface HelloProps {
   token: string;
   invitation: Invitation;
-  /** The link is used up, just now or before. What comes next depends on who is signed in. */
   onUsed: () => void;
+  /** The link is too old or was used before. What comes next depends on who is signed in. */
+  onRefused: () => void;
 }
 
-function Hello({ token, invitation, onUsed }: HelloProps) {
+function Hello({ token, invitation, onUsed, onRefused }: HelloProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -159,7 +167,7 @@ function Hello({ token, invitation, onUsed }: HelloProps) {
       await signedIn();
       onUsed();
     } catch (cause) {
-      if (isGone(cause)) return onUsed();
+      if (isGone(cause)) return onRefused();
       setError(problem(cause));
       setBusy(false);
     }

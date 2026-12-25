@@ -13,6 +13,7 @@ import { PhoneInstall } from "./install/PhoneInstall";
 import { canUsePasskey, offerPasskey, passkeyIcon, passkeyName } from "./auth/device";
 import { Frame } from "./auth/Frame";
 import { problem } from "./auth/problem";
+import { forgetSentCode, loadSentCode, saveSentCode } from "./auth/sentCode";
 import "./Login.css";
 
 const t = defineCopy({
@@ -20,7 +21,7 @@ const t = defineCopy({
     title: "Se vad allt kostar.",
     back: "Tillbaka",
     choose: "Logga in eller skapa konto",
-    signInText: "Välkommen tillbaka.",
+    signInText: "Ny här? Välj Skapa konto.",
     join: "Skapa konto",
     joinText: "Det är gratis.",
     name: "Ditt namn",
@@ -49,7 +50,7 @@ const t = defineCopy({
     title: "See what it all costs.",
     back: "Back",
     choose: "Sign in or create an account",
-    signInText: "Welcome back.",
+    signInText: "New here? Choose Create account.",
     join: "Create account",
     joinText: "It is free.",
     name: "Your name",
@@ -87,18 +88,27 @@ function enter(user: Me) {
   go(user.onboarded && !offerPasskey.value ? "/" : "/invite", { replace: true });
 }
 
-// Kept while the person reads the privacy page, so that the code they were sent still has its place to go.
-const step = signal<"start" | "email" | "code">("start");
-const joining = signal(false); // "Create account" is chosen
-const email = signal("");
-const name = signal("");
+// Kept while the person reads the privacy page, and on the device while they fetch the code from their email,
+// so that the code they were sent still has its place to go.
+const waiting = loadSentCode();
+const step = signal<"start" | "email" | "code">(waiting ? "code" : "start");
+const joining = signal(waiting?.joining ?? false); // "Create account" is chosen
+const email = signal(waiting?.email ?? "");
+const name = signal(waiting?.name ?? "");
+const sentAt = signal(waiting?.at ?? 0);
 const sending = signal(false); // a code is on its way to `email`, so nothing may change until the next step
 const fixing = signal(false); // came back to correct the address
+
+function codeSent() {
+  sentAt.value = Date.now();
+  saveSentCode({ email: email.value.trim(), name: name.value.trim(), joining: joining.value, at: sentAt.value });
+}
 
 /** A code signs in or creates the account, whichever is right, so nobody is stopped by the wrong choice. */
 export default function Login() {
   useEffect(() => () => {
     if (path.value === "/privacy") return;
+    forgetSentCode();
     step.value = "start";
     joining.value = false;
     email.value = "";
@@ -107,6 +117,7 @@ export default function Login() {
 
   if (canUsePasskey.value === null) return null; // The browser answers within a few milliseconds.
   if (step.value === "code") return <CodeStep key="code" onChange={() => {
+    forgetSentCode();
     fixing.value = true;
     step.value = joining.value || !canUsePasskey.value ? "start" : "email";
   }} />;
@@ -168,7 +179,8 @@ function PasskeyButtons() {
       offerPasskey.value = false;
       enter(user);
     } catch (cause) {
-      setError(problem(cause));
+      const newcomer = cause instanceof ApiFail && ["cancelled", "passkey_failed"].includes(cause.code);
+      setError(newcomer ? `${problem(cause)} ${t("signInText")}` : problem(cause));
       setBusy(false);
     }
   };
@@ -225,6 +237,7 @@ function EmailForm({ join, onBack }: EmailFormProps) {
     try {
       await sendCode(email.value.trim());
       sent.current = true;
+      if (form.current || path.value === "/privacy") codeSent();
       if (form.current) timer.current = window.setTimeout(next, PLANE_MS);
       else if (path.value === "/privacy") next();
     } catch (cause) {
@@ -265,7 +278,7 @@ function CodeStep({ onChange }: { onChange: () => void }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [resending, setResending] = useState(false);
-  const [seconds, restart] = useCountdown(RESEND_SECONDS);
+  const [seconds, restart] = useCountdown(sentAt.value + RESEND_SECONDS * 1000);
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => input.current?.focus({ preventScroll: true }), []);
@@ -302,8 +315,10 @@ function CodeStep({ onChange }: { onChange: () => void }) {
     setError("");
     try {
       await sendCode(address);
+      if (step.value !== "code") return; // signed in from another tab meanwhile
+      codeSent();
       setCode("");
-      restart();
+      restart(sentAt.value + RESEND_SECONDS * 1000);
       toast(t("resent"));
       input.current?.focus();
     } catch (cause) {
@@ -332,7 +347,7 @@ function CodeStep({ onChange }: { onChange: () => void }) {
       </form>
       <div>
         <p class="login-help">{t("help")}</p>
-        <button type="button" class="auth-link" disabled={busy} onClick={onChange}>{t("change")}</button>
+        <button type="button" class="auth-link" disabled={busy || resending} onClick={onChange}>{t("change")}</button>
         <Privacy />
       </div>
     </Frame>
@@ -340,8 +355,8 @@ function CodeStep({ onChange }: { onChange: () => void }) {
 }
 
 /** Counts by the clock, because a phone pauses timers while the person is in their mail app. */
-function useCountdown(length: number): [number, () => void] {
-  const [end, setEnd] = useState(() => Date.now() + length * 1000);
+function useCountdown(until: number): [number, (until: number) => void] {
+  const [end, setEnd] = useState(until);
   const [now, setNow] = useState(Date.now);
   const left = Math.max(0, Math.ceil((end - now) / 1000));
   const running = left > 0;
@@ -352,9 +367,9 @@ function useCountdown(length: number): [number, () => void] {
     return () => clearInterval(timer);
   }, [running]);
 
-  const restart = () => {
+  const restart = (next: number) => {
     setNow(Date.now());
-    setEnd(Date.now() + length * 1000);
+    setEnd(next);
   };
   return [left, restart];
 }

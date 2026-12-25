@@ -487,7 +487,9 @@ def passkey_sign_in(req: Request) -> Response:
     if not isinstance(credential_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,1000}", credential_id):
         raise ApiError(400, "passkey_failed")
     credential = db.get(f"CRED#{credential_id}", "USER")
-    user = db.get(f"U#{credential['user_id']}", "PROFILE") if credential else None
+    if not credential:  # removed by signing out everywhere or deleting the account
+        raise ApiError(400, "passkey_unknown")
+    user = db.get(f"U#{credential['user_id']}", "PROFILE")
     if not user or user["status"] != "active":
         raise ApiError(400, "passkey_failed")
     if req.json["response"].get("userHandle") not in (None, bytes_to_base64url(user["id"].encode())):
