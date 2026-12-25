@@ -169,7 +169,7 @@ The second run also starts new desktop apps for the new address. People who inst
   gets errors while the revert deploys, because the right goes away before the old code is live. Remove the line in a later deploy.
 - **Before you tell people,** install `Kolla.deb` on a clean Ubuntu 24.04, sign in with a code, close it and open it: you should still be
   signed in.
-- The privacy page does not say who runs Kolla or how to reach them, because this repository is public. Decide how to add that.
+- The privacy page has an address for questions, but does not name who runs Kolla. Decide whether to add that.
 
 ## Who can see what
 
@@ -210,7 +210,7 @@ people's costs back. **Never delete `kolla`, and never copy everything:** that w
 invites. You need admin access. Try it once before you need it.
 
 1. Stop what does the damage first, for example by reverting a bad release.
-2. Restore a copy from just before the damage. Change the time; the end is the time zone:
+2. Restore a copy from just before the damage. Change the time; the end is the time zone, `+02:00` in summer:
 
    ```sh
    aws dynamodb restore-table-to-point-in-time --region eu-north-1 --source-table-name kolla \
@@ -231,7 +231,7 @@ invites. You need admin access. Try it once before you need it.
 
 5. Run it again with what you need. `--missing` brings back what is gone, also things people deleted themselves since then. `--changed` puts
    the old version back, and undoes what people changed themselves since then. What they added since stays.
-6. Open Kolla, or ask the person, and check that the costs are right. Then delete the copy:
+6. Run step 4 again to see that it worked. Open Kolla, or ask the person, and check that the costs are right. Then delete the copy:
 
    ```sh
    aws dynamodb delete-table --region eu-north-1 --table-name kolla-restore

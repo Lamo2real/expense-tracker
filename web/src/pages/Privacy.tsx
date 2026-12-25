@@ -16,9 +16,9 @@ const t = defineCopy({
     cookies:
       "Kakor håller dig inloggad tills du har varit borta i 1 månad. För det sparar vi när inloggningen senast förnyades. Vi minns i 90 dagar vilka nätverk du loggat in från, men inte själva adressen. Inga kakor för reklam.",
     device:
-      "Dina kostnader sparas också på din enhet tills du loggar ut. Medan du väntar på en kod minns enheten namnet och mejladressen du skrev, i högst 10 minuter.",
+      "Det du lägger in sparas också på din enhet tills du loggar ut. Medan du väntar på en kod minns enheten namnet och mejladressen du skrev, i högst 10 minuter.",
     others:
-      "Koder och inbjudningar skickas med Gmail. När du söker eller skriver namnet på en kostnad letar vi efter företagets logga. Är vi osäkra skickas det du skrev till Apple, men inte vem du är. Kolla minns det i upp till 90 dagar.",
+      "Koder och inbjudningar skickas med Gmail. När du söker eller skriver namnet på en kostnad letar vi efter företagets logga. Då kan det du skrev skickas till Apple, men inte vem du är. Kolla minns det i upp till 90 dagar.",
     deleting: "Raderar du kontot försvinner allt. Säkerhetskopior finns kvar i upp till 35 dagar.",
   },
   en: {
@@ -31,9 +31,9 @@ const t = defineCopy({
     cookies:
       "Cookies keep you signed in until you have been away for 1 month. For that we save when your sign-in was last renewed. For 90 days we remember which networks you signed in from, but not the address itself. No cookies for ads.",
     device:
-      "Your costs are also saved on your device until you sign out. While you wait for a code, the device remembers the name and email you typed, for 10 minutes at most.",
+      "What you add is also saved on your device until you sign out. While you wait for a code, the device remembers the name and email you typed, for 10 minutes at most.",
     others:
-      "Codes and invites are sent with Gmail. When you search or name a cost, we look for the company's logo. If we are not sure, what you typed goes to Apple, but not who you are. Kolla remembers it for up to 90 days.",
+      "Codes and invites are sent with Gmail. When you search or name a cost, we look for the company's logo. What you typed can then go to Apple, but not who you are. Kolla remembers it for up to 90 days.",
     deleting: "If you delete your account, everything goes. Backups stay for up to 35 days.",
   },
 });

@@ -201,7 +201,7 @@ Days and months are Europe/Stockholm. The owner is never counted.
 3. **Fake accounts get around the 20.** An owner who makes about 19 accounts of their own can find out whether one other person used Kolla in a finished month, got started, or tapped Download. So the app never promises that nobody can be singled out.
 4. "Came back" and "Got started" stay locked until at least 20 people qualify. People, new, closed and "is it working" work from the first day.
 5. Everyone signs in again once at the release, and after that only on a device not used for a month.
-6. The privacy page does not name who runs Kolla or give a contact address, because the repository is public. The owner decides how to add them.
+6. The privacy page has a contact address, but does not name who runs Kolla, because the repository is public. The owner decides how to add that.
 7. The Linux app has no passkeys.
 8. **Ranges are approximate.** `returning` also counts people who later left or were turned off, `of` does not. Lowering the count when somebody is turned off would let the owner watch one person's effect on it.
 9. The limits on sign-in codes can answer 429 for one address. That can hint that someone recently asked for a code for it, or has signed in from the same network. A silent 204 would leave people waiting for a mail that never comes.
