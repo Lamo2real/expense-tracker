@@ -56,13 +56,14 @@ Cookies `__Host-access` (15 minutes) and `__Host-refresh` (30 days, again at eve
 Invite: `POST /api/invite/peek {token}` -> {name, email, lang}; `POST /api/invite/accept {token, name}` -> Me + cookie (single use, 7 days).
 Me: `PUT /api/me {name?, lang?, income?, onboarded?, counted?}` -> Me; `DELETE /api/me` (not owner).
 Data: `GET /api/state?year=`; `POST /api/recurring`, `PUT /api/recurring/:id {name?,category?,service?,start?,every?, amount?, from?}` (amount and/or every, from a month, appends/replaces a price; every without from counts from this month;
-start moves the first price along and must come before the second price, the first pause and the end, else `bad_start`), `POST /api/recurring/:id/stop {month}` (not before the start) / `/resume`, `DELETE`;
+start moves the first price along and must come before the second price, the first pause and the end, else `bad_start`), `POST /api/recurring/:id/stop {month, undo?}` (not before the start; `undo: true` takes back a `/resume`) / `/resume`, `DELETE`;
 `POST/PUT/DELETE /api/loans[/:id]` (`PUT` changes only the fields that are sent, 409 `conflict` when another device saves at the same moment), `POST /api/loans/preview LoanInput` -> LoanSummary, `GET /api/loans/:id/schedule` -> {rows: LoanRow[]}; `POST/PUT/DELETE /api/purchases[/:id]` ; `PUT /api/budgets {[category]: amount | null}` -> Budgets (changes only what is sent, null removes).
 The three `POST`s that add something take `id`, 16 hex characters made once per form: posting the same id again saves over the item, so a retry never makes a second one.
 The forms take dates from 1950 to 2100, like the backend, and mark the date field itself when the year is outside that. When something bought is added, "Buy again" shows at most 6 things from the last 90 days of the year in `State`, most frequent first; a tap fills in the form and never saves.
 `Recurring.prices[]` holds amount and interval from a month on, and a new interval counts its payments from that month; the top-level `every` is the one in force now. `pauses` are the unpaid months between a stop and a resume. If a payment would have fallen inside a pause, the payments count from the month after it; otherwise the old rhythm stays.
-Stop ends a cost after this month in one tap. A cost with an end shows "Last month you pay" in its sheet, where any month from the start on can be saved (the same `/stop`).
+Stop ends a cost after this month in one tap. A cost with an end shows "Last month you pay" in its sheet, where any month from the start on can be saved (the same `/stop`). Pauses after that month are kept, so a wrong month can be put right; only `undo: true` removes the pause that starts right after it, which is the one the resume made.
 Home's "Coming up" is the next payment of each fixed cost from today and 30 days on; "Still to pay" counts only those of this month. `LoanSummary.next_month` is there for that, and can be missing in a copy saved on the device.
+While this year has fewer than 5 purchases, Home and Costs also fetch last year's, so that the list, the search and "Show all" agree. Statistics without any costs this year offers last year when it has some, and shows the first-time text only when it has none.
 The search in Costs matches names and categories, and of the companies only the 50 best hits, so that "mat" does not show clothes.
 Limits per person: 300 recurring costs, 50 loans, 3,000 purchases a year, 200 price changes or pauses per cost (409 `too_many_items`); 300 new items an hour, 120 state calls a minute (429).
 Owner: `GET /api/people` -> {people: Person[]}; `POST /api/people {email, name, lang}` (creates and emails the invite), `PUT /api/people/:id {name?, email?, status?}` (email only while invited, else 409 `already_joined`), `POST /api/people/:id/invite` (resend), `DELETE /api/people/:id`. Disabling or deleting kills sessions at once.
@@ -226,11 +227,14 @@ A payment made on the phone comes to Kolla by itself and waits on Home until the
 |---|---|---|
 | `POST /api/waiting?from=tap\|bank`, plain text: the title on the first line, the text below | `key` | 200 `{}`. 401 `no_key` or `bad_key`, 400 `bad_from`, 409 `too_many_items`, 429 `too_many` |
 | `DELETE /api/waiting/:id` | `user` | 204, also when it is gone already |
+| `PUT /api/waiting/:id` `{from, title, text, date, at}` | `user` | 204. Undo: puts a payment back as `State` gave it. 400 `bad_id`, `bad_from`, `bad_text` (also empty, or a one-time code), `bad_date` or `bad_at` (later than now, or 30 days old), 409 `too_many_items`, 429 `too_many` |
 | `POST /api/waiting/key` | `user` | `{key}`, shown once. Replaces the old key |
 | `DELETE /api/waiting/key` | `user` | 204 |
 
 - `State` gains `waiting: {id, from, title, text, date, at}[]`, newest first (`at` in epoch seconds), and `phone: "off"|"new"|"on"`: no key that works, a key never used, a key that has been used.
 - `POST /api/purchases` with the id of a waiting payment also removes it from the waiting ones. So adding is one call, and a retry or a second phone saves the same purchase again instead of a second one.
+- Undo brings the card back. After Add the app puts the payment back first and then deletes the purchase, so a failure on the way loses nothing. "Not mine" deletes at once, and undo waits for that before it puts the payment back.
+- The card compares with the purchases of this year and last year, for payments that came twice and for what the person chose for the same shop before.
 
 ### The key
 - `kolla_<user id>.<43 characters>`, sent in `x-kolla-key`. Not in `Authorization`: CloudFront signs every call to the API and puts its own there. Bodies need their SHA-256 in `x-amz-content-sha256`, also from the phone.
@@ -248,11 +252,12 @@ A payment made on the phone comes to Kolla by itself and waits on Home until the
 - `title` is cut at 120 characters and `text` at 400, never refused: a refused payment is lost. Both empty means that the person tries the shortcut: the key counts as used and nothing is saved.
 - `bank`: a text with a one-time code is not saved, and an amount straight after a word for balance is taken out first.
 - The same payment within 60 seconds is one. The id follows from the payment and the minute, so two calls at the same moment write one item.
-- Limits per person: 60 calls an hour, 50 waiting, 10 new keys a day.
+- Limits per person: 60 calls an hour, 60 put back an hour, 50 waiting, 10 new keys a day.
+- A payment that is put back is cleaned and cut in the same way and keeps its last day (`at` + 30 days). Only balances are not taken out again: a second time can take the payment's own amount.
 - The title, the text and the key are never logged and never in an address. A name read from a payment goes to `/api/brands` (Apple) only after the person has edited it: it can be a friend's name. `people.py` and `stats.py` never read `WAIT`.
 - Plain text and not JSON, because a shortcut cannot escape a quote in a shop's name. Sent as a File with "Generate Hash" over the same text, it arrives byte for byte (tried in the iOS 27.2 simulator, with å, ä, ö and emoji).
 - In `State` from an older saved copy both fields are missing. While `phone` is not `off`, the app refreshes after 5 seconds away instead of 60.
-- Android: Kolla is in the share menu (`share_target`). `sw.js` answers `POST /share`, keeps the text in the cache `kolla-share-v1`, and the app reads it once, within 10 minutes, into a filled-in add form. It never reaches the server unless the person saves.
+- Android: Kolla is in the share menu (`share_target`). `sw.js` answers `POST /share`, keeps the text in the cache `kolla-share-v1`, and the app reads it within 10 minutes into a filled-in add form. The text is forgotten when that form is closed or saved, or on signing out, so a bad connection or an ended sign-in does not lose it. It never reaches the server unless the person saves.
 - The two shortcuts are made by `scripts/make-shortcuts.sh` and signed with the owner's Apple account. While the links in `pages/profile/shortcuts.ts` are empty, nobody is offered to turn this on, and the privacy page leaves it out.
 
 ### Known limits

@@ -5,13 +5,13 @@ import { categoryName, exactMoney, money, month } from "../lib/format";
 import { lang } from "../lib/i18n";
 import { state } from "../lib/store";
 import type { Purchase, State } from "../lib/types";
-import { Button, Empty, HitCount, Icon } from "../ui";
+import { Button, Empty, HitCount, Icon, Skeleton } from "../ui";
 import { addOpen } from "./add/open";
 import { t } from "./costs/copy";
 import { CostRow } from "./costs/CostRow";
 import { DetailSheet } from "./costs/DetailSheet";
 import {
-  companiesFor, costKey, dueIn, firstOf, isOver, matches, monthlyShare, purchasesByMonth, recurringCost,
+  companiesFor, costKey, dueIn, firstOf, isOver, matches, monthlyShare, needsLastYear, purchasesByMonth, recurringCost,
   type Cost, type Filter, type FixedCost, type Group,
 } from "./costs/logic";
 import "./Costs.css";
@@ -19,11 +19,12 @@ import "./Costs.css";
 const PAGE = 100; // purchases drawn at a time
 const FILTERS: Filter[] = ["all", "subscription", "bill", "loan", "purchase"];
 
-/** Purchases of earlier years, fetched when asked for and refreshed after every change. */
+/** Purchases of earlier years, fetched when asked for and refreshed after every change. Last year comes by itself when this year has few. */
 function useOlderPurchases(data: State, newestYear: number) {
   const [oldestYear, setOldestYear] = useState(newestYear);
   const [older, setOlder] = useState<Purchase[]>([]);
   const [status, setStatus] = useState<"idle" | "busy" | "failed">("idle");
+  const [asked, setAsked] = useState(false);
   const latest = useRef(0); // a slow, older answer must not replace a newer one
 
   const fetchBackTo = async (year: number) => {
@@ -41,14 +42,17 @@ function useOlderPurchases(data: State, newestYear: number) {
   };
 
   useEffect(() => {
-    if (oldestYear < newestYear) void fetchBackTo(oldestYear);
+    const year = oldestYear === newestYear && needsLastYear(data.purchases) ? newestYear - 1 : oldestYear;
+    if (year < newestYear) void fetchBackTo(year);
   }, [data]);
 
   const showMore = () => {
     setStatus("busy");
+    setAsked(true);
     void fetchBackTo(oldestYear - 1);
   };
-  return { older, oldestYear, status, showMore };
+  const loading = status === "idle" && oldestYear === newestYear && needsLastYear(data.purchases);
+  return { older, oldestYear, status, loading, asked, showMore };
 }
 
 const NO_COMPANIES = { search: "", ids: new Set<string>() };
@@ -99,7 +103,7 @@ function Loaded({ data }: { data: State }) {
   const [query, setQuery] = useState("");
   const [chosenFilter, setFilter] = useState<Filter>("all");
   const openKey = useSignal<string | null>(null);
-  const { older, oldestYear, status, showMore } = useOlderPurchases(data, thisYear);
+  const { older, oldestYear, status, loading, asked, showMore } = useOlderPurchases(data, thisYear);
 
   const costs = useMemo<Cost[]>(() => {
     const purchases = new Map([...older, ...data.purchases].map((p) => [p.id, p]));
@@ -151,7 +155,9 @@ function Loaded({ data }: { data: State }) {
   const { drawn, more, end } = useLongList(bought, `${filter} ${search}`);
   const row = (c: Cost) => <CostRow key={costKey(c)} cost={c} now={now} onOpen={() => { openKey.value = costKey(c); }} />;
   const monthName = month(now, "long");
-  const canShowOlder = !more && (filter === "all" || filter === "purchase");
+  const withPurchases = filter === "all" || filter === "purchase";
+  const waiting = loading && withPurchases;
+  const canShowOlder = withPurchases && !more && !waiting;
   const add = () => { addOpen.value = filter === "all" ? {} : { kind: filter }; };
 
   return (
@@ -186,7 +192,7 @@ function Loaded({ data }: { data: State }) {
                 <button type="button" aria-label={t("clear")} title={t("clear")} onClick={clearSearch}><Icon name="close" /></button>
               )}
             </div>
-            <HitCount count={search && companies.search === search ? shown.length : null} />
+            <HitCount count={search && !waiting && companies.search === search ? shown.length : null} />
             <div class="costs-chips" role="group" aria-label={t("show")}>
               {FILTERS.map((f) => (
                 <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>{t(f)}</button>
@@ -198,7 +204,7 @@ function Loaded({ data }: { data: State }) {
 
       <div class="costs-list">
         {shown.length === 0 && (
-          search ? (
+          waiting ? <Skeleton height="72px" /> : search ? (
             <Empty
               icon="search" title={t("noMatchTitle")} text={t("noMatchText", { query: search })}
               action={<Button variant="quiet" onClick={() => { clearSearch(); setFilter("all"); }}>{t("showAll")}</Button>}
@@ -245,7 +251,7 @@ function Loaded({ data }: { data: State }) {
         {canShowOlder && (
           <div class="costs-older">
             {status === "failed" && <p role="alert">{t("olderFail")}</p>}
-            {oldestYear < thisYear && !older.some((p) => p.date.startsWith(String(oldestYear))) && (
+            {asked && oldestYear < thisYear && !older.some((p) => p.date.startsWith(String(oldestYear))) && (
               <p>{t("olderEmpty", { year: oldestYear })}</p>
             )}
             <Button variant="quiet" busy={status === "busy"} onClick={showMore}>{t("older", { year: oldestYear - 1 })}</Button>

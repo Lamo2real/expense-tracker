@@ -28,7 +28,7 @@ export function PurchaseForm({ edit, draft }: { edit?: Purchase; draft?: Draft }
   // Until a tile is pressed, the company says what was bought.
   const category = chosen ?? buyCategory(serviceById(service)?.category);
   const [tried, setTried] = useState(false);
-  const { save, busy, error } = useSave(draft?.id);
+  const { save, busy, error } = useSave(draft?.waiting);
 
   const categories = !category || BUY_CATEGORIES.includes(category) ? BUY_CATEGORIES : [category, ...BUY_CATEGORIES];
   const day = otherDay ? "other" : date === today ? "today" : "yesterday";

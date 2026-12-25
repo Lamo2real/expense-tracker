@@ -66,7 +66,7 @@
   position: sticky; bottom: calc(-1 * var(--edge)); z-index: 1; display: grid; gap: var(--s3);
   margin: 0 calc(-1 * var(--s2)) calc(-1 * var(--edge)); padding: var(--s3) var(--s2) calc(var(--s4) + env(safe-area-inset-bottom)); background: var(--bg);
 }
-.add-form :is(.field, fieldset, .input, .choice-option), .add-chip { scroll-margin-block: var(--s6) 96px; }
+.add-form :is(.field, fieldset, .input, .choice-option), .add-rows .field-error, .add-chip { scroll-margin-block: var(--s6) 96px; }
 .add-form .choice-option input { scroll-margin-block: var(--s7) 150px; } /* a dot inside the tile, but the whole tile must show */
 .add-picked { display: flex; align-items: center; gap: var(--s3); }
 .add-picked p { min-width: 0; font-size: var(--t-xl); font-weight: 740; line-height: 1.1; overflow-wrap: anywhere; hyphens: auto; }

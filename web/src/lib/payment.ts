@@ -93,7 +93,7 @@ function takeSums(text: string): { rest: string; sums: Sum[]; balance: boolean }
 
 const END = String.raw`(?=\s+(?:med|with|den|kl\.?|senast)\s|\s+(?:på|för|for|of)\s+${SUM}|\s+(?:SEK\s+)?(?:${BALANCE})|[\s,.:!]*(?:${SUM}|\n|$)|\.\s)`;
 const PLACES = ["hos|vid|at", "till|to", "på"].map((words) =>
-  new RegExp(String.raw`(?:^|\s)(?:${words})\s+(?!(?:ditt|din|your|kort(?:et)?)(?!\p{L})|\d{4} )([^\s${SUM}].*?)${END}`, "iu"));
+  new RegExp(String.raw`(?:^|\s)(?:${words})\s+(?!(?:ditt|din|your|kort(?:et)?|kontot?|account)(?!\p{L})|\d{4} )([^\s${SUM}].*?)${END}`, "iu"));
 
 /** The shop as written in a notification. */
 function shopIn(title: string, text: string): string {

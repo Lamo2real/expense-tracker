@@ -4,7 +4,7 @@ import { useEffect, useErrorBoundary, useRef, useState } from "preact/hooks";
 import { dayString, today } from "./lib/date";
 import { lang, t } from "./lib/i18n";
 import { go, Link, path } from "./lib/router";
-import { takeShared } from "./lib/share";
+import { readShared } from "./lib/share";
 import { me, refresh, session, stale, start, state } from "./lib/store";
 import type { AddRequest } from "./pages/add/open";
 import { Button, Icon, toastFail, Toasts, type IconName } from "./ui";
@@ -116,7 +116,7 @@ export function App() {
   // Text shared from another Android app opens the add form, filled in.
   useEffect(() => {
     if (!nav) return;
-    void takeShared().then((shared) => {
+    void readShared().then((shared) => {
       if (shared) void openAdd(async () => (await import("./pages/waiting/shared")).sharedRequest(shared));
     });
   }, [nav]);

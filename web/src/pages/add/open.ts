@@ -1,11 +1,13 @@
 import { effect, signal } from "@preact/signals";
+import { forgetShared } from "../../lib/share";
 import { session } from "../../lib/store";
-import type { Purchase } from "../../lib/types";
+import type { Purchase, Waiting } from "../../lib/types";
 import type { AddKind, Editable } from "./logic";
 
-/** A purchase from the phone, already filled in as far as it could be read. */
+/** A purchase from the phone or from shared text, already filled in as far as it could be read. */
 export interface Draft extends Pick<Purchase, "name" | "service" | "date"> {
-  id?: string; // of the waiting payment, which the server removes when a purchase with its id is added
+  waiting?: Waiting; // the server removes it when a purchase with its id is added
+  shared?: true; // from text that another app shared
   category: Purchase["category"] | null;
   amount: number | null;
   note?: string; // what the person must do
@@ -17,3 +19,10 @@ export const addOpen = signal<null | AddRequest>(null);
 
 // A cost left open in this tab must not come back for the next person who signs in.
 effect(() => { if (session.value !== "in") addOpen.value = null; });
+
+// Shared text is needed until its form is closed or saved. When the sign-in ended instead, the form opens again after the next one.
+let last = addOpen.peek();
+effect(() => {
+  if (last?.draft?.shared && addOpen.value !== last && session.peek() === "in") void forgetShared();
+  last = addOpen.value;
+});

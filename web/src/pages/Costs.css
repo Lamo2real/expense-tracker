@@ -91,6 +91,7 @@
   .costs-row:hover .costs-row-name { text-decoration: underline; text-underline-offset: 3px; }
 }
 .costs-older { display: grid; gap: var(--s3); justify-items: start; }
+.empty ~ .costs-older { justify-items: center; text-align: center; }
 .costs-older p { margin: 0; color: var(--muted); }
 
 @media (min-width: 900px) {

@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import type { Purchase, Waiting } from "../../lib/types";
 import { alreadyThere } from "./logic";
 import { sharedRequest } from "./shared";
@@ -26,4 +26,12 @@ test("shared text fills in the add form, and says so when it cannot be read", as
   for (const text of ["Hej, vi ses klockan fem", "Återbetalning 25 kr"]) {
     expect((await sharedRequest({ title: "", text })).draft).toMatchObject({ name: "", amount: null, note: expect.any(String) });
   }
+});
+
+test("shared text opens the form also when the companies cannot be loaded", async () => {
+  vi.doMock("./match", () => { throw new Error("offline"); });
+  expect((await sharedRequest({ title: "Swedbank", text: "Kortköp 25 kr hos Espresso House" })).draft).toMatchObject({
+    name: "Espresso House", service: null, category: null, amount: 2500, shared: true,
+  });
+  vi.doUnmock("./match");
 });

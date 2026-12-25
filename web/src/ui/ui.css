@@ -179,7 +179,7 @@ select.input {
 /* Empty, skeleton, logo */
 .empty { display: grid; justify-items: center; gap: var(--s3); padding: var(--s7) var(--s4); text-align: center; }
 .empty-icon { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-ink); }
-.empty p { max-width: 36ch; color: var(--muted); }
+.empty p { max-width: 36ch; color: var(--muted); overflow-wrap: anywhere; }
 .empty .btn { margin-top: var(--s3); }
 
 .skeleton { display: block; max-width: 100%; border-radius: var(--r-s); background: var(--line); animation: skeleton 900ms ease-in-out infinite alternate; }

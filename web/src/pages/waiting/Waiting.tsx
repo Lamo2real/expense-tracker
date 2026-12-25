@@ -1,11 +1,11 @@
-import { computed, signal } from "@preact/signals";
+import { computed } from "@preact/signals";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api, ApiFail } from "../../lib/api";
 import { dayString, today } from "../../lib/date";
 import { categoryName, day, exactMoney } from "../../lib/format";
 import { readPayment } from "../../lib/payment";
 import { mutate, session, state } from "../../lib/store";
-import type { Waiting as Item } from "../../lib/types";
+import type { Purchase, Waiting as Item } from "../../lib/types";
 import { Button, ServiceLogo, Skeleton, toast, toastFail } from "../../ui";
 import { errorText } from "../add/copy";
 import { toastAdded } from "../add/form";
@@ -13,34 +13,37 @@ import { addOpen } from "../add/open";
 import { t } from "./copy";
 import { alreadyThere } from "./logic";
 import type { Match } from "./match";
+import { putBack, removed, setRemoved } from "./removed";
 import "./Waiting.css";
-
-/** Taken away here, and on the server once it is too late for undo. */
-const removed = signal<ReadonlySet<string>>(new Set());
-const setRemoved = (id: string, yes: boolean) => {
-  const next = new Set(removed.value);
-  if (yes) next.add(id);
-  else next.delete(id);
-  removed.value = next;
-};
 
 /** Payments from the phone that wait for the person, newest first. */
 export const waiting = computed(() => (state.value?.waiting ?? []).filter((item) => !removed.value.has(item.id)));
 
-const fail = (error: unknown) => toastFail(errorText(error instanceof ApiFail ? error.code : "server_error"));
+const fail = (error: unknown, undo?: () => void) => toastFail(errorText(error instanceof ApiFail ? error.code : "server_error"), { undo });
 
 const DOUBLE_TAP_MS = 600;
 let removedAt = 0;
 
-function remove({ id }: Item) {
+export function remove(item: Item) {
   if (Date.now() - removedAt < DOUBLE_TAP_MS) return; // the second tap would take the next card, and the undo of this one
   removedAt = Date.now();
-  setRemoved(id, true);
-  const forGood = () => mutate(() => api.del(`/api/waiting/${id}`)).catch((error) => {
-    setRemoved(id, false);
-    if (session.value === "in") fail(error); // not to someone who has signed out meanwhile
+  setRemoved(item.id, true);
+  const failed = (error: unknown, again?: () => void) => {
+    if (session.value === "in") fail(error, again); // not to someone who has signed out meanwhile
+  };
+  const gone = api.del(`/api/waiting/${item.id}`);
+  mutate(() => gone).catch((error) => {
+    setRemoved(item.id, false);
+    failed(error);
   });
-  toast(t("removed"), { undo: () => setRemoved(id, false), gone: () => void forGood() });
+  const undo = async () => {
+    if (await gone.then(() => false, () => true)) return; // never removed, so the card is back already
+    await mutate(async () => {
+      await putBack(item);
+      setRemoved(item.id, false);
+    }).catch((error) => failed(error, undo));
+  };
+  toast(t("removed"), { undo });
 }
 
 function dayOf(date: string, inSentence = false): string {
@@ -49,8 +52,8 @@ function dayOf(date: string, inSentence = false): string {
   return inSentence ? t("onDay", { day: day(date, "short") }) : day(date, "short");
 }
 
-/** One at a time, so that there is always one clear thing to press. */
-export function Waiting() {
+/** One at a time, so that there is always one clear thing to press. `purchases` also has last year's, and is null until they are here. */
+export function Waiting({ purchases }: { purchases: Purchase[] | null }) {
   const items = waiting.value;
   const card = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -72,13 +75,14 @@ export function Waiting() {
   return (
     <section class="waiting" aria-labelledby="waiting-title" ref={card}>
       <h2 id="waiting-title" ref={heading} tabIndex={-1}>{items.length > 1 ? t("titleMany", { count: items.length }) : t("title")}</h2>
-      <Card item={first} others={items.slice(1)} />
+      {purchases ? <Card item={first} others={items.slice(1)} purchases={purchases} /> : <CardSkeleton />}
     </section>
   );
 }
 
-function Card({ item, others }: { item: Item; others: Item[] }) {
-  const purchases = state.value!.purchases;
+const CardSkeleton = () => <Skeleton height="148px" />;
+
+function Card({ item, others, purchases }: { item: Item; others: Item[]; purchases: Purchase[] }) {
   const payment = useMemo(() => readPayment(item), [item.id]);
   const [found, setFound] = useState<{ id: string; match: Match } | null>(null);
   const [bought, setBought] = useState<string | null>(null); // the id of one that did not look like a payment, but is
@@ -93,7 +97,7 @@ function Card({ item, others }: { item: Item; others: Item[] }) {
     return () => { current = false; };
   }, [payment, purchases]);
 
-  if (found?.id !== item.id) return <Skeleton height="148px" />;
+  if (found?.id !== item.id) return <CardSkeleton />;
   const { name, service, category } = found.match;
   const { amount, foreign } = payment;
 
@@ -119,7 +123,7 @@ function Card({ item, others }: { item: Item; others: Item[] }) {
   const open = () => {
     addOpen.value = {
       kind: "purchase",
-      draft: { id: item.id, name, service, category, amount, date: item.date, note: amount === null ? inKronor : undefined },
+      draft: { waiting: item, name, service, category, amount, date: item.date, note: amount === null ? inKronor : undefined },
     };
   };
   const add = async () => {
@@ -130,7 +134,7 @@ function Card({ item, others }: { item: Item; others: Item[] }) {
         await api.post("/api/purchases", { id: item.id, name: saved, service, category, amount, date: item.date });
         setRemoved(item.id, true); // also when the refresh after it fails
       });
-      toastAdded({ path: "/api/purchases", id: item.id, name: saved });
+      toastAdded({ path: "/api/purchases", id: item.id, name: saved, waiting: item });
     } catch (error) {
       fail(error);
     } finally {
