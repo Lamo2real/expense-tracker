@@ -38,7 +38,7 @@ export function CompanyField({ label, hint, error, autofocus, name, service, kin
   });
   const chosen = serviceById(service);
   const typed = suggest && !chosen ? name.trim() : "";
-  const { found, live, waiting } = useCompanies(typed, kinds);
+  const { found, live, waiting, looking } = useCompanies(typed, kinds);
 
   const press = (s: Service) => {
     onChange(nameWith(name, s), s.id);
@@ -63,7 +63,7 @@ export function CompanyField({ label, hint, error, autofocus, name, service, kin
         <TextInput value={name} onInput={(next) => onChange(next, serviceFor(next, service, kinds))} maxLength={60}
           autocomplete="off" autocorrect="off" autofocus={autofocus} />
       </Field>
-      <HitCount count={typed && !waiting ? hits : null} />
+      <HitCount count={typed && !waiting && (hits || !looking) ? hits : null} />
       {suggest && chosen && chips([chosen])}
       {(groups.length > 0 || live.length > 0) && (
         <div class="companies-found">
