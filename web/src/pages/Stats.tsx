@@ -6,7 +6,7 @@ import { categoryName, day, money, month as monthName } from "../lib/format";
 import { inDesktopApp } from "../lib/install";
 import { state } from "../lib/store";
 import type { Category, State } from "../lib/types";
-import { Button, Empty, Icon, ServiceLogo } from "../ui";
+import { Button, Empty, Icon, ServiceLogo, Skeleton } from "../ui";
 import { addOpen } from "./add/open";
 import { t as costsText } from "./costs/copy";
 import { costKey, termsAt } from "./costs/logic";
@@ -235,30 +235,43 @@ function Year({ now, data }: { now: State; data: State }) {
   );
 }
 
+const hasCosts = (data: State) => data.overview.months.some((m) => m.total > 0);
+
 function Page({ now }: { now: State }) {
   const thisYear = now.overview.year;
   const [chosen, setChosen] = useState<number | null>(null); // null follows the calendar into a new year
   const year = chosen ?? thisYear;
   const setYear = (next: number) => setChosen(next === thisYear ? null : next);
   const { data, waiting, failed, retry } = useYear(now, year);
+  // Early in the year nothing may be saved yet. The year before tells whether this is the first time.
+  const before = useYear(now, hasCosts(now) ? thisYear : thisYear - 1);
 
   let content: ComponentChildren;
-  if (failed) {
+  const empty = !hasCosts(data);
+  const unsure = empty && data.overview.year === thisYear; // only then does the year before matter
+  if (failed || (unsure && before.failed)) {
     content = (
       <Empty icon="globe" title={t("errorTitle")} text={t("errorText")}
-        action={<Button variant="cta" onClick={retry}>{t("retry")}</Button>} />
+        action={<Button variant="cta" onClick={failed ? retry : before.retry}>{t("retry")}</Button>} />
     );
-  } else if (data.overview.months.some((m) => m.total > 0)) {
+  } else if (!empty) {
     content = <Year key={data.overview.year} now={now} data={data} />;
-  } else if (data.overview.year === thisYear) {
-    content = (
-      <Empty icon="chart" title={t("emptyTitle")} text={t("emptyText")}
-        action={<Button variant="cta" icon="plus" onClick={() => (addOpen.value = {})}>{t("emptyAction")}</Button>} />
-    );
-  } else {
+  } else if (!unsure) {
     content = (
       <Empty icon="chart" title={t("emptyYearTitle", { year: data.overview.year })} text={t("emptyYearText")}
         action={<Button onClick={() => setYear(thisYear)}>{t("backToNow", { year: thisYear })}</Button>} />
+    );
+  } else if (before.waiting) {
+    content = <Skeleton height="172px" />;
+  } else if (hasCosts(before.data)) {
+    content = (
+      <Empty icon="chart" title={t("emptyYearTitle", { year: thisYear })} text={t("lastYearText")}
+        action={<Button variant="cta" onClick={() => setYear(thisYear - 1)}>{t("showYear", { year: thisYear - 1 })}</Button>} />
+    );
+  } else {
+    content = (
+      <Empty icon="chart" title={t("emptyTitle")} text={t("emptyText")}
+        action={<Button variant="cta" icon="plus" onClick={() => (addOpen.value = {})}>{t("emptyAction")}</Button>} />
     );
   }
 

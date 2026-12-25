@@ -10,7 +10,7 @@ import type { Budgets, Category, MonthTotal, Purchase, State } from "../lib/type
 import { Button, Empty, Icon, ServiceLogo } from "../ui";
 import { addOpen } from "./add/open";
 import { DetailSheet } from "./costs/DetailSheet";
-import { comingUp, type Cost, costKey, type Payment, recurringCost } from "./costs/logic";
+import { comingUp, type Cost, costKey, needsLastYear, type Payment, recurringCost } from "./costs/logic";
 import { PhoneInstall } from "./install/PhoneInstall";
 import { byUse } from "./profile/budgets";
 import { Waiting, waiting } from "./waiting/Waiting";
@@ -275,7 +275,7 @@ const pots = (budgets: Budgets, spent: MonthTotal["by_category"]) =>
  */
 function useLatestPurchases(data: State | null, waits: boolean): Purchase[] | null {
   const [before, setBefore] = useState<Purchase[] | null>(null);
-  const needed = data !== null && (data.purchases.length < SHOWN || waits);
+  const needed = data !== null && (needsLastYear(data.purchases) || waits);
   useEffect(() => {
     if (!needed) return;
     let stale = false;

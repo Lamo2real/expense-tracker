@@ -157,15 +157,19 @@ def stop_recurring(req: Request) -> dict[str, Any]:
     cost = _found(db.get(_pk(req), _recurring_sk(req)))
     if end < cost["start"][:7]:
         raise ApiError(400, "bad_month")
-    # A pause after the end means nothing any more. This also undoes a resume.
-    return _set_end(req, cost, end, [pause for pause in cost["pauses"] if pause["from"] <= end])
+    pauses = cost["pauses"]
+    # A pause after the end stays, for when the end was wrong. Only undoing a resume removes the one it made.
+    if req.json.get("undo") is True:
+        pauses = [pause for pause in pauses if pause["from"] != loans._next(end)]
+    return _set_end(req, cost, end, pauses)
 
 
 @route("POST", "/api/recurring/:id/resume")
 def resume_recurring(req: Request) -> dict[str, Any]:
     """Pay again from this month. The months since the stop stay unpaid."""
     cost = _found(db.get(_pk(req), _recurring_sk(req)))
-    pauses = cost["pauses"]
+    # The new pause covers those after the end.
+    pauses = [pause for pause in cost["pauses"] if not cost["end"] or pause["from"] <= cost["end"]]
     if cost["end"] and cost["end"] < _this_month():
         last_month = today().replace(day=1) - timedelta(days=1)
         if (since := loans._next(cost["end"])) <= f"{last_month:%Y-%m}":

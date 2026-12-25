@@ -133,6 +133,9 @@ export async function companiesFor(search: string): Promise<Set<string>> {
   return new Set((await findServices(search)).found.slice(0, MEANT).map((s) => s.id));
 }
 
+/** The state holds this year only, so early in the year the latest purchases may be from last year. */
+export const needsLastYear = (purchases: Purchase[]) => purchases.length < 5;
+
 export interface Group<T> { key: string; total: number; items: T[] }
 
 export function purchasesByMonth(purchases: Purchase[]): Group<Purchase>[] {
