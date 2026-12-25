@@ -4,11 +4,11 @@ import { today } from "../../lib/date";
 import { categoryName, day, exactMoney, money, month } from "../../lib/format";
 import { mutate } from "../../lib/store";
 import type { Loan, Purchase, PurchaseInput, Recurring } from "../../lib/types";
-import { Button, ConfirmSheet, ServiceLogo, Sheet, toast, toastFail } from "../../ui";
+import { Button, ConfirmSheet, MonthSelect, ServiceLogo, Sheet, toast, toastFail } from "../../ui";
 import { addOpen } from "../add/open";
 import { t } from "./copy";
 import { LoanDetail } from "./LoanDetail";
-import { isOver, monthlyShare, nextPaymentFrom, priceAt, type Cost } from "./logic";
+import { monthlyShare, nextPaymentFrom, priceAt, type Cost } from "./logic";
 import "./detail.css";
 
 const pathOf = (cost: Cost) =>
@@ -29,20 +29,18 @@ function RecurringDetail({ cost, now }: { cost: Extract<Cost, { item: Recurring 
   const r = cost.item;
   const next = nextPaymentFrom(r, today.value);
   const share = monthlyShare(cost, now);
+  const amount = exactMoney(priceAt(r, now));
   const mixed = r.prices.some((p) => p.every !== r.every);
   const current = r.prices.findLastIndex((p) => p.from.slice(0, 7) <= now);
   return (
     <>
       <div class="costs-figure">
-        <strong>{exactMoney(priceAt(r, now))}</strong>
+        <strong style={{ "--chars": amount.length }}>{amount}</strong>
         <span>{t(`every${r.every}`)}{r.every > 1 && share > 0 && ` · ${t("perMonth", { amount: money(share) })}`}</span>
       </div>
       <dl class="costs-facts">
         {next && <div><dt>{t("next")}</dt><dd>{day(next, "long")}</dd></div>}
         <div><dt>{t("since")}</dt><dd>{day(r.start, "long")}</dd></div>
-        {r.end && (
-          <div><dt>{t(isOver(cost, now) ? "over" : "ends")}</dt><dd>{month(r.end.slice(0, 7), "long")}</dd></div>
-        )}
         <div><dt>{t("kind")}</dt><dd>{categoryName(r.category)}</dd></div>
       </dl>
       <section class="costs-block">
@@ -75,6 +73,22 @@ function RecurringDetail({ cost, now }: { cost: Extract<Cost, { item: Recurring 
   );
 }
 
+const YEARS_AHEAD = 2; // enough for any notice period
+
+/** The last month can be another one: it was stopped long ago, or there are months of notice. */
+function LastMonth({ start, end, now, busy, onSave }: {
+  start: string; end: string; now: string; busy: boolean; onSave: (month: string) => void;
+}) {
+  const [chosen, setChosen] = useState(end);
+  return (
+    <div class="costs-last">
+      <MonthSelect label={t("lastPaid")} value={chosen} onChange={setChosen} min={start}
+        years={Number(now.slice(0, 4)) + YEARS_AHEAD - Number(start.slice(0, 4))} />
+      <Button variant="quiet" disabled={busy || chosen === end} onClick={() => onSave(chosen)}>{t("save")}</Button>
+    </div>
+  );
+}
+
 export function DetailSheet({ cost, now, onClose }: { cost: Cost | null; now: string; onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState<Cost | null>(null);
@@ -104,6 +118,15 @@ export function DetailSheet({ cost, now, onClose }: { cost: Cost | null; now: st
     toast(t(run ? "resumed" : "stopped", { name: r.name }), { undo: () => void attempt(run ? stop : resume) });
   };
 
+  const moveEnd = async (r: Recurring, last: string) => {
+    setBusy(true);
+    const ok = await attempt(() => api.post(`/api/recurring/${r.id}/stop`, { month: last }));
+    setBusy(false);
+    if (!ok) return;
+    onClose();
+    toast(t("lastMonth", { month: month(last, "long") }));
+  };
+
   const remove = async (target: Cost) => {
     setBusy(true);
     const ok = await attempt(() => api.del(pathOf(target)));
@@ -130,7 +153,9 @@ export function DetailSheet({ cost, now, onClose }: { cost: Cost | null; now: st
             {cost.kind === "loan" && <LoanDetail key={cost.item.id} loan={cost.item} now={now} />}
             {cost.kind === "purchase" && (
               <>
-                <div class="costs-figure"><strong>{exactMoney(cost.item.amount)}</strong></div>
+                <div class="costs-figure">
+                  <strong style={{ "--chars": exactMoney(cost.item.amount).length }}>{exactMoney(cost.item.amount)}</strong>
+                </div>
                 <dl class="costs-facts">
                   <div><dt>{t("bought")}</dt><dd>{day(cost.item.date, "long")}</dd></div>
                   <div><dt>{t("kind")}</dt><dd>{categoryName(cost.item.category)}</dd></div>
@@ -138,6 +163,10 @@ export function DetailSheet({ cost, now, onClose }: { cost: Cost | null; now: st
               </>
             )}
             {(cost.kind === "bill" || cost.kind === "subscription") && <RecurringDetail cost={cost} now={now} />}
+            {recurring && ends && (
+              <LastMonth key={`${recurring.id} ${ends}`} start={recurring.start.slice(0, 7)} end={ends} now={now} busy={busy}
+                onSave={(last) => void moveEnd(recurring, last)} />
+            )}
 
             <div class="costs-actions">
               <Button variant="cta" full icon="edit" onClick={edit} disabled={busy}>{t("edit")}</Button>

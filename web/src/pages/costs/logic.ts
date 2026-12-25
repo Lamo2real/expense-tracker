@@ -1,5 +1,5 @@
 import { shiftMonth } from "../../lib/date";
-import type { Loan, LoanRow, Purchase, Recurring } from "../../lib/types";
+import type { Loan, LoanRow, Purchase, Recurring, State } from "../../lib/types";
 import { withoutExtra } from "../add/logic";
 
 export type Filter = "all" | "subscription" | "bill" | "loan" | "purchase";
@@ -31,7 +31,15 @@ function isDue(r: Recurring, month: string): boolean {
   const { every } = termsAt(r, month);
   const past = r.prices.filter((p) => p.from <= month);
   const began = past[past.findLastIndex((p) => p.every !== every) + 1]!.from;
-  return (monthIndex(month) - monthIndex(began)) % every === 0;
+  const now = monthIndex(month);
+  let begin = monthIndex(began);
+  // After a pause that missed a payment, the count starts again. Otherwise the period is already paid.
+  for (const pause of r.pauses) {
+    const [first, last] = [monthIndex(pause.from), monthIndex(pause.to)];
+    const paymentsUntil = (index: number) => Math.floor((index - begin) / every);
+    if (begin <= last && last < now && paymentsUntil(last) > paymentsUntil(first - 1)) begin = last + 1;
+  }
+  return (now - begin) % every === 0;
 }
 
 /** Stopped means the last active month has passed. The last month itself still counts. */
@@ -77,6 +85,28 @@ export function nextPaymentFrom(r: Recurring, date: string): string | null {
   return next && next < date ? nextPayment(r, shiftMonth(month, 1)) : next;
 }
 
+export interface Payment { cost: FixedCost; date: string; amount: number }
+
+/** The next payment of every fixed cost, those from `from` to `to`, soonest first. */
+export function comingUp({ recurring, loans }: Pick<State, "recurring" | "loans">, from: string, to: string): Payment[] {
+  const payments: Payment[] = [];
+  for (const item of recurring) {
+    const date = nextPaymentFrom(item, from);
+    if (date) payments.push({ cost: recurringCost(item), date, amount: priceAt(item, date.slice(0, 7)) });
+  }
+  for (const item of loans) {
+    for (const row of [item.summary.this_month, item.summary.next_month]) {
+      const date = row && payDay(item.start, row.month);
+      if (!date || date < from) continue;
+      payments.push({ cost: { kind: "loan", item }, date, amount: row.payment });
+      break;
+    }
+  }
+  return payments
+    .filter((p) => p.date <= to)
+    .sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount);
+}
+
 /** What is really paid in a month: a yearly bill counts in full, and only when it is due. */
 export function dueIn(c: FixedCost, month: string): number {
   if (c.kind === "loan") return c.item.summary.this_month?.payment ?? 0;
@@ -92,6 +122,15 @@ export function matches(query: string, text: string): boolean {
   return fold(query)
     .split(/\s+/)
     .every((q) => words.some((w) => w.startsWith(q) || (q.length > 2 && w.includes(q))));
+}
+
+const MEANT = 30;
+
+/** The ids of the companies a search means. Only the best hits: "mat" also finds H&M, as number 851 of 1,195. */
+export async function companiesFor(search: string): Promise<Set<string>> {
+  // The catalogue is large, so it is only fetched when someone searches.
+  const { findServices } = await import("../../data/services");
+  return new Set((await findServices(search)).found.slice(0, MEANT).map((s) => s.id));
 }
 
 export interface Group<T> { key: string; total: number; items: T[] }

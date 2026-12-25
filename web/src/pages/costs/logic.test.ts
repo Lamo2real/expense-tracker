@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Every, Loan, LoanRow, Recurring } from "../../lib/types";
-import { dueIn, firstOf, interestAhead, isOver, matches, monthlyShare, nextPayment, nextPaymentFrom, priceAt, scheduleByYear, type FixedCost } from "./logic";
+import { comingUp, companiesFor, dueIn, firstOf, interestAhead, isOver, matches, monthlyShare, nextPayment, nextPaymentFrom, priceAt, scheduleByYear, type FixedCost } from "./logic";
 
 const bill = ({ prices = [{ from: "2026-01", amount: 12900 }], ...over }: Partial<Omit<Recurring, "prices">> & { prices?: { from: string; amount: number; every?: Every }[] } = {}): Recurring => {
   const start = over.start ?? "2026-01-31";
@@ -52,6 +52,41 @@ describe("costs logic", () => {
     expect(nextPayment(bill({ pauses: [{ from: "2026-03", to: "2026-05" }] }), "2026-03")).toBe("2026-06-30");
   });
 
+  it("starts the count again after a pause that missed a payment", () => {
+    const yearly = (over: Parameters<typeof bill>[0]) => {
+      const c = cost({ start: "2025-01-10", every: 12, ...over });
+      return Array.from({ length: 36 }, (_, i) => `${2025 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}`)
+        .filter((month) => dueIn(c, month));
+    };
+    const missed = { from: "2025-12", to: "2026-01" };
+    expect(yearly({ pauses: [missed] })).toEqual(["2025-01", "2026-02", "2027-02"]);
+    expect(yearly({ pauses: [{ from: "2025-03", to: "2025-06" }] })).toEqual(["2025-01", "2026-01", "2027-01"]);
+    expect(yearly({ pauses: [missed, { from: "2027-02", to: "2027-04" }] })).toEqual(["2025-01", "2026-02", "2027-05"]);
+    const prices = [{ from: "", amount: 100 }, { from: "2026-04", amount: 100, every: 3 as const }];
+    expect(yearly({ pauses: [missed], prices, end: "2026-12" })).toEqual(["2025-01", "2026-02", "2026-04", "2026-07", "2026-10"]);
+  });
+
+  it("shows what is paid in the next 30 days, each cost once", () => {
+    const row = (month: string): LoanRow => ({ month, payment: 5000, interest: 0, principal: 5000, balance: 0 });
+    const loan = (id: string, summary: Partial<Loan["summary"]>) => ({ id, name: id, start: "2026-01-03", summary }) as Loan;
+    const coming = (from: string, to: string, recurring: Recurring[], loans: Loan[] = []) =>
+      comingUp({ recurring, loans }, from, to).map((p) => [p.cost.item.name, p.date, p.amount]);
+
+    const rent = bill({ id: "1", name: "Rent", start: "2026-01-01", prices: [{ from: "", amount: 100 }, { from: "2027-01", amount: 200 }] });
+    const spotify = bill({ id: "2", name: "Spotify", start: "2026-01-28" });
+    const insurance = bill({ id: "3", name: "Insurance", start: "2026-02-03", every: 12 }); // 40 days away
+    const loans = [
+      loan("Car", { this_month: row("2026-12"), next_month: row("2027-01") }),
+      loan("Paid off", { this_month: row("2026-12"), next_month: null }),
+      loan("Old copy", { this_month: row("2026-12") }),
+    ];
+    expect(coming("2026-12-25", "2027-01-24", [spotify, rent, insurance], loans)).toEqual([
+      ["Spotify", "2026-12-28", 12900], ["Rent", "2027-01-01", 200], ["Car", "2027-01-03", 5000],
+    ]);
+    expect(coming("2027-02-01", "2027-03-03", [rent])).toEqual([["Rent", "2027-02-01", 200]]);
+    expect(coming("2026-12-03", "2027-01-02", [], loans).map(([, date]) => date)).toEqual(["2026-12-03", "2026-12-03", "2026-12-03"]);
+  });
+
   it("counts a yearly bill in full in the month it is due", () => {
     const yearly = cost({ start: "2026-03-01", every: 12 });
     expect(["2026-12", "2027-03"].map((month) => dueIn(yearly, month))).toEqual([0, 12900]);
@@ -70,6 +105,12 @@ describe("costs logic", () => {
     expect(matches("forsak", "Hemförsäkring")).toBe(true);
     expect(matches("", "Hyra")).toBe(true);
   });
+
+  it("finds companies by what they are, but not by a few letters that happen to fit", async () => {
+    const [mat, food, music, mistyped] = await Promise.all(["mat", "food", "musik", "netflx"].map(companiesFor));
+    expect([mat, food].map((ids) => [ids!.has("maxburgers"), ids!.has("hm"), ids!.has("ikea")])).toEqual([[true, false, false], [true, false, false]]);
+    expect([music!.has("spotify"), mistyped!.has("netflix")]).toEqual([true, true]);
+  }, 30_000);
 
   it("compares interest between equal periods, also for a loan that began this year", () => {
     const rows = Array.from({ length: 24 }, (_, i): LoanRow => ({
