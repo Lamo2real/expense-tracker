@@ -92,6 +92,7 @@ function PeoplePage() {
       if (added) {
         markMail(added.id, true);
         setView({ kind: "person", id: added.id });
+        setQuery("");
         setFormKey((key) => key + 1);
       }
       throw error;
@@ -213,6 +214,9 @@ function PeoplePage() {
           <TextInput ref={searchField} type="search" value={query} onInput={setQuery} placeholder={t("search")} aria-label={t("search")}
             autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck={false} enterkeyhint="search" />
         )}
+        <p class="sr-only" role="status">
+          {search && (shown.length === 0 ? t("noMatchTitle") : shown.length === 1 ? t("one") : t("many", { count: shown.length }))}
+        </p>
         {list}
       </section>
 

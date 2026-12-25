@@ -11,12 +11,17 @@ const box: Recurring = {
   prices: [{ from: "2026-01", amount: 10000, every: 1 }, { from: "2026-04", amount: 12000, every: 1 }],
   pauses: [{ from: "2026-02", to: "2026-02" }],
 };
+// Every third month from December, and stopped in May: only March is left of this year.
+const ended: Recurring = {
+  id: "ended", name: "Frukt", category: "food", service: null, every: 3, start: "2025-12-20", end: "2026-05",
+  prices: [{ from: "2025-12", amount: 900, every: 3 }], pauses: [],
+};
 const purchases = [buy("2026-03-02", 5050), buy("2026-05-30", 700), buy("2026-07-01", 9)]; // now is May, and July is planned
 const loan = { id: "l", name: "Bil", start: "2025-12-15" } as Loan;
 const rows = ["2025-12", "2026-01", "2026-05", "2026-06"].map((month) => ({ month, payment: 200000 }) as LoanRow);
 
 // As the backend adds it up.
-const fixed: Record<number, number> = { 1: 10000, 3: 10000, 4: 12000, 5: 12000, 6: 12000, 7: 12000, 8: 12000, 9: 12000, 10: 12000, 11: 12000, 12: 12000 };
+const fixed: Record<number, number> = { 1: 10000, 3: 10900, 4: 12000, 5: 12000, 6: 12000, 7: 12000, 8: 12000, 9: 12000, 10: 12000, 11: 12000, 12: 12000 };
 const months: MonthTotal[] = Array.from({ length: 12 }, (_, i) => {
   const month = `2026-${String(i + 1).padStart(2, "0")}`;
   const bought = purchases.filter((p) => p.date.startsWith(month)).reduce((sum, p) => sum + p.amount, 0);
@@ -24,7 +29,7 @@ const months: MonthTotal[] = Array.from({ length: 12 }, (_, i) => {
   const food = (fixed[i + 1] ?? 0) + bought;
   return { month, fixed: food - bought + loans, total: food + loans, by_category: { food, loans } };
 });
-const data = { overview: { year: 2026, current_month: "2026-05", months }, purchases, recurring: [box] };
+const data = { overview: { year: 2026, current_month: "2026-05", months }, purchases, recurring: [box, ended] };
 
 beforeEach(() => { lang.value = "sv"; });
 
@@ -37,7 +42,7 @@ test("the costs behind a category add up to its amount, for a month and for the 
     }
   }
   expect(inCategory(data, { category: "food", kind: "all" }, null).map((r) => [r.cost.item.name, r.amount, r.count]))
-    .toEqual([["Matkasse", 44000, 4], ["Mat", 5050, 1], ["Mat", 700, 1]]);
+    .toEqual([["Matkasse", 44000, 4], ["Mat", 5050, 1], ["Frukt", 900, 1], ["Mat", 700, 1]]);
 });
 
 test("the file adds up to the total on screen, and has the day of each payment", () => {
