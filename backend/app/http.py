@@ -210,6 +210,17 @@ def start_session(user_id: str) -> list[str]:
     return _session_cookies(user_id, session_id, access, refresh)
 
 
+def separate_session(req: Request) -> list[str]:
+    """A new session for the same person, beside the one the request names. That one is left as it is.
+    Only with the refresh cookie: the access cookie is meant to be worthless after a quarter of an hour."""
+    refresh = _token(req, "refresh")
+    session = refresh and db.get(f"U#{refresh.user_id}", f"S#{refresh.session_id}")
+    # The renewal in this very request may just have replaced it.
+    if not session or not (_matches(refresh, session["refresh"]) or _matches(refresh, session["previous"])):
+        raise ApiError(409, "not_renewable")
+    return start_session(refresh.user_id)
+
+
 def end_session(req: Request) -> list[str]:
     """Delete the session the request names, if any, and return the cookies that clear it in the browser."""
     if named := _token(req, "refresh") or _token(req, "access"):

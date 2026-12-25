@@ -11,6 +11,7 @@ import { Button, Empty, Icon, ServiceLogo } from "../ui";
 import { addOpen } from "./add/open";
 import { DetailSheet } from "./costs/DetailSheet";
 import { type Cost, type FixedCost, costKey, nextPayment, payDay, priceAt, recurringCost } from "./costs/logic";
+import { PhoneInstall } from "./install/PhoneInstall";
 import { byUse } from "./profile/budgets";
 import "./Home.css";
 
@@ -324,6 +325,7 @@ export default function Home() {
           text={t("firstText")}
           action={<Button variant="cta" icon="plus" onClick={() => (addOpen.value = {})}>{t("firstAction")}</Button>}
         />
+        <PhoneInstall calm />
       </div>
     );
   }
@@ -342,6 +344,7 @@ export default function Home() {
 
   return (
     <div class="home">
+      <PhoneInstall />
       <Hero income={me.income} budgets={budgets} now={now} planned={planned} />
       {!me.income ? <Suggestion kind="addIncome" /> : budgets.length === 0 && <Suggestion kind="addBudget" />}
       <div class="home-sections">

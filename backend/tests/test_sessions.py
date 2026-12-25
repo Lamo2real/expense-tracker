@@ -329,3 +329,32 @@ def test_the_local_server_uses_plain_names(anna, monkeypatch):
     monkeypatch.setattr(http.config, "DEV", True)
     assert [c.split("=")[0] for c in http.start_session("anna")] == ["access", "refresh"]
     assert not any("Secure" in c or "Expires" in c for c in http.start_session("anna"))
+
+
+def test_a_copied_sign_in_gets_a_session_of_its_own(anna, clock, new_client, store):
+    app = twin(new_client, anna.cookies)  # what an iPhone does when Kolla is put on the home screen
+    assert app.post("/api/auth/separate").status == 204
+    assert len(store.query("U#anna", "S#")) == 2
+    for _ in range(3):
+        clock.now += 16 * 60
+        assert me(app).status == me(anna).status == 200
+    app.post("/api/auth/logout")
+    assert me(anna).status == 200
+
+
+def test_the_copy_can_be_renewed_and_separated_in_one_request(anna, clock, new_client):
+    app = twin(new_client, refresh_only(anna.cookies))
+    clock.now += 16 * 60
+    assert app.post("/api/auth/separate").status == 204
+    clock.now += 16 * 60
+    assert me(app).status == me(anna).status == 200
+
+
+def test_a_short_access_cookie_cannot_make_a_long_session(anna, new_client, store):
+    user_id, session_id, _ = anna.cookies["__Host-refresh"].split(".")
+    for refresh in ({}, {"__Host-refresh": f"{user_id}.{session_id}.{'x' * 43}"}):
+        thief = twin(new_client, {"__Host-access": anna.cookies["__Host-access"]} | refresh)
+        answer = thief.post("/api/auth/separate")
+        assert (answer.status, answer.json["error"], answer.raw["cookies"]) == (409, "not_renewable", [])
+    assert len(store.query("U#anna", "S#")) == 1
+    assert new_client().post("/api/auth/separate").status == 401

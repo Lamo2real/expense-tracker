@@ -1,5 +1,6 @@
 import { computed, signal } from "@preact/signals";
 import { api, ApiFail, newSignIn, onSignedOut } from "./api";
+import { onAppleHomeScreen, remember, remembered } from "./device";
 import { setLang } from "./i18n";
 import type { State } from "./types";
 
@@ -94,6 +95,23 @@ async function settle(work: Promise<void>, load: number) {
   if (load === latest && session.value === "loading") session.value = "failed";
 }
 
+const OWN = "kolla-own-sign-in";
+let separating: Promise<void> | undefined;
+
+/**
+ * An iPhone copies the sign-in in Safari to the app on the home screen, once. Two copies of one sign-in would end each
+ * other when they are renewed, so the app asks for its own the first time.
+ */
+async function separate() {
+  if (!onAppleHomeScreen || remembered(OWN)) return;
+  try {
+    await api.signIn("/api/auth/separate", {});
+    remember(OWN, true);
+  } catch {
+    // The next start tries again.
+  }
+}
+
 /** Shows the saved copy at once, then the fresh one. */
 export async function start(): Promise<void> {
   session.value = "loading";
@@ -103,6 +121,7 @@ export async function start(): Promise<void> {
   // Skip the copy if the server has already answered, or someone else has signed in.
   if (copy && load === latest && session.value === "loading") show(copy);
   await settle(fresh, load);
+  if (me.value) await (separating = separate());
 }
 
 /** Whoever was here before is forgotten first, also when the new person's data cannot be loaded. */
@@ -114,6 +133,7 @@ function renew(): Promise<void> {
 
 /** Someone has just signed in. The other tabs hear it at once, so that their late 401s do not count either. */
 export function signedIn(): Promise<void> {
+  if (onAppleHomeScreen) remember(OWN, true); // made here, so it is no copy
   tabs.postMessage(NEW);
   return renew();
 }
@@ -127,6 +147,7 @@ export async function mutate<T>(change: () => Promise<T>): Promise<T> {
 
 /** `everywhere` also ends every other session and removes the saved passkeys. */
 export async function logout(everywhere = false): Promise<void> {
+  await separating; // its answer would sign the person in again
   try {
     await api.post(everywhere ? "/api/auth/logout-all" : "/api/auth/logout");
   } catch (error) {

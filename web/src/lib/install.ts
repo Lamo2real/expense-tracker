@@ -1,5 +1,6 @@
 /** Knows whether Kolla is installed and can show the browser's own install question. Import it at start: the event comes early. */
 import { signal } from "@preact/signals";
+import { onAppleHomeScreen, remember, remembered } from "./device";
 import { platformOf, type Platform } from "./platform";
 
 export interface InstallState { installed: boolean; canPrompt: boolean; platform: Platform }
@@ -17,33 +18,16 @@ let pending: InstallPromptEvent | null = null;
 /** Kolla's own Mac, Windows or Linux app, which sets this before the page starts. */
 export const inDesktopApp = (window as { __DESKTOP__?: boolean }).__DESKTOP__ === true;
 
-function runsAsApp(): boolean {
+export function runsAsApp(): boolean {
   return (
     inDesktopApp ||
-    (navigator as { standalone?: boolean }).standalone === true ||
+    onAppleHomeScreen ||
     standalone.matches
   );
 }
 
-// Storage can be blocked by the browser; then we simply do not remember.
-function remembered(key: string): boolean {
-  try {
-    return localStorage.getItem(key) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function remember(key: string, yes: boolean): void {
-  try {
-    if (yes) localStorage.setItem(key, "1");
-    else localStorage.removeItem(key);
-  } catch {
-    // Not remembered.
-  }
-}
-
-function markInstalled(): void {
+/** Also when the person says so: Safari cannot see what is on the home screen. */
+export function markInstalled(): void {
   pending = null;
   remember(KEY, true);
   installState.value = { ...installState.value, installed: true, canPrompt: false };
@@ -78,6 +62,12 @@ export const markDownloaded = () => remember(DOWNLOADED, true);
 if (runsAsApp()) remember(KEY, true);
 standalone.addEventListener("change", () => standalone.matches && markInstalled());
 window.addEventListener("appinstalled", markInstalled);
+
+// Chrome on Android can tell that Kolla is already there. No other browser can.
+interface Related { getInstalledRelatedApps?(): Promise<unknown[]> }
+if (installState.value.platform === "android" && !installState.value.installed) {
+  (navigator as Related).getInstalledRelatedApps?.().then((apps) => apps.length > 0 && markInstalled(), () => {});
+}
 
 window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();

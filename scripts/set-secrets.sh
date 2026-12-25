@@ -2,6 +2,9 @@
 # Asks for the three settings and stores them encrypted in AWS. Nothing is logged or put on a command line.
 set -euo pipefail
 
+# Keys left in the terminal by another login win over AWS_PROFILE, and would point to the wrong account.
+if [[ -n ${AWS_PROFILE:-} ]]; then unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN; fi
+
 atom="[A-Za-z0-9!#\$%&'*+/=?^_\`{|}~-]+"
 email="^$atom(\.$atom)*@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+\$" # as in backend/app/auth.py, which also limits the length
 password='^[A-Za-z]{16}$'
