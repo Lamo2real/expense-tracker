@@ -3,7 +3,7 @@ import { api, ApiFail } from "../../lib/api";
 import { createPasskey } from "../../lib/passkey";
 import { logout, mutate } from "../../lib/store";
 import type { Me } from "../../lib/types";
-import { Button, ConfirmSheet, Field, Icon, Sheet, TextInput, toast } from "../../ui";
+import { Button, ConfirmSheet, Field, Icon, Sheet, TextInput, toast, toastFail } from "../../ui";
 import { canUsePasskey, passkeyIcon, passkeyName } from "../auth/device";
 import { t } from "./copy";
 
@@ -20,7 +20,7 @@ export function Access({ me }: { me: Me }) {
       toast(t("keyAdded"));
     } catch (error) {
       const code = error instanceof ApiFail ? error.code : "";
-      if (code !== "cancelled") toast(t(code === "passkey_exists" ? "keyExists" : "failed"));
+      if (code !== "cancelled") toastFail(t(code === "passkey_exists" ? "keyExists" : "failed"));
     } finally {
       setBusy(null);
     }
@@ -31,12 +31,12 @@ export function Access({ me }: { me: Me }) {
     try {
       await logout();
     } catch {
-      toast(t("failed"));
+      toastFail(t("failed"));
       setBusy(null);
     }
   };
 
-  const signOutEverywhere = () => logout(true).catch(() => toast(t("failed")));
+  const signOutEverywhere = () => logout(true).catch(() => toastFail(t("failed")));
 
   return (
     <section class="profile-access" aria-labelledby="profile-access">

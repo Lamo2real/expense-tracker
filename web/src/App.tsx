@@ -5,7 +5,7 @@ import { dayString, today } from "./lib/date";
 import { lang, t } from "./lib/i18n";
 import { go, Link, path } from "./lib/router";
 import { me, refresh, session, start, state } from "./lib/store";
-import { Button, Icon, toast, Toasts, type IconName } from "./ui";
+import { Button, Icon, toastFail, Toasts, type IconName } from "./ui";
 
 type Page = "home" | "costs" | "stats" | "profile" | "people" | "login" | "invite";
 
@@ -52,7 +52,7 @@ async function openAdd() {
   try {
     (await loadAddSheet()).addOpen.value = {};
   } catch {
-    toast(t("failedText"));
+    toastFail(t("failedText"));
   }
   opening.value = false;
 }

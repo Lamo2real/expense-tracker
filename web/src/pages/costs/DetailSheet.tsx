@@ -4,7 +4,7 @@ import { today } from "../../lib/date";
 import { categoryName, day, exactMoney, money, month } from "../../lib/format";
 import { mutate } from "../../lib/store";
 import type { Loan, Purchase, PurchaseInput, Recurring } from "../../lib/types";
-import { Button, ConfirmSheet, ServiceLogo, Sheet, toast } from "../../ui";
+import { Button, ConfirmSheet, ServiceLogo, Sheet, toast, toastFail } from "../../ui";
 import { addOpen } from "../add/open";
 import { t } from "./copy";
 import { LoanDetail } from "./LoanDetail";
@@ -20,7 +20,7 @@ async function attempt(change: () => Promise<unknown>): Promise<boolean> {
     await mutate(change);
     return true;
   } catch {
-    toast(t("failed"));
+    toastFail(t("failed"));
     return false;
   }
 }

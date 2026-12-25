@@ -7,4 +7,4 @@ export { Icon } from "./Icon";
 export type { IconName } from "./icons";
 export { ServiceLogo } from "./ServiceLogo";
 export { ConfirmSheet, Sheet } from "./Sheet";
-export { toast, Toasts } from "./toast";
+export { toast, toastFail, Toasts } from "./toast";

@@ -4,7 +4,7 @@ import { day } from "../lib/format";
 import { lang } from "../lib/i18n";
 import { me } from "../lib/store";
 import type { Person } from "../lib/types";
-import { Button, ConfirmSheet, Empty, Icon, Sheet, Skeleton, toast } from "../ui";
+import { Button, ConfirmSheet, Empty, Icon, Sheet, Skeleton, toast, toastFail } from "../ui";
 import "./People.css";
 import { t } from "./people/copy";
 import { InviteForm, type Invite } from "./people/InviteForm";
@@ -117,7 +117,7 @@ function PeoplePage() {
     try {
       put(await api.put<Person>(personPath(person.id), { status }));
     } catch (error) {
-      toast(errorText(error));
+      toastFail(errorText(error));
       return;
     }
     close("person"); // nothing outside an open sheet can be pressed, and that includes the toast's undo
@@ -130,7 +130,7 @@ function PeoplePage() {
     try {
       await api.del(personPath(person.id));
     } catch (error) {
-      toast(errorText(error));
+      toastFail(errorText(error));
       return;
     }
     setPeople((all) => all?.filter((other) => other.id !== person.id) ?? null);
