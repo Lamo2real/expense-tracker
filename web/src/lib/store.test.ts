@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { loadState, logout, me, mutate, refresh, session, signedIn, stale, start, state } from "./store";
+import { finishWelcome, loadState, logout, me, mutate, refresh, session, signedIn, stale, start, state } from "./store";
 
 const userState = (name: string) => ({ me: { id: name, name, lang: "sv" } });
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -62,6 +62,50 @@ test("what is shown counts as old from the newest failed load until one works", 
   vi.stubGlobal("fetch", async () => json({ error: "unauthorized" }, 401));
   await refresh();
   expect([session.value, stale.value]).toEqual(["out", false]);
+});
+
+test("a welcome that could not be saved as finished stays away, and is saved after the next load", async () => {
+  let onboarded = false;
+  let online = false;
+  const fetch = vi.fn(async (_: string, init?: RequestInit) => {
+    if (init?.method === "PUT") {
+      if (!online) throw new TypeError();
+      onboarded = true;
+    }
+    return json({ me: { id: "Sam", name: "Sam", lang: "sv", onboarded } });
+  });
+  vi.stubGlobal("fetch", fetch);
+  const saves = () => fetch.mock.calls.filter(([, init]) => init?.method === "PUT").length;
+  await loadState();
+  await finishWelcome();
+  expect(me.value?.onboarded).toBe(true);
+
+  await refresh(); // fails to save again
+  expect(me.value?.onboarded).toBe(true);
+  await vi.waitFor(() => expect(saves()).toBe(2));
+  online = true;
+  await refresh();
+  expect(me.value?.onboarded).toBe(true);
+  await vi.waitFor(() => expect(onboarded).toBe(true));
+  await refresh();
+  await refresh();
+  expect(saves()).toBe(3);
+});
+
+test("a welcome that was not saved is not finished for the next person, or after signing out", async () => {
+  const answer = (id: string) => json({ me: { id, name: id, lang: "sv", onboarded: false } });
+  vi.stubGlobal("fetch", async (_: string, init?: RequestInit) => {
+    if (init?.method === "PUT") throw new TypeError();
+    return answer("Sam");
+  });
+  await loadState();
+  await finishWelcome();
+  vi.stubGlobal("fetch", async () => answer("Robin"));
+  await signedIn();
+  expect(me.value?.onboarded).toBe(false);
+  vi.stubGlobal("fetch", async () => answer("Sam"));
+  await signedIn();
+  expect(me.value?.onboarded).toBe(false);
 });
 
 test("start ends signed out on 401 and failed without internet", async () => {
