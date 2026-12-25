@@ -247,14 +247,16 @@ function Page({ now }: { now: State }) {
   const before = useYear(now, hasCosts(now) ? thisYear : thisYear - 1);
 
   let content: ComponentChildren;
-  if (failed || before.failed) {
+  const empty = !hasCosts(data);
+  const unsure = empty && data.overview.year === thisYear; // only then does the year before matter
+  if (failed || (unsure && before.failed)) {
     content = (
       <Empty icon="globe" title={t("errorTitle")} text={t("errorText")}
         action={<Button variant="cta" onClick={failed ? retry : before.retry}>{t("retry")}</Button>} />
     );
-  } else if (hasCosts(data)) {
+  } else if (!empty) {
     content = <Year key={data.overview.year} now={now} data={data} />;
-  } else if (data.overview.year !== thisYear) {
+  } else if (!unsure) {
     content = (
       <Empty icon="chart" title={t("emptyYearTitle", { year: data.overview.year })} text={t("emptyYearText")}
         action={<Button onClick={() => setYear(thisYear)}>{t("backToNow", { year: thisYear })}</Button>} />
