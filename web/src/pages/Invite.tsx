@@ -9,6 +9,7 @@ import { offerPasskey } from "./auth/device";
 import { Frame } from "./auth/Frame";
 import { Onboarding, PasskeyStep } from "./auth/Onboarding";
 import { problem } from "./auth/problem";
+import { forgetSentCode } from "./auth/sentCode";
 import "./Invite.css";
 
 const t = defineCopy({
@@ -164,6 +165,7 @@ function Hello({ token, invitation, onUsed, onRefused }: HelloProps) {
     setError("");
     try {
       await api.signIn<Me>("/api/invite/accept", { token, name: invitation.name });
+      forgetSentCode(); // perhaps asked for before the invite was found
       await signedIn();
       onUsed();
     } catch (cause) {

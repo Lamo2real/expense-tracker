@@ -1,5 +1,5 @@
 import { h, render } from "preact";
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 /** Just enough of a page for Preact to draw on, because the tests run without a browser. */
 class Node {
@@ -26,13 +26,17 @@ class Node {
   contains(other: Node | null): boolean { return !!other && (other === this || this.contains(other.parentNode)); }
   setAttribute() {}
   removeAttribute() {}
-  addEventListener() {}
+  addEventListener(type: string, listener: (event: object) => void) { this.click = () => listener.call(this, { type }); }
   removeEventListener() {}
   focus() {}
+  click() {}
+  find(name: string): Node | undefined {
+    return this.localName === name ? this : this.childNodes.map((child) => child.find(name)).find(Boolean);
+  }
 }
 
-/** Opens /invite in a browser where nobody is signed in. */
-async function open(hash: string) {
+/** Opens /invite in a browser where nobody is signed in. The server refuses every link, or answers with this. */
+async function open(hash: string, invitation?: object) {
   const place = { pathname: "/invite", hash };
   const move = (_: unknown, __: string, to: string) => void Object.assign(place, { pathname: to, hash: "" });
   vi.stubGlobal("location", place);
@@ -40,7 +44,9 @@ async function open(hash: string) {
   vi.stubGlobal("fetch", async (path: string) =>
     path === "/api/state"
       ? new Response(JSON.stringify({ error: "unauthorized" }), { status: 401 })
-      : new Response(JSON.stringify({ error: "invite_invalid" }), { status: 400 }),
+      : invitation
+        ? new Response(JSON.stringify(invitation))
+        : new Response(JSON.stringify({ error: "invite_invalid" }), { status: 400 }),
   );
   const { start } = await import("../lib/store");
   const { default: Invite } = await import("./Invite");
@@ -49,6 +55,8 @@ async function open(hash: string) {
   await start();
   return { place, page };
 }
+
+afterEach(() => vi.unstubAllGlobals());
 
 beforeEach(() => {
   vi.resetModules();
@@ -74,4 +82,14 @@ test("a link that the server refuses is said to be too old or used", async () =>
   const { place, page } = await open("#old");
   await vi.waitFor(() => expect(page.text).toMatch("no longer works"));
   expect(place.pathname).toBe("/invite");
+});
+
+test("accepting an invite removes the address that waited for a code", async () => {
+  const removeItem = vi.fn();
+  vi.stubGlobal("localStorage", { getItem: () => null, setItem() {}, removeItem });
+  const { page } = await open("#good", { name: "Inga", email: "inga@example.com", lang: "en" });
+  await vi.waitFor(() => expect(page.find("button")).toBeDefined());
+  expect(removeItem).not.toHaveBeenCalled();
+  page.find("button")!.click();
+  await vi.waitFor(() => expect(removeItem).toHaveBeenCalledWith("code-sent"));
 });
