@@ -121,8 +121,32 @@ def test_the_months_between_stop_and_resume_stay_unpaid(anna):
     assert anna.post(f"{path}/resume").json["pauses"] == [{"from": "2026-04", "to": "2026-05"}]
     totals = [m["total"] for m in anna.get("/api/state").json["overview"]["months"]]
     assert totals == [900_000] * 3 + [0] * 2 + [900_000] * 7
-    undone = anna.post(f"{path}/stop", {"month": "2026-03"}).json
+    undone = anna.post(f"{path}/stop", {"month": "2026-03", "undo": True}).json
     assert (undone["end"], undone["pauses"]) == ("2026-03", [])
+
+
+@pytest.mark.parametrize("wrong", ["2026-02", "2026-03", "2026-05"])
+def test_a_wrong_last_month_does_not_make_unpaid_months_paid(anna, monkeypatch, wrong):
+    path = "/api/recurring/" + anna.post("/api/recurring", RENT).json["id"]
+    anna.post(f"{path}/stop", {"month": "2026-03"})
+    monkeypatch.setattr(expenses, "today", lambda: date(2027, 1, 10))
+    pauses = anna.post(f"{path}/resume").json["pauses"]
+    assert pauses == [{"from": "2026-04", "to": "2026-12"}]
+
+    anna.post(f"{path}/stop", {"month": "2027-01"})
+    anna.post(f"{path}/stop", {"month": wrong})
+    assert anna.post(f"{path}/stop", {"month": "2027-01"}).json["pauses"] == pauses
+    totals = [m["total"] for m in anna.get("/api/state?year=2026").json["overview"]["months"]]
+    assert totals == [900_000] * 3 + [0] * 9
+
+
+def test_starting_again_after_an_earlier_last_month_makes_one_pause(anna, monkeypatch):
+    path = "/api/recurring/" + anna.post("/api/recurring", RENT).json["id"]
+    anna.post(f"{path}/stop", {"month": "2026-03"})
+    monkeypatch.setattr(expenses, "today", lambda: date(2027, 1, 10))
+    anna.post(f"{path}/resume")
+    anna.post(f"{path}/stop", {"month": "2026-02"})
+    assert anna.post(f"{path}/resume").json["pauses"] == [{"from": "2026-03", "to": "2026-12"}]
 
 
 def test_the_first_payment_can_move_but_not_past_what_came_later(anna):

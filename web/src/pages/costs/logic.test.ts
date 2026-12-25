@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Every, Loan, LoanRow, Recurring } from "../../lib/types";
-import { comingUp, companiesFor, dueIn, firstOf, interestAhead, isOver, matches, monthlyShare, nextPayment, nextPaymentFrom, priceAt, scheduleByYear, type FixedCost } from "./logic";
+import { comingUp, companiesFor, dueIn, firstOf, interestAhead, isOver, matches, monthlyShare, needsLastYear, nextPayment, nextPaymentFrom, priceAt, scheduleByYear, type FixedCost } from "./logic";
 
 const bill = ({ prices = [{ from: "2026-01", amount: 12900 }], ...over }: Partial<Omit<Recurring, "prices">> & { prices?: { from: string; amount: number; every?: Every }[] } = {}): Recurring => {
   const start = over.start ?? "2026-01-31";
@@ -139,5 +139,13 @@ describe("costs logic", () => {
     expect(years.map((y) => [y.year, y.interest, y.principal, y.balance])).toEqual([
       ["2026", 10, 100, 200], ["2027", 12, 200, 0],
     ]);
+  });
+});
+
+describe("needsLastYear", () => {
+  it("is so until this year has as many purchases as Home shows", () => {
+    const bought = (count: number) => Array.from({ length: count }, (_, i) => (
+      { id: String(i), name: "ICA", category: "food" as const, service: null, date: "2027-01-01", amount: 100 }));
+    expect([0, 1, 4, 5, 6].map((count) => needsLastYear(bought(count)))).toEqual([true, true, true, false, false]);
   });
 });

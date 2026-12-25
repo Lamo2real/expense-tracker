@@ -10,7 +10,7 @@ import type { Budgets, Category, MonthTotal, Purchase, State } from "../lib/type
 import { Button, Empty, Icon, ServiceLogo } from "../ui";
 import { addOpen } from "./add/open";
 import { DetailSheet } from "./costs/DetailSheet";
-import { comingUp, type Cost, costKey, type Payment, recurringCost } from "./costs/logic";
+import { comingUp, type Cost, costKey, needsLastYear, type Payment, recurringCost } from "./costs/logic";
 import { PhoneInstall } from "./install/PhoneInstall";
 import { byUse } from "./profile/budgets";
 import { Waiting, waiting } from "./waiting/Waiting";
@@ -269,10 +269,10 @@ function Latest({ purchases, onOpen }: { purchases: Purchase[]; onOpen: (cost: C
 const pots = (budgets: Budgets, spent: MonthTotal["by_category"]) =>
   byUse(budgets, spent).map((category): [Category, number] => [category, budgets[category]!]);
 
-/** The state holds this year only, so early in the year the latest purchases may be from last year. Null while asking. */
+/** With last year's when this year has few. Null while asking. */
 function useLatestPurchases(data: State | null): Purchase[] | null {
   const [before, setBefore] = useState<Purchase[] | null>(null);
-  const needed = data !== null && data.purchases.length < SHOWN;
+  const needed = data !== null && needsLastYear(data.purchases);
   useEffect(() => {
     if (!needed) return;
     let stale = false;

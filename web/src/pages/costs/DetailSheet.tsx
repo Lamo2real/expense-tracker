@@ -109,7 +109,7 @@ export function DetailSheet({ cost, now, onClose }: { cost: Cost | null; now: st
 
   const setRunning = async (r: Recurring, run: boolean) => {
     const resume = () => api.post(`/api/recurring/${r.id}/resume`);
-    const stop = () => api.post(`/api/recurring/${r.id}/stop`, { month: r.end?.slice(0, 7) ?? now });
+    const stop = () => api.post(`/api/recurring/${r.id}/stop`, { month: r.end?.slice(0, 7) ?? now, undo: run });
     setBusy(true);
     const ok = await attempt(run ? resume : stop);
     setBusy(false);
