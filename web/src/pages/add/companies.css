@@ -6,3 +6,6 @@
 .add-again { flex-wrap: nowrap; margin: -5px !important; padding: 5px !important; overflow-x: auto; overscroll-behavior-x: contain; }
 .add-again li { flex: none; max-width: min(240px, 80%); }
 @media (min-width: 900px) { .add-again { flex-wrap: wrap; } } /* a mouse cannot scroll sideways */
+
+/* Holds the hidden hit count. Without this the count makes the sheet itself scroll, and its title slides out of sight. */
+.add-company { position: relative; }
