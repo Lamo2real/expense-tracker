@@ -20,7 +20,7 @@
   min-height: 176px; padding: var(--s4); border-radius: var(--r-m); background: var(--surface-2); text-align: left;
 }
 .add-kind .icon { margin-bottom: auto; }
-.add-kind-name { font-size: var(--t-l); font-weight: 720; line-height: 1.15; overflow-wrap: anywhere; hyphens: auto; }
+.add-kind-name { font-size: clamp(1rem, 5vw, var(--t-l)); font-weight: 720; line-height: 1.15; overflow-wrap: anywhere; hyphens: auto; }
 .add-kind-text { font-size: var(--t-s); line-height: 1.35; }
 .add-bill {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s2);
@@ -73,11 +73,6 @@
 .add-block { display: grid; gap: var(--s4); padding: var(--s4); border-radius: var(--r-m); background: var(--surface-2); }
 .add-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
 .add .choice-tiles { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
-.add-select {
-  padding-right: var(--s6); text-overflow: ellipsis;
-  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(-45deg, transparent 50%, currentColor 50%);
-  background-position: right 18px center, right 12px center; background-size: 6px 6px; background-repeat: no-repeat;
-}
 
 /* Loan */
 .add-percent { position: relative; display: block; }

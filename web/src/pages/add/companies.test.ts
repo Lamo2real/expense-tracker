@@ -1,6 +1,6 @@
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { rememberBrand, type Service } from "../../data/services";
-import { companyNamed, groupCompanies, joinLive, nameWith, savedName, serviceFor, shouldAskLive } from "./companies";
+import { askLive, companyNamed, costNamed, groupCompanies, joinLive, nameWith, ownGoesFirst, savedName, serviceFor, shouldAskLive } from "./companies";
 
 it("fills in the company only when the whole name matches", () => {
   expect(companyNamed(" netflix ", [])?.id).toBe("netflix");
@@ -52,4 +52,51 @@ it("asks the live search when hits are few, or nobody in the catalogue has the n
   expect(ask("burger", 40)).toBe(false);
   expect(ask("sushi house", 33)).toBe(true);
   expect(ask("disney plus", 33)).toBe(false);
+});
+
+it("puts the typed name before many guesses, but not before a company that was probably meant", () => {
+  const make = (name: string): Service => ({ id: name, name, aliases: [], category: "other", rank: 0 });
+  const many = ["Pressbyrån", "7-Eleven", "Tempo", "ICA", "Coop"].map((name) => make(name));
+  expect(ownGoesFirst("mormors kiosk", many)).toBe(true);
+  expect(ownGoesFirst("press", many)).toBe(false);
+  expect(ownGoesFirst("netflx", many)).toBe(false); // a known way to write Netflix
+  expect(ownGoesFirst("netflic", [make("Netflix")])).toBe(false);
+  expect(ownGoesFirst("zzyzx", [])).toBe(true);
+});
+
+it("leaves the typed name where it is when live companies arrive", () => {
+  const live = rememberBrand({ id: "app:77", name: "Zzyzx", category: "other" });
+  expect(ownGoesFirst("zzyzx", joinLive("zzyzx", [], [live]).found)).toBe(true);
+});
+
+it("gives a cost from the welcome its company and type", () => {
+  expect(costNamed("spotify")).toEqual({ name: "Spotify", category: "subscriptions", service: "spotify" });
+  expect(costNamed("swedbank")).toMatchObject({ category: "other", service: "swedbank" }); // no bill is a loan
+  expect(costNamed("Mormors kiosk")).toEqual({ name: "Mormors kiosk", category: "other", service: null });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+it("asks a busy live search once more after the pause, only for the last text", async () => {
+  vi.useFakeTimers();
+  let status = 429;
+  const fetch = vi.fn(async (_path: string) => new Response(JSON.stringify({ brands: [{ id: "app:9", name: "Zorkmarket", category: "food" }] }), { status }));
+  vi.stubGlobal("fetch", fetch);
+  const unfinished = vi.fn(), finished = vi.fn();
+  const stop = askLive("zorkmark", unfinished);
+  await vi.advanceTimersByTimeAsync(5_000);
+  stop();
+  askLive("zorkmarket", finished);
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(finished).not.toHaveBeenCalled();
+
+  status = 200;
+  await vi.advanceTimersByTimeAsync(120_000);
+  expect(fetch.mock.calls.map(([path]) => path)).toEqual(["/api/brands?q=zorkmark", "/api/brands?q=zorkmarket"]);
+  expect(unfinished).not.toHaveBeenCalled();
+  expect(finished.mock.calls).toEqual([[[expect.objectContaining({ id: "app:9" })]]]);
 });

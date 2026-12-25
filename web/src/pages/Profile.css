@@ -56,7 +56,8 @@ a.profile-link { display: flex; align-items: center; }
 }
 
 /* Limits */
-.profile-total { font-size: clamp(2.5rem, 11vw, 4rem); font-weight: 800; line-height: 1; margin-bottom: var(--s2); overflow-wrap: anywhere; }
+.profile-sum { container-type: inline-size; }
+.profile-total { font-size: min(clamp(2.5rem, 11vw, 4rem), calc(150cqi / var(--chars))); font-weight: 800; line-height: 1; margin-bottom: var(--s2); white-space: nowrap; }
 .profile-rows > li { border-top: 1px solid var(--line); }
 .profile-rows > li:last-child { border-bottom: 1px solid var(--line); }
 .profile-row { display: flex; align-items: center; gap: var(--s3); width: 100%; padding: var(--s4) 0; text-align: left; text-decoration: none; }

@@ -148,6 +148,9 @@
 .stats-track { grid-column: 1 / -1; height: 8px; overflow: hidden; border-radius: var(--r-full); background: var(--accent-soft); }
 .stats-track span { display: block; height: 100%; border-radius: inherit; background: var(--accent-ink); }
 .stats-categories .stats-track span { min-width: 4px; }
+.stats-behind { margin-top: var(--s5); }
+.stats-behind h3 { font-size: var(--t-m); }
+.stats-behind ul { margin-top: var(--s2); }
 .stats-quiet { margin-top: var(--s2); color: var(--muted); }
 
 /* More */
@@ -159,15 +162,16 @@
 .stats-more > summary svg { transition: transform var(--mid) var(--ease); }
 .stats-more[open] > summary svg { transform: rotate(180deg); }
 .stats-blocks { display: grid; gap: var(--s6); padding-top: var(--s3); }
-.stats-block { min-width: 0; }
+.stats-block { container-type: inline-size; min-width: 0; }
 .stats-block h3 { font-size: var(--t-m); }
 .stats-block-figure {
   margin-top: var(--s1);
-  font-size: var(--t-num); font-weight: 780; font-stretch: 112%; font-variant-numeric: tabular-nums;
-  line-height: 1.1; letter-spacing: -0.03em; overflow-wrap: anywhere;
+  font-size: min(var(--t-num), calc(150cqi / var(--chars, 1))); font-weight: 780; font-stretch: 112%; font-variant-numeric: tabular-nums;
+  line-height: 1.1; letter-spacing: -0.03em; white-space: nowrap;
 }
 .stats-block ul { margin-top: var(--s2); }
-.stats-block li + li { border-top: 1px solid var(--line); }
+.stats-save { justify-self: start; }
+:is(.stats-block, .stats-behind) li + li { border-top: 1px solid var(--line); }
 .stats-item, .stats-limit {
   display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: var(--s2) var(--s3);
   min-height: 60px; padding: var(--s3) 0;

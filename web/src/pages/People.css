@@ -9,6 +9,10 @@
 .people-privacy { display: flex; gap: var(--s3); max-width: 46ch; font-weight: 560; }
 .people-privacy .icon { color: var(--accent-ink); }
 
+.people-main { display: grid; align-content: start; gap: var(--s5); }
+.people-main > * { min-width: 0; }
+.people-main input::-webkit-search-cancel-button { filter: grayscale(1) brightness(0.4); }
+
 .people-list > li { border-top: 1px solid var(--line); }
 .people-list > li:last-child { border-bottom: 1px solid var(--line); }
 .people-row {

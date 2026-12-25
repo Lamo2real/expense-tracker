@@ -3,20 +3,16 @@ import { serviceById } from "../../data/services";
 import { dayString, shiftMonth } from "../../lib/date";
 import { categoryName, exactMoney, money, month } from "../../lib/format";
 import type { Category, Recurring, RecurringInput } from "../../lib/types";
-import { Choice, Field, MoneyInput, ServiceLogo, TextInput } from "../../ui";
+import { Choice, Field, MoneyInput, MonthSelect, ServiceLogo, TextInput } from "../../ui";
 import { priceAt, termsAt } from "../costs/logic";
-import { savedName } from "./companies";
+import { recurringKinds, savedName } from "./companies";
 import { CompanyField } from "./CompanyField";
 import { t } from "./copy";
-import { Form, MonthSelect, useSave } from "./form";
-import { later, startLimit } from "./logic";
+import { Form, useSave } from "./form";
+import { goodYear, later, startLimit } from "./logic";
 import type { Picked } from "./Pickers";
 
 const EVERY = [1, 2, 3, 6, 12] as const;
-const CATEGORIES: Category[] = [
-  "home", "electricity", "water", "heating", "subscriptions", "phone", "insurance", "transport",
-  "food", "health", "family", "fun", "savings", "other",
-];
 
 /** Price and how often, for subscriptions and bills. */
 export function RecurringForm({ picked, edit }: { picked: Picked; edit?: Recurring }) {
@@ -32,7 +28,7 @@ export function RecurringForm({ picked, edit }: { picked: Picked; edit?: Recurri
   // "Other" is no answer yet, so a company that is typed may give it.
   const [chosenCategory, setCategory] = useState(edit || picked.category !== "other" ? picked.category : null);
   const known = serviceById(service)?.category;
-  const category = chosenCategory ?? (known && CATEGORIES.includes(known) ? known : picked.category);
+  const category = chosenCategory ?? (known && recurringKinds.includes(known) ? known : picked.category);
   const [chosenFrom, setFrom] = useState(changeMonth);
   const from = later(chosenFrom, firstMonth);
   const old = edit && termsAt(edit, from);
@@ -48,7 +44,8 @@ export function RecurringForm({ picked, edit }: { picked: Picked; edit?: Recurri
   const newEvery = old !== undefined && every !== old.every;
   const pickMonth = newPrice || newEvery || (edit !== undefined && (edit.prices.length > 1 || from !== changeMonth));
   const limit = edit ? startLimit(edit) : null;
-  const startError = !start ? t("needDate") : limit && start.slice(0, 7) >= limit ? t("needEarlier", { month: month(limit) }) : null;
+  const startError = !start ? t("needDate") : !goodYear(start) ? t("needYear")
+    : limit && start.slice(0, 7) >= limit ? t("needEarlier", { month: month(limit) }) : null;
   const nextPrice = edit?.prices.find((p) => p.from > from);
 
   const submit = () => {
@@ -68,7 +65,7 @@ export function RecurringForm({ picked, edit }: { picked: Picked; edit?: Recurri
       name={name} service={service} kinds={[category]} popular={bill && category !== "home" && category !== "other"}
       suggest={!picked.service || service !== picked.service}
       onChange={(nextName, nextService) => { setName(nextName); setService(nextService); }}
-      onPick={(s) => { if (picked.category === "other" && CATEGORIES.includes(s.category)) setCategory(s.category); }} />
+      onPick={(s) => { if (picked.category === "other" && recurringKinds.includes(s.category)) setCategory(s.category); }} />
   );
 
   return (
@@ -102,8 +99,8 @@ export function RecurringForm({ picked, edit }: { picked: Picked; edit?: Recurri
       {picked.name && nameField}
       {(edit || picked.category === "other") && (
         <Field label={t("category")}>
-          <select class="input add-select" value={category} onChange={(e) => setCategory(e.currentTarget.value as Category)}>
-            {CATEGORIES.map((c) => <option key={c} value={c}>{categoryName(c)}</option>)}
+          <select class="input" value={category} onChange={(e) => setCategory(e.currentTarget.value as Category)}>
+            {recurringKinds.map((c) => <option key={c} value={c}>{categoryName(c)}</option>)}
           </select>
         </Field>
       )}

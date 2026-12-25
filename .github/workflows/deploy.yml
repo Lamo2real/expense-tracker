@@ -92,8 +92,10 @@ jobs:
           CERTIFICATE_ARN: ${{ secrets.CERTIFICATE_ARN }}
         run: |
           # Optional settings: an empty one must stay unset.
-          if [[ -n $ALARM_EMAIL ]]; then export TF_VAR_alarm_email=$ALARM_EMAIL; fi
-          if [[ -n $MONTHLY_BUDGET_USD ]]; then export TF_VAR_monthly_budget_usd=$MONTHLY_BUDGET_USD; fi
+          if [[ -n $ALARM_EMAIL ]]; then export TF_VAR_alarm_email=$ALARM_EMAIL
+          else echo "::warning::ALARM_EMAIL is not set, so alarms reach nobody. See step 4 in docs/DEPLOY.md."; fi
+          if [[ -n $MONTHLY_BUDGET_USD ]]; then export TF_VAR_monthly_budget_usd=$MONTHLY_BUDGET_USD
+          else echo "::warning::MONTHLY_BUDGET_USD is not set, so nobody hears when AWS gets expensive. See step 4 in docs/DEPLOY.md."; fi
           if [[ -n $DOMAIN_NAME ]]; then export TF_VAR_domain_name=$DOMAIN_NAME; fi
           if [[ -n $CERTIFICATE_ARN ]]; then export TF_VAR_certificate_arn=$CERTIFICATE_ARN; fi
           terraform init -lockfile=readonly -backend-config="bucket=$STATE_BUCKET"

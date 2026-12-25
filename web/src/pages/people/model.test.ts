@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Person } from "../../lib/types";
-import { cleanEmail, isEmail, statusOf } from "./model";
+import { cleanEmail, isEmail, isFound, statusOf } from "./model";
 
 const person: Person = {
   id: "1", email: "kim@example.com", name: "Kim", role: "user",
@@ -18,6 +18,13 @@ test("an invite is open until its link expires", () => {
 test("a mail problem only matters while the person is invited", () => {
   expect(statusOf(person, true, before)).toBe("unsent");
   expect(statusOf({ ...person, status: "active" }, true, before)).toBe("active");
+});
+
+test("a person is found by any part of the name or the address", () => {
+  const asa = { ...person, name: "Åsa Berg", email: "asa.b@example.com" };
+  for (const query of ["", "asa", "Berg å", " b@EX ", "example.com"]) expect(isFound(asa, query)).toBe(true);
+  expect(isFound(asa, "asa lund")).toBe(false);
+  expect(isFound({ ...asa, name: "" }, "berg")).toBe(false);
 });
 
 test("email input is forgiving but not blind", () => {

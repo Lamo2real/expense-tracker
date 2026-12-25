@@ -7,6 +7,12 @@ export type Editable = Recurring | Loan | Purchase;
 
 export const later = (a: string, b: string) => (a > b ? a : b);
 
+/** Whether the backend takes the year. Browsers read a year typed as "26" as 0026. */
+export function goodYear(date: string): boolean {
+  const year = Number(date.split("-")[0]);
+  return year >= 1950 && year <= 2100;
+}
+
 export function kindOf(item: Editable): AddKind {
   if ("principal" in item) return "loan";
   if ("date" in item) return "purchase";
@@ -86,7 +92,7 @@ export function buildLoan(d: LoanDraft, fallbackName: string): { input: LoanInpu
   if (!d.principal) missing.push("principal");
   if (bp === null) missing.push("percent");
   if (d.method === "fixed" ? !d.payment : term < 1 || term > 1200) missing.push(d.method === "fixed" ? "payment" : "term");
-  if (!d.start) missing.push("start");
+  if (!goodYear(d.start)) missing.push("start");
   const changes = byMonth(d.rates).map((r) => ({ from: r.month, bp: parsePercent(r.percent) }));
   if (changes.some((r, i) => r.bp === null || r.from <= firstMonth || r.from === changes[i - 1]?.from)) missing.push("rates");
   if (d.extras.some((e) => !e.amount || e.month < firstMonth)) missing.push("extras");
@@ -106,6 +112,17 @@ export function buildLoan(d: LoanDraft, fallbackName: string): { input: LoanInpu
       extras: byMonth(d.extras).map((e) => ({ month: e.month, amount: e.amount! })),
     },
   };
+}
+
+const TERMS: (keyof LoanInput)[] = ["method", "months", "payment"]; // these only make sense together
+
+/** The part of the form that differs from the loan it was opened with, so that nothing another device added is lost. */
+export function loanChanges(edit: Loan, input: LoanInput): Partial<LoanInput> {
+  const old = buildLoan(draftFromLoan(edit, ""), edit.name).input;
+  const differs = (field: keyof LoanInput) => JSON.stringify(input[field]) !== JSON.stringify(old?.[field]);
+  const fields = (Object.keys(input) as (keyof LoanInput)[]).filter((field) =>
+    differs(field) || (TERMS.includes(field) && TERMS.some(differs)) || (field === "start" && differs("rates")));
+  return Object.fromEntries(fields.map((field) => [field, input[field]]));
 }
 
 export interface FirstMonth { payment: number; interest: number; principal: number; shrink: number }
@@ -158,3 +175,24 @@ export const BUY_CATEGORIES: Category[] = [
 /** What a purchase from this company is. Null when it may be anything: lenders and subscriptions sell nothing by themselves. */
 export const buyCategory = (company: Category | undefined): Category | null =>
   company && company !== "loans" && company !== "subscriptions" ? company : null;
+
+const AGAIN = 6;
+
+/** What makes two purchases the same thing: the company, or else the name. */
+export const sameThing = ({ service, name }: Pick<Purchase, "service" | "name">) => service ?? name.trim().toLowerCase();
+
+/** What is bought most often since a day, most frequent first, then newest. Each is the newest purchase of its kind. */
+export function oftenBought(purchases: Purchase[], since: string): Purchase[] {
+  const groups = new Map<string, { newest: Purchase; count: number }>();
+  for (const purchase of purchases) {
+    if (purchase.date < since) continue;
+    const { newest = purchase, count = 0 } = groups.get(sameThing(purchase)) ?? {};
+    groups.set(sameThing(purchase), { newest: purchase.date >= newest.date ? purchase : newest, count: count + 1 });
+  }
+  return [...groups.values()]
+    .sort((a, b) => b.count - a.count || b.newest.date.localeCompare(a.newest.date))
+    .slice(0, AGAIN).map(({ newest }) => newest);
+}
+
+/** The amount after a tap on "Buy again": one typed by hand stays, one from another tap does not. */
+export const againAmount = (byHand: number | null, purchase: Purchase) => byHand ?? purchase.amount;

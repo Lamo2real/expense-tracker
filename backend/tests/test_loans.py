@@ -168,7 +168,9 @@ def test_summary():
     rows = schedule(home)
     now = summary(home, "2026-10-01")
     assert (now["balance"], now["paid_off"]) == (900_000, 300_000)
-    assert now["this_month"] == rows[3]
+    assert (now["this_month"], now["next_month"]) == (rows[3], rows[4])
+    assert summary(home, "2026-06-30")["next_month"] == rows[0]
+    assert summary(home, "2027-06-01")["next_month"] is None  # the last payment is this month
     assert now["payoff_month"] == "2027-06"
     assert now["this_year_interest"] == sum(r["interest"] for r in rows[:6])
     assert now["next_year_interest"] == sum(r["interest"] for r in rows[6:])

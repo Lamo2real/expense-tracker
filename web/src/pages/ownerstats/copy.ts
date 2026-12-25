@@ -4,7 +4,7 @@ import { defineCopy, lang } from "../../lib/i18n";
 export const t = defineCopy({
   sv: {
     title: "Användare",
-    privacy: "Du ser aldrig någons kostnader, eller när någon använder Kolla.",
+    privacy: "I appen ser du aldrig någons kostnader, eller när någon använder Kolla.",
 
     people: "Personer",
     waiting: "{n}\u00a0väntar",
@@ -57,7 +57,7 @@ export const t = defineCopy({
     fewDownloads: "färre än 10",
     noPhones: "Mobiler räknas inte.",
     how: "Så räknar vi",
-    howText: "Vi började räkna {date}. Några kan ha valt att inte räknas. Därför står det mellan två tal.",
+    howText: "Vi började räkna {date}. Du ser två tal i stället för ett, för att det ska vara svårare att se vad en enda person gör. Några kan ha valt att inte räknas.",
 
     emptyTitle: "Bara du än så länge",
     emptyText: "Bjud in någon, så börjar siffrorna här.",
@@ -67,7 +67,7 @@ export const t = defineCopy({
   },
   en: {
     title: "Users",
-    privacy: "You never see anyone's costs, or when someone uses Kolla.",
+    privacy: "In the app you never see anyone's costs, or when someone uses Kolla.",
 
     people: "People",
     waiting: "{n}\u00a0waiting",
@@ -120,7 +120,7 @@ export const t = defineCopy({
     fewDownloads: "fewer than 10",
     noPhones: "Phones are not counted.",
     how: "How we count",
-    howText: "We started counting on {date}. Some may have chosen not to be counted. That is why you see two numbers.",
+    howText: "We started counting on {date}. You see two numbers instead of one, to make it harder to see what one person does. Some may have chosen not to be counted.",
 
     emptyTitle: "Just you so far",
     emptyText: "Invite someone and the numbers start here.",

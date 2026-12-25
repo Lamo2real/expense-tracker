@@ -1,16 +1,20 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { api } from "../lib/api";
 import { dayString } from "../lib/date";
-import { categoryName, money, month as monthName } from "../lib/format";
+import { categoryName, day, money, month as monthName } from "../lib/format";
+import { inDesktopApp } from "../lib/install";
 import { state } from "../lib/store";
 import type { Category, State } from "../lib/types";
-import { Button, Empty, Icon } from "../ui";
+import { Button, Empty, Icon, ServiceLogo } from "../ui";
 import { addOpen } from "./add/open";
+import { t as costsText } from "./costs/copy";
+import { costKey, termsAt } from "./costs/logic";
 import { Chart } from "./stats/Chart";
 import { t } from "./stats/copy";
-import { bars, change, type Filter, joinYears, type Kind, normalMonth, periodTotal, ranked } from "./stats/logic";
-import { More } from "./stats/More";
+import { bars, type Behind, change, type Filter, inCategory, joinYears, type Kind, normalMonth, periodTotal, ranked } from "./stats/logic";
+import { Item, More } from "./stats/More";
+import { SaveYear } from "./stats/SaveYear";
 import { StatsTabs } from "./stats/Tabs";
 import "./Stats.css";
 
@@ -106,6 +110,30 @@ function Categories({ list, chosen, onChoose }: {
   );
 }
 
+/** The costs behind the chosen category's amount. */
+function BehindList({ title, rows }: { title: string; rows: Behind[] }) {
+  const [all, setAll] = useState(false);
+  const note = ({ cost, date, count }: Behind) => (cost.kind === "purchase" ? day(date, "short")
+    : count > 1 ? t("payments", { count })
+    : upperFirst(costsText(`every${termsAt(cost.item, date.slice(0, 7)).every}`)));
+  return (
+    <section class="stats-behind">
+      <h3>{title}</h3>
+      <ul>
+        {(all ? rows : rows.slice(0, SHORT_LIST)).map((row) => (
+          <Item key={costKey(row.cost)} icon={<ServiceLogo {...row.cost.item} size={36} />} name={row.cost.item.name}
+            note={note(row)} amount={money(row.amount)} />
+        ))}
+      </ul>
+      {rows.length > SHORT_LIST && (
+        <button type="button" class="stats-text-button" aria-expanded={all} onClick={() => setAll(!all)}>
+          {t(all ? "showFewer" : "showAll")}
+        </button>
+      )}
+    </section>
+  );
+}
+
 function comparison(data: Pick<State, "overview" | "purchases">, filter: Filter, month: string): string {
   const { current_month } = data.overview;
   if (month > current_month) return t("plannedNote");
@@ -137,6 +165,13 @@ function Year({ now, data }: { now: State; data: State }) {
   const known = before ? joinYears(before, data) : data;
   const normal = normalMonth(known, before ? bars(known, filter) : all);
   const list = ranked(data, kind, period);
+  const behind = category && category !== "loans" ? inCategory(data, filter, period) : []; // a loan's months are not in the state
+  const where = useRef<HTMLHeadingElement>(null);
+  const clear = () => {
+    setCategory(null);
+    setKind("all");
+    where.current?.focus(); // the button goes away
+  };
 
   const used = new Set(data.overview.months.flatMap((m) => Object.keys(m.by_category) as Category[]));
   const categories = [...used].map((c) => ({ value: c, label: categoryName(c) })).sort((a, b) => a.label.localeCompare(b.label));
@@ -180,15 +215,22 @@ function Year({ now, data }: { now: State; data: State }) {
         <Chart bars={all} kind={kind} normal={normal && normal.amount > 0 ? normal.amount : null}
           selected={period} onSelect={setPeriod} period={{ name: title, ...chosen }} />
         <section class="stats-where">
-          <h2>{t("where")}</h2>
+          <h2 ref={where} tabIndex={-1}>{t("where")}</h2>
           {list.length > 0 ? <Categories list={list} chosen={category} onChoose={setCategory} /> : <p class="stats-quiet">{t("nothing")}</p>}
           {chosen.total === 0 && (category || kind !== "all") && (
-            <button type="button" class="stats-text-button" onClick={() => { setCategory(null); setKind("all"); }}>{t("clear")}</button>
+            <button type="button" class="stats-text-button" onClick={clear}>{t("clear")}</button>
+          )}
+          {behind.length > 0 && (
+            <BehindList key={`${category} ${period}`} rows={behind} title={period
+              ? t("categoryMonth", { category: categoryName(category!), month: monthName(period, "name") })
+              : t("categoryYear", { category: categoryName(category!), year })} />
           )}
         </section>
       </div>
 
       <More now={now} data={data} filter={filter} month={period} />
+      {/* Not proven to save files in the computer app. */}
+      {!inDesktopApp && data.overview.months.some((m) => m.month <= current && m.total > 0) && <SaveYear data={data} />}
     </>
   );
 }

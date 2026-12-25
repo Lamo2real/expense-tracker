@@ -285,6 +285,24 @@ def test_loan_shows_in_state_and_overview(anna):
     assert anna.get("/api/state").json["loans"] == [changed]
 
 
+def test_changing_a_loan_keeps_what_another_device_added(anna, store, monkeypatch):
+    path = "/api/loans/" + anna.post("/api/loans", LOAN).json["id"]
+    extras = [{"month": "2026-07", "amount": 5_000_000}]
+    anna.put(path, {"extras": extras})
+    renamed = anna.put(path, {"name": "Huset"}).json
+    assert (renamed["name"], renamed["extras"], renamed["months"]) == ("Huset", extras, 120)
+    assert anna.get("/api/state").json["loans"] == [renamed]
+
+    assert anna.put(path, {"method": "fixed"}).json == {"error": "bad_payment"}
+    assert anna.put(path, {"method": "fixed", "payment": 1}).json == {"error": "payment_too_low"}
+
+    # Also when both save at the same moment. Saving again then works.
+    rates = [*LOAN["rates"], {"from": "2027-01", "bp": 250}]
+    between(monkeypatch, store, "update", lambda: anna.put(path, {"rates": rates}))
+    assert anna.put(path, {"name": "Hemma"}).json == {"error": "conflict"}
+    assert anna.put(path, {"name": "Hemma"}).json["rates"] == rates
+
+
 @pytest.mark.parametrize(
     ("path", "body", "error"),
     [

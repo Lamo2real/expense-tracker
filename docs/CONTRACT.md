@@ -19,16 +19,17 @@ Phone (<900px): bottom nav bar. Computer: left sidebar. Nav is icons only, with 
 - `ui/index.ts` exports:
   `Button({variant?: "cta"|"quiet"|"danger", busy?, icon?, type?, onClick?, disabled?, full?, children})`,
   `SendButton({onSend: () => Promise<void>, label, sentLabel, disabled?})` (paper plane flies out on success, then check; on failure returns to idle and rethrows to toast),
-  `Sheet({open, onClose, title, children})` (native dialog; bottom sheet on phone, centred on computer),
+  `Sheet({open, onClose, title, children})` (native dialog; bottom sheet on phone, centred on computer; Back closes it like Escape, with the question when something is typed; the focus goes back to what opened the first of several sheets),
   `Field({label, hint?, error?, children})`, `TextInput({value, onInput: (v: string)=>void, ...native})`,
   `MoneyInput({value: number|null, onInput: (ore: number|null)=>void, autofocus?, id?})`, `Choice<T>({options: {value:T,label:string,icon?:Category,service?:string}[], value, onChange, label, error?})`,
   `Icon({name: IconName, size?})` (hand-tuned inline SVG set incl. one per Category), `Empty({icon,title,text,action?})`, `Skeleton`, `toast(message, {undo?: () => void})`, `Toasts`,
+  `MonthSelect({label, value, onChange, min, years})`, `HitCount({count: number|null})` (tells screen readers how much a search found),
   `ConfirmSheet({open,onClose,onConfirm,title,text,confirmLabel})`, `ServiceLogo({service: string|null, name, category, size?})`.
 - `lib/api.ts`: `api.get/post/put/del<T>(path, body?)`, and `api.signIn(path, body)` for a post that signs someone in: it waits for the calls already under way, whose late answers could carry the cookies of whoever was here before. Sends `x-amz-content-sha256` (hex SHA-256 of the exact body, also for empty body) on non-GET; throws `ApiFail{code,status}`.
-- `lib/store.ts`: signals `state: Signal<State|null>`, `me` (computed), `loadState()`, `mutate(fn)` (runs the call, then refreshes state), `signedIn()` (after every sign-in: calls `newSignIn()` in `api.ts`, forgets the person before, then loads, and tells the other tabs to do the same), `logout(everywhere?)`. Last state is cached in IndexedDB for instant start, wiped on logout or 401. A 401 from a request that started before the latest sign-in signs nobody out. Tabs tell each other who is signed in; one that is still loading when it hears "nobody" asks the server itself.
+- `lib/store.ts`: signals `state: Signal<State|null>`, `me` (computed), `loadState()`, `stale` (the newest load failed: the shell then says that what is shown was saved last, and tries again every 15 seconds), `mutate(fn)` (runs the call, then refreshes state), `signedIn()` (after every sign-in: calls `newSignIn()` in `api.ts`, forgets the person before, then loads, and tells the other tabs to do the same), `logout(everywhere?)`. Last state is cached in IndexedDB for instant start, wiped on logout or 401. A 401 from a request that started before the latest sign-in signs nobody out. Tabs tell each other who is signed in; one that is still loading when it hears "nobody" asks the server itself.
 - `lib/i18n.ts`: `lang` signal, `t(key, vars?)`; `defineCopy({sv:{...}, en:{...}})` returns a typed local `t`, so every page keeps its copy in its own file.
 - `lib/format.ts`: `money(ore, {decimals?})`, `month(ym, "short"|"long")`, `percent(bp)`, `categoryName(c)`.
-- `lib/router.ts`: `path` signal, `go(path)`, `<Link>`; routes `/`, `/costs`, `/stats`, `/stats/app` (owner), `/profile`, `/people` (owner), `/login`, `/invite#<token>`, `/privacy` (everyone, also signed out). Pages lazy load, prefetched on idle.
+- `lib/router.tsx`: `path` signal, `go(path)` (the page they are on already only scrolls to the top), `<Link>`, `sheetOpened(back)` (used by `Sheet` alone: one extra history entry, so that Back closes the sheet and not the page); routes `/`, `/costs`, `/stats`, `/stats/app` (owner), `/profile`, `/people` (owner), `/login`, `/invite#<token>`, `/privacy` (everyone, also signed out). Pages lazy load, prefetched on idle.
 - `lib/install.ts`: `installState` signal: `{installed: boolean, canPrompt: boolean, platform: "ios"|"android"|"mac"|"windows"|"linux"|"other"}`, `promptInstall()`. The platform comes from `platformOf()` in `lib/platform.ts`. Desktop shell sets `window.__DESKTOP__ = true`, which means installed.
 - `lib/passkey.ts`: `createPasskey()`, `signInWithPasskey()`.
 - `data/services.ts`: `Service{id,name,aliases,category,rank}`, `findServices(q, kinds?)` (async, in a worker: for what a person types), `searchServices(q, kinds?): Service[]` (sync, only quick for an empty search), `serviceById(id)`; see the amendments on logos and search below.
@@ -39,7 +40,7 @@ Phone (<900px): bottom nav bar. Computer: left sidebar. Nav is icons only, with 
 
 ## Backend: Python 3.13, arm64 Lambda, `backend/app`
 One function behind CloudFront `/api/*` (Lambda Function URL, AWS_IAM + OAC). Entry `app.main.handler`. Payload format 2.0. boto3 from runtime; only extra dependency `webauthn` (lazy import).
-- `http.py` router, JSON, errors, cookies; `store.py` `Store` protocol + `DynamoStore` + `MemoryStore`; `auth.py`, `people.py`, `mail.py`, `mail_templates/`, `expenses.py`, `loans.py` (pure), `overview.py` (pure), `counts.py` (counting, never raises), `stats.py` (owner statistics), `config.py`, `dev.py` (local server on :8000, MemoryStore, mail printed to console).
+- `http.py` router, JSON, errors, cookies; `store.py` `Store` protocol + `DynamoStore` + `MemoryStore`; `auth.py`, `people.py`, `mail.py`, `mail_templates/`, `expenses.py`, `loans.py` (pure), `overview.py` (pure), `counts.py` (counting, never raises), `stats.py` (owner statistics), `config.py`, `dev.py` (local server on :8000, MemoryStore, mail printed to console). `backend/restore.py` is not in the Lambda: an admin runs it to copy lost costs back from a restored table.
 - `store.py`: `get(pk, sk)`, `put(item, *, if_absent=False)`, `delete(pk, sk)`, `query(pk, prefix="")`, `query_users()` (GSI1, only the fields the owner's pages need, never `income`), `update(pk, sk, changes, *, expect=None)`, `take(pk, sk)` (atomic delete returning the item, for one-time tokens),
   `increment(pk, sk, field, *, below)` (atomic counter), `move(old, new)` (delete and write in one step), `delete_all(pk, *, keep=None)`, `get_many(keys)` and `add(pk, sk, field)` (see the amendment on statistics and sign-in).
 - JSON answers of 1 KB or more are gzipped when the browser accepts it.
@@ -56,32 +57,40 @@ Invite: `POST /api/invite/peek {token}` -> {name, email, lang}; `POST /api/invit
 Me: `PUT /api/me {name?, lang?, income?, onboarded?, counted?}` -> Me; `DELETE /api/me` (not owner).
 Data: `GET /api/state?year=`; `POST /api/recurring`, `PUT /api/recurring/:id {name?,category?,service?,start?,every?, amount?, from?}` (amount and/or every, from a month, appends/replaces a price; every without from counts from this month;
 start moves the first price along and must come before the second price, the first pause and the end, else `bad_start`), `POST /api/recurring/:id/stop {month}` (not before the start) / `/resume`, `DELETE`;
-`POST/PUT/DELETE /api/loans[/:id]`, `POST /api/loans/preview LoanInput` -> LoanSummary, `GET /api/loans/:id/schedule` -> {rows: LoanRow[]}; `POST/PUT/DELETE /api/purchases[/:id]` ; `PUT /api/budgets {[category]: amount | null}` -> Budgets (changes only what is sent, null removes).
+`POST/PUT/DELETE /api/loans[/:id]` (`PUT` changes only the fields that are sent, 409 `conflict` when another device saves at the same moment), `POST /api/loans/preview LoanInput` -> LoanSummary, `GET /api/loans/:id/schedule` -> {rows: LoanRow[]}; `POST/PUT/DELETE /api/purchases[/:id]` ; `PUT /api/budgets {[category]: amount | null}` -> Budgets (changes only what is sent, null removes).
 The three `POST`s that add something take `id`, 16 hex characters made once per form: posting the same id again saves over the item, so a retry never makes a second one.
-`Recurring.prices[]` holds amount and interval from a month on, and a new interval counts its payments from that month; the top-level `every` is the one in force now. `pauses` are the unpaid months between a stop and a resume.
+The forms take dates from 1950 to 2100, like the backend, and mark the date field itself when the year is outside that. When something bought is added, "Buy again" shows at most 6 things from the last 90 days of the year in `State`, most frequent first; a tap fills in the form and never saves.
+`Recurring.prices[]` holds amount and interval from a month on, and a new interval counts its payments from that month; the top-level `every` is the one in force now. `pauses` are the unpaid months between a stop and a resume. If a payment would have fallen inside a pause, the payments count from the month after it; otherwise the old rhythm stays.
+Stop ends a cost after this month in one tap. A cost with an end shows "Last month you pay" in its sheet, where any month from the start on can be saved (the same `/stop`).
+Home's "Coming up" is the next payment of each fixed cost from today and 30 days on; "Still to pay" counts only those of this month. `LoanSummary.next_month` is there for that, and can be missing in a copy saved on the device.
+The search in Costs matches names and categories, and of the companies only the 50 best hits, so that "mat" does not show clothes.
 Limits per person: 300 recurring costs, 50 loans, 3,000 purchases a year, 200 price changes or pauses per cost (409 `too_many_items`); 300 new items an hour, 120 state calls a minute (429).
 Owner: `GET /api/people` -> {people: Person[]}; `POST /api/people {email, name, lang}` (creates and emails the invite), `PUT /api/people/:id {name?, email?, status?}` (email only while invited, else 409 `already_joined`), `POST /api/people/:id/invite` (resend), `DELETE /api/people/:id`. Disabling or deleting kills sessions at once.
 `Person.created` is a date without a time. `GET /api/owner/stats` -> OwnerStats. For everyone: `POST /api/downloads {system}` -> 204.
 Loan payments count as category `loans` in the overview, and `fixed` includes them. `extra` is the part of `fixed` that is extra repayments; Statistics shows it apart and leaves it out of the normal month.
 A loan's balance counts a payment from the day after its pay day. Statistics shows whole kronor, so parts can differ from their total by 1 kr. A 0-payment loan that never amortises (payment <= interest) is error `payment_too_low`.
+A category chosen in Statistics lists the costs behind its amount (not for loans, whose months are not in the state). "Save {year} as a file" makes a CSV in the browser, one row per payment through the end of this month, which adds up to the year's total. The iPhone home screen app shares it; the computer app hides the button, because downloads are not proven there.
 
 ## Infra: Terraform, eu-north-1, project prefix `kolla`
 `infra/bootstrap` (state bucket, GitHub OIDC provider, deploy role; applied once by hand) and `infra/app` (everything else; applied by CI). S3 native state locking.
 CloudFront (HTTP/3, brotli, OAC to private S3, security headers, CSP), Lambda arm64 with SnapStart on an alias, DynamoDB on-demand with PITR, SSM parameters (values set by hand, ignored by Terraform), log retention, alarms.
-Assets under `/assets/*` immutable; `index.html`, `sw.js`, manifest no-cache; `/downloads/Kolla.dmg`, `/downloads/Kolla-Setup.exe`, `/downloads/Kolla.deb`.
+Assets under `/assets/*` immutable; `index.html`, `sw.js`, manifest no-cache; the companies are in `assets/catalogue-<hash>.js`, which imports nothing, so a release that changes no company keeps it; `/downloads/Kolla.dmg`, `/downloads/Kolla-Setup.exe`, `/downloads/Kolla.deb`.
 
 ## Desktop: Tauri 2 in `desktop/`, opens the CloudFront URL in a window, built on GitHub macOS (universal), Windows and Ubuntu 24.04 (x86_64) runners.
 
 ## Amendment (binding, overrides anything above): open sign-up
 The app is free and anyone may join; invites stay as the owner's way to bring people in.
 - `POST /api/auth/verify`: a correct code for an unknown email creates an active `user` (name empty, onboarded false) atomically. An invited email that signs in with a code is activated the same way, and its invite is consumed. Disabled people still get no session, with one exception: a correct code for the configured owner address turns its account on again, unless its deletion was cut short. Nobody else could turn a new owner on.
-- `POST /api/auth/code` sends a code to any valid address, answers the same for all (502 `mail_failed` for everyone while the Gmail settings are missing), with limits per email and network, per network (30 a day) and per day: 120 mails for new addresses, 240 for existing accounts
+- `POST /api/auth/code` sends a code to any valid address, answers the same for all (502 `mail_failed` for everyone while the Gmail settings are missing, and for 5 minutes after Google refused the login: `RATE#mail-login`/`RATE`; the request that finds out still gets 204), with limits per email and network, per network (30 a day) and per day: 120 mails for new addresses, 240 for existing accounts
   (at most 180 of them to people asking from a network new to them) and 40 notes about new passkeys (Gmail allows about 500; the rest is for the owner's sign-in and invites).
 - Anyone can reach the person who runs Kolla: `pages/contact/Contact.tsx` shows the address on Login, Profile and Privacy.
 - Login page: "Log in" and "Create account" are two choices on the same page. Creating asks for a name and an email. A code signs in or creates the account, whichever is right, so the wrong choice still works and nobody learns whether an address has an account. The typed name is saved only for an account without one.
+- Once a code is sent, the device remembers the address, the typed name, the choice and the time (never the code) in localStorage for 10 minutes, so a reload or a closed home-screen app comes back to the code step. It is removed after sign-in and on "Change email".
+- A passkey the server does not have (after "Sign out everywhere" or a deleted account) answers 400 `passkey_unknown`, and the device is asked to forget it. Every other failure stays `passkey_failed`.
+- `/invite` says that a link no longer works only when the server refused one. Anyone else who is signed out there goes to `/login`.
 - Face ID, Touch ID, Windows Hello or the screen lock is the first button wherever the device has it. After every sign-in with a code on such a device, Kolla offers to turn it on, and it can be skipped. The code by email stays: it is needed to create an account, on a new device and after a lost phone.
 - A person who is not onboarded gets the same welcome steps as an invited one, starting with their name if it is missing.
-- People page also lists people who joined by themselves; the owner still never sees expenses.
+- People page also lists people who joined by themselves; the owner still never sees expenses. From 11 people it has a search on name and email.
 
 ## Amendment (binding): existing OIDC provider
 The target account already has the GitHub OIDC provider and other projects may use it. `infra/bootstrap` must look it up with a data source by default and never create, change or destroy it
@@ -90,7 +99,7 @@ The target account already has the GitHub OIDC provider and other projects may u
 ## Amendment (binding): every company has its real logo
 - Everything a user can find by search shows the company's real logo, in full colour. No monograms, no look-alikes. A catalogue entry without a logo fails the tests.
 - The catalogue covers subscriptions, bills, shops (IKEA, ICA, Coop, Willys...) and lenders. `Purchase` and `LoanInput` therefore also have `service: string | null` (validated in the backend like on `Recurring`),
-  and the add sheet searches the catalogue for all four kinds. If a typed name equals a catalogue name or alias, its service is filled in automatically.
+  and the add sheet searches the catalogue for all four kinds. If a typed name equals a catalogue name or alias, its service is filled in automatically, also under "Other" in the welcome.
 - Only something the user names themselves and that no company matches (such as "Pocket money") shows its category icon.
 - Logos are 144px WebP files at `web/public/logos/<service id>.webp`, shown by URL and loaded only when visible; the browser never calls other sites for them.
 
@@ -99,10 +108,12 @@ The audience is Gen Z in Sweden, and the app is open to everyone. Search works b
 - **Catalogue**: `web/src/data/catalogue/<area>.ts`, each default-exporting `Entry[]` = `[id, name, category, domain, words]`; `words` is a comma-separated string of aliases, Swedish and English search words, common misspellings
   ("burger,hamburgare,snabbmat,fast food"). Ids are `[a-z0-9-]{1,40}`, permanent once released.
 - **Search order**: exact name, start of a name word, start of an alias, start of a meaning word, inside a name, then one-typo matches; popular first within each. "burgers" shows McDonald's, Max, Burger King, then Foodora, Uber Eats, Bolt Food.
+  In the subscription search, adding the typed name yourself comes last, but first when nothing in the catalogue has that name in its own and there are no hits or five or more; fewer are often a misspelled company.
 - **Live lookup**: when the catalogue gives few or no results, `GET /api/brands?q=` (signed in, rate limited) asks the iTunes Search API (country se, then us) and returns `{brands: {id: "app:<number>", name, category}[]}`;
-  only the search text leaves our servers, never anything about the user. A search is remembered per person, never shared: a quick answer would tell others that somebody had searched for that company.
+  only the search text leaves our servers, never who the user is. The name fields for costs ask too, so `/privacy` says that what is typed there can go to Apple. A search is remembered per person, never shared: a quick answer would tell others that somebody had searched for that company.
   It is saved as `U#<id>`/`BRANDQ#<hash of the search>` for 90 days (1 day when nothing was found) and goes away with the account. Icons are shared by everyone (`BRAND#<number>`/`BRAND`).
-  So the same word from two people asks Apple twice, and all share 14 searches a minute; above that, live search gives nothing for a moment.
+  So the same word from two people asks Apple twice, and all share 14 searches a minute; above that, or above 5 new ones a minute for one person,
+  the app says it is still looking and asks again for the latest text a minute later. Adding the name yourself works all the time.
 - **Live logo**: `GET /brand/<number>` returns the official app icon as an image. The backend looks the number up itself, fetches only from `https://*.mzstatic.com`, limits size and type; CloudFront caches it for a year. No sign-in, no cookies, no query strings.
 - `service` anywhere is null, a catalogue id, or `app:<number>`; the backend validates it with `^([a-z0-9-]{1,40}|app:[0-9]{1,12})$`.
 - `ServiceLogo` needs no catalogue: id -> `/logos/<id>.webp`, `app:<n>` -> `/brand/<n>`, null or failed image -> category icon.
@@ -196,12 +207,12 @@ Days and months are Europe/Stockholm. The owner is never counted.
 - `desktop.yml` uploads `Kolla.deb` before the `.exe`. `deploy.yml` checks every file, and starts a new build when one is missing or has another address.
 
 ### Known limits
-1. **The sender mailbox can open accounts.** Whoever reads it can probably find sign-in codes and invite links in Sent, and see who signed in when. Code cannot fix this; see [DEPLOY.md](DEPLOY.md#5-turn-on-email).
+1. **The sender mailbox can open accounts.** Whoever reads it can probably find sign-in codes and invite links in Sent, and see who signed in when. Code cannot fix this; see [DEPLOY.md](DEPLOY.md#6-turn-on-email).
 2. Whoever runs the AWS account can read the table, its logs and its backups.
 3. **Fake accounts get around the 20.** An owner who makes about 19 accounts of their own can find out whether one other person used Kolla in a finished month, got started, or tapped Download. So the app never promises that nobody can be singled out.
 4. "Came back" and "Got started" stay locked until at least 20 people qualify. People, new, closed and "is it working" work from the first day.
 5. Everyone signs in again once at the release, and after that only on a device not used for a month.
-6. The privacy page does not name who runs Kolla or give a contact address, because the repository is public. The owner decides how to add them.
+6. The privacy page has a contact address, but does not name who runs Kolla, because the repository is public. The owner decides how to add that.
 7. The Linux app has no passkeys.
 8. **Ranges are approximate.** `returning` also counts people who later left or were turned off, `of` does not. Lowering the count when somebody is turned off would let the owner watch one person's effect on it.
 9. The limits on sign-in codes can answer 429 for one address. That can hint that someone recently asked for a code for it, or has signed in from the same network. A silent 204 would leave people waiting for a mail that never comes.

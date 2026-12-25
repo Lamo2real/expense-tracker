@@ -3,6 +3,7 @@
 import html
 import smtplib
 import ssl
+import time
 from email.errors import MessageError
 from email.headerregistry import Address
 from email.message import EmailMessage
@@ -12,9 +13,12 @@ from string import Template
 
 from app import config, counts
 from app.http import ApiError
+from app.store import db
 
 _HOST = "smtp.gmail.com"
 _TIMEOUT = 8  # seconds per network step
+_REFUSED = "RATE#mail-login"  # there while Google does not accept the password
+_REFUSED_SECONDS = 300
 
 _FOLDER = Path(__file__).with_name("mail_templates")
 _TEMPLATES = {p.name: Template(p.read_text("utf-8")) for p in _FOLDER.iterdir()}
@@ -29,7 +33,7 @@ _INVITE = {
         "button": "Kom igång",
         "point1": "Lägg in hyra, räkningar, lån och köp.",
         "point2": "Se vad varje månad kostar.",
-        "point3": "Dina siffror är dina. {inviter} ser dem inte.",
+        "point3": "Dina siffror är dina. {inviter} ser dem inte i appen.",
         "expiry": "Inbjudan gäller i 7 dagar och kan användas en gång.",
         "fallback": "Fungerar inte knappen? Öppna den här länken:",
     },
@@ -42,7 +46,7 @@ _INVITE = {
         "button": "Get started",
         "point1": "Add rent, bills, loans and purchases.",
         "point2": "See what each month costs.",
-        "point3": "Your numbers are yours. {inviter} can't see them.",
+        "point3": "Your numbers are yours. {inviter} can't see them in the app.",
         "expiry": "This invite works once and lasts 7 days.",
         "fallback": "Button not working? Open this link:",
     },
@@ -138,8 +142,9 @@ def _message(template: str, copy: dict, to: str, lang: str, values: dict[str, st
 def check_ready() -> None:
     """Raises when no mail can be sent to anyone, so saying so tells nothing about a single address."""
     _sender()
-    if not config.DEV and config.gmail_password().strip() in ("", "unset"):
-        print("mail failed: not configured")
+    missing = not config.DEV and config.gmail_password().strip() in ("", "unset")
+    if missing or db.get(_REFUSED, "RATE"):
+        print(f"mail failed: {'not configured' if missing else 'SMTPAuthenticationError'}")
         counts.problem("mail")
         raise ApiError(502, "mail_failed")
 
@@ -171,4 +176,7 @@ def _send(message: EmailMessage) -> None:
     except (smtplib.SMTPException, OSError, ValueError) as error:  # ValueError: letters no password has
         print(f"mail failed: {type(error).__name__}")  # the error text can hold the address
         counts.problem("mail")
+        # The password is wrong or removed, so no mail can go to anyone. A 4xx passes by itself.
+        if isinstance(error, smtplib.SMTPAuthenticationError) and error.smtp_code in (534, 535):
+            db.put({"pk": _REFUSED, "sk": "RATE", "ttl": int(time.time()) + _REFUSED_SECONDS})
         raise ApiError(502, "mail_failed") from None

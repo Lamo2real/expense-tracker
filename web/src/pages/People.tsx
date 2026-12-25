@@ -1,19 +1,20 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { api, ApiFail } from "../lib/api";
 import { day } from "../lib/format";
 import { lang } from "../lib/i18n";
 import { me } from "../lib/store";
 import type { Person } from "../lib/types";
-import { Button, ConfirmSheet, Empty, Icon, Sheet, Skeleton, toast, toastFail } from "../ui";
+import { Button, ConfirmSheet, Empty, Icon, Sheet, Skeleton, TextInput, toast, toastFail } from "../ui";
 import "./People.css";
 import { t } from "./people/copy";
 import { InviteForm, type Invite } from "./people/InviteForm";
-import { errorText, nameOf, statusOf } from "./people/model";
+import { errorText, isFound, nameOf, statusOf } from "./people/model";
 import { PersonDetails } from "./people/PersonDetails";
 import { StatusTag } from "./people/StatusTag";
 
 type View = { kind: "invite" } | { kind: "person" | "remove"; id: string };
 
+const SEARCH_FROM = 11; // fewer people than this are seen at a glance
 const SENT_PAUSE_MS = 1600; // time to see the plane fly before the sheet closes
 const wide = matchMedia("(min-width: 900px)");
 
@@ -48,6 +49,8 @@ function PeoplePage() {
   const [mailFailed, setMailFailed] = useState<Record<string, boolean>>({});
   const [formKey, setFormKey] = useState(0); // a new key empties the invite form
   const [view, setView] = useState<View | null>(null);
+  const [query, setQuery] = useState("");
+  const searchField = useRef<HTMLInputElement>(null);
 
   const load = async () => {
     setFailed(false);
@@ -82,12 +85,14 @@ function PeoplePage() {
     const known = new Set(people?.map((person) => person.id));
     try {
       put(await api.post<Person>("/api/people", input));
+      setQuery(""); // so that the new person shows
     } catch (error) {
       // The person can be saved even though the mail failed. Then the next step is to send again, not to add again.
       const added = (await reload()).find((person) => person.email.toLowerCase() === input.email && !known.has(person.id));
       if (added) {
         markMail(added.id, true);
         setView({ kind: "person", id: added.id });
+        setQuery("");
         setFormKey((key) => key + 1);
       }
       throw error;
@@ -140,15 +145,26 @@ function PeoplePage() {
 
   const selected = view && "id" in view ? people?.find((person) => person.id === view.id) : undefined;
   const count = people?.length ?? 0;
+  const search = count >= SEARCH_FROM ? query.trim() : "";
+  const shown = people?.filter((person) => isFound(person, search)) ?? [];
+  const clearSearch = () => {
+    setQuery("");
+    searchField.current?.focus();
+  };
   const inviteButton = <Button variant="cta" icon="plus" full onClick={() => setView({ kind: "invite" })}>{t("add")}</Button>;
 
   let list;
   if (people && count === 0) {
     list = <Empty icon="people" title={t("emptyTitle")} text={t("emptyText")} action={isWide ? undefined : inviteButton} />;
+  } else if (people && shown.length === 0) {
+    list = (
+      <Empty icon="search" title={t("noMatchTitle")} text={t("noMatchText", { query: search })}
+        action={<Button onClick={clearSearch}>{t("showAll")}</Button>} />
+    );
   } else if (people) {
     list = (
       <ul class="people-list">
-        {people.map((person) => (
+        {shown.map((person) => (
           <li key={person.id}>
             <button type="button" class="people-row" onClick={() => setView({ kind: "person", id: person.id })}>
               <span class="people-initial" aria-hidden="true">{[...nameOf(person)][0]?.toUpperCase()}</span>
@@ -193,7 +209,16 @@ function PeoplePage() {
         count > 0 && inviteButton
       )}
 
-      <section class="people-main" aria-label={t("title")}>{list}</section>
+      <section class="people-main" aria-label={t("title")}>
+        {count >= SEARCH_FROM && (
+          <TextInput ref={searchField} type="search" value={query} onInput={setQuery} placeholder={t("search")} aria-label={t("search")}
+            autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck={false} enterkeyhint="search" />
+        )}
+        <p class="sr-only" role="status">
+          {search && (shown.length === 0 ? t("noMatchTitle") : shown.length === 1 ? t("one") : t("many", { count: shown.length }))}
+        </p>
+        {list}
+      </section>
 
       {/* Keys keep what is typed when a tablet is turned and the layout above changes. */}
       <Sheet key="invite" open={!isWide && view?.kind === "invite"} onClose={() => close("invite")} title={t("add")}>

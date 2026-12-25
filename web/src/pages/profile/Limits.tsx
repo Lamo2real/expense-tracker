@@ -43,8 +43,8 @@ export function Limits({ data }: { data: State }) {
 
       {used.length > 0 && (
         <>
-          <div>
-            <p class="profile-total num">{money(total)}</p>
+          <div class="profile-sum">
+            <p class="profile-total num" style={{ "--chars": money(total).length }}>{money(total)}</p>
             <p class="profile-muted">
               {t("limitsTotal")}
               {me.income ? `. ${t("limitsShare", { share: percent(Math.round((total / me.income) * 100) * 100) })}.` : ""}

@@ -27,7 +27,7 @@ const t = defineCopy({
     incomeTitle: "Vad får du varje månad?",
     incomeText: "Då ser du vad som blir kvar.",
     income: "Pengar in, efter skatt",
-    incomeHint: "Bara du kan se det.",
+    incomeHint: "Bara du ser det i appen.",
     costTitle: "Lägg in en kostnad.",
     costText: "Börja med en. Resten tar du sen.",
     what: "Vad är det?",
@@ -57,7 +57,7 @@ const t = defineCopy({
     incomeTitle: "What do you get each month?",
     incomeText: "Then you see what is left.",
     income: "Money in, after tax",
-    incomeHint: "Only you can see it.",
+    incomeHint: "Only you see it in the app.",
     costTitle: "Add one cost.",
     costText: "Start with one. Add the rest later.",
     what: "What is it?",
@@ -241,12 +241,18 @@ function CostStep({ leaving, onSkip, onAdded }: CostStepProps) {
   const [amount, setAmount] = useState<number | null>(null);
   const { busy, error, save } = useSave();
   const name = pick === "other" ? ownName.trim() : pick && pickName(pick);
+  // The catalogue is large, so it is fetched only for a name of one's own. Until it is here, a cost is saved without it.
+  const companies = useRef<typeof import("../add/companies")>(null);
+  useEffect(() => {
+    if (pick === "other") import("../add/companies").then((loaded) => { companies.current = loaded; }, () => {});
+  }, [pick]);
 
   const submit = (event: Event) => {
     event.preventDefault();
     if (!pick || !name || !amount) return;
     const input: RecurringInput = {
       name, amount, category: picks[pick], service: pick === "netflix" ? "netflix" : null, every: 1, start: dayString(),
+      ...(pick === "other" && companies.current?.costNamed(name)),
     };
     void save(async () => onAdded(await mutate(() => api.post<Recurring>("/api/recurring", { ...input, id }))));
   };

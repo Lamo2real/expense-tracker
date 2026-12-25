@@ -1,4 +1,4 @@
-import { api } from "../lib/api";
+import { api, ApiFail } from "../lib/api";
 import { compact, createCatalogue, kindsFirst, sortCompanies, type Entry, type Service, type Source } from "../lib/search";
 import type { Answer, Question, Ready } from "../lib/search.worker";
 import type { Category } from "../lib/types";
@@ -929,24 +929,30 @@ export function rememberBrand({ id, name, category }: Brand): Service {
 const inCatalogue = (name: string) => serviceNamed(name.replace(/\s+(app|se|sverige|sweden)$/i, ""));
 
 const PAUSE_MS = 60_000;
-const answers = new Map<string, Promise<Service[]>>();
+const answers = new Map<string, Promise<Service[] | number>>();
 let pausedUntil = 0;
+let busy = false; // paused because the server had too much to do, not because it was out of reach
 
-/** Asks our server about companies the catalogue does not have. Offline or limited gives no results, never an error. */
-export function searchBrands(query: string): Promise<Service[]> {
+/**
+ * Asks our server about companies the catalogue does not have. Offline gives no results, never an error.
+ * While the server takes no more searches, the answer is the time to ask again.
+ */
+export async function searchBrands(query: string): Promise<Service[] | number> {
   const q = query.trim().replace(/\s+/g, " ").toLowerCase();
   // People also write their own names here: those with an address or a long number stay on the device.
   // Also one written in groups, as in "070 123 45 67". The backend checks the same.
   const joined = q.replace(/(?<=\d)[\s().+/–-]+(?=\d)/g, "");
-  if (q.length < 3 || q.length > 40 || /@|\d{5}/.test(joined) || Date.now() < pausedUntil) return Promise.resolve([]);
+  if (q.length < 3 || q.length > 40 || /@|\d{5}/.test(joined)) return [];
   let answer = answers.get(q);
   if (!answer) {
+    if (Date.now() < pausedUntil) return busy ? pausedUntil : [];
     answer = api.get<{ brands: Brand[] }>(`/api/brands?q=${encodeURIComponent(q)}`).then(
       ({ brands }) => [...new Set(brands.map((brand) => inCatalogue(brand.name) ?? rememberBrand(brand)))],
-      () => {
+      (cause) => {
         answers.delete(q);
         pausedUntil = Date.now() + PAUSE_MS;
-        return [];
+        busy = cause instanceof ApiFail && (cause.status === 429 || cause.status === 503);
+        return busy ? pausedUntil : [];
       },
     );
     answers.set(q, answer);

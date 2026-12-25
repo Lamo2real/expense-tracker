@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { createCatalogue as create } from "../lib/search";
-import { findServices, guides, popular, searchBrands, searchServices, serviceById, serviceNamed, services, type Entry } from "./services";
+import { findServices, guides, popular, searchBrands, searchServices, serviceById, serviceNamed, services, type Entry, type Service } from "./services";
 
 const createCatalogue = (entries: Entry[]) => create({ entries, popular, guides });
 
@@ -247,7 +247,7 @@ afterEach(() => {
 
 test("live companies get a service, are asked for once, and keep private text on the device", async () => {
   answer({ brands: [{ id: "app:123", name: "Zzyzx", category: "transport" }] });
-  const [first] = await searchBrands("Zzyzx ");
+  const [first] = (await searchBrands("Zzyzx ")) as Service[];
   expect(first).toMatchObject({ id: "app:123", name: "Zzyzx", category: "transport" });
   expect(serviceById("app:123")).toBe(first);
   await searchBrands("zzyzx");
@@ -255,15 +255,24 @@ test("live companies get a service, are asked for once, and keep private text on
   expect(fetch).toHaveBeenCalledTimes(1);
 });
 
-test("a limited or offline search is quiet, and waits before it asks again", async () => {
+test("a limited search says when to ask again, and waits until then", async () => {
   vi.useFakeTimers();
   answer({ error: "too_many" }, 429);
-  expect(await searchBrands("one two")).toEqual([]);
-  expect(await searchBrands("three four")).toEqual([]);
+  const again = Date.now() + 60_000;
+  expect(await searchBrands("one two")).toBe(again);
+  expect(await searchBrands("three four")).toBe(again);
   expect(fetch).toHaveBeenCalledTimes(1);
   vi.advanceTimersByTime(60_001);
   answer({ brands: [{ id: "app:5", name: "One Two", category: "other" }] });
   expect(await searchBrands("one two")).toHaveLength(1);
+});
+
+test("an offline search is quiet, and waits before it asks again", async () => {
+  vi.useFakeTimers({ now: Date.now() + 120_000 });
+  vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("offline"); }));
+  expect(await searchBrands("five six")).toEqual([]);
+  expect(await searchBrands("seven eight")).toEqual([]);
+  expect(fetch).toHaveBeenCalledTimes(1);
 });
 
 test("3000 companies are searched at once", () => {

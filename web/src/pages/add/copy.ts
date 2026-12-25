@@ -9,10 +9,10 @@ export const t = defineCopy({
     purchase: "Något jag köpt", purchaseText: "Mat, bio, en biljett",
     editTitle: "Ändra {name}",
     back: "Tillbaka", save: "Spara", add: "Lägg till",
-    added: "{name} är tillagt", saved: "{name} är sparat", removed: "{name} är borttaget",
+    added: "{name} har lagts till", saved: "{name} har sparats", removed: "{name} har tagits bort",
 
     search: "Sök", searchHint: "Till exempel Netflix",
-    popular: "Vanliga", results: "Träffar", hits: "{count} träffar", hit: "1 träff", noHits: "Inga träffar", none: "Vi hittar inte ”{name}”. Du kan lägga till det själv.",
+    popular: "Vanliga", results: "Träffar", looking: "Vi letar efter ”{name}”. Du kan lägga till det själv.", none: "Vi hittar inte ”{name}”. Du kan lägga till det själv.",
     own: "Lägg till eget", ownNamed: "Lägg till ”{name}”", have: "Har du redan",
 
     rent: "Hyra", avgift: "Avgift", electricity: "El", water: "Vatten", heating: "Värme", insurance: "Försäkring",
@@ -22,9 +22,8 @@ export const t = defineCopy({
     every: "Hur ofta betalar du?",
     every1: "Varje månad", every2: "Varannan månad", every3: "Var tredje månad", every6: "Varje halvår", every12: "En gång om året",
     firstDay: "Första betalningen", firstDayHint: "Välj ett äldre datum för att räkna med det du redan betalat.",
-    name: "Namn", nameOptional: "Namn (valfritt)", company: "Företag eller namn (valfritt)", category: "Sort",
+    name: "Namn", nameOptional: "Namn (valfritt)", company: "Företag eller namn (valfritt)", category: "Kategori",
     priceFrom: "Ändringen gäller från", priceBefore: "Månaderna innan kostar {amount}.", priceAfter: "Från {month} är priset {amount}. Välj den månaden för att ändra det.",
-    month: "Månad", year: "År",
 
     owed: "Hur mycket är kvar att betala?", owedAt: "Lånet när det började", owedAtHint: "Hela summan före den första betalningen. Vi räknar bort det du redan betalat.",
     interest: "Ränta", interestHint: "Procent per år, till exempel 3,5",
@@ -51,10 +50,10 @@ export const t = defineCopy({
     withExtra: "Plus {amount} extra den här månaden.",
     done: "Klart", totalInterest: "Ränta totalt", retry: "Försök igen",
 
-    amount: "Hur mycket?", bought: "Vad köpte du?", boughtOptional: "Var eller vad? (valfritt)",
+    amount: "Hur mycket?", again: "Köp igen", bought: "Vad köpte du?", boughtOptional: "Var eller vad? (valfritt)",
     when: "När?", today: "I dag", yesterday: "I går", otherDay: "Annan dag", date: "Datum",
 
-    needAmount: "Skriv ett belopp.", needKind: "Välj vad du köpte.", needName: "Skriv ett namn.", needDate: "Välj ett datum.", needEarlier: "Välj en dag före {month}. Då ändrades kostnaden.", needPastDate: "Välj i dag eller en dag som har varit.",
+    needAmount: "Skriv ett belopp.", needKind: "Välj vad du köpte.", needName: "Skriv ett namn.", needDate: "Välj ett datum.", needYear: "Skriv hela året, till exempel 2026.", needEarlier: "Välj en dag före {month}. Då ändrades kostnaden.", needPastDate: "Välj i dag eller en dag som har varit.",
     needPercent: "Skriv räntan med siffror, till exempel 3,5.", needTerm: "Skriv hur många år eller månader. Högst 100 år.",
     needRates: "Skriv räntan med siffror. Varje ändring behöver en egen månad efter starten.",
     needExtras: "Skriv ett belopp. Månaden får inte vara före starten.",
@@ -73,7 +72,7 @@ export const t = defineCopy({
     added: "{name} added", saved: "{name} saved", removed: "{name} removed",
 
     search: "Search", searchHint: "For example Netflix",
-    popular: "Popular", results: "Results", hits: "{count} results", hit: "1 result", noHits: "No results", none: "We cannot find “{name}”. You can add it yourself.",
+    popular: "Popular", results: "Results", looking: "We are looking for “{name}”. You can add it yourself.", none: "We cannot find “{name}”. You can add it yourself.",
     own: "Add your own", ownNamed: "Add “{name}”", have: "You have this",
 
     rent: "Rent", avgift: "Housing fee", electricity: "Electricity", water: "Water", heating: "Heating", insurance: "Insurance",
@@ -83,9 +82,8 @@ export const t = defineCopy({
     every: "How often do you pay?",
     every1: "Every month", every2: "Every 2 months", every3: "Every 3 months", every6: "Every 6 months", every12: "Once a year",
     firstDay: "First payment", firstDayHint: "Pick an older date to count what you have already paid.",
-    name: "Name", nameOptional: "Name (optional)", company: "Company or name (optional)", category: "Type",
+    name: "Name", nameOptional: "Name (optional)", company: "Company or name (optional)", category: "Category",
     priceFrom: "The change counts from", priceBefore: "Months before that cost {amount}.", priceAfter: "From {month} the price is {amount}. Choose that month to change it.",
-    month: "Month", year: "Year",
 
     owed: "How much is left to pay?", owedAt: "The loan when it started", owedAtHint: "The whole sum before the first payment. We take off what you have already paid.",
     interest: "Interest", interestHint: "Percent per year, for example 3.5",
@@ -112,10 +110,10 @@ export const t = defineCopy({
     withExtra: "Plus {amount} extra this month.",
     done: "Paid off", totalInterest: "Total interest", retry: "Try again",
 
-    amount: "How much?", bought: "What did you buy?", boughtOptional: "Where or what? (optional)",
+    amount: "How much?", again: "Buy again", bought: "What did you buy?", boughtOptional: "Where or what? (optional)",
     when: "When?", today: "Today", yesterday: "Yesterday", otherDay: "Another day", date: "Date",
 
-    needAmount: "Type an amount.", needKind: "Choose what you bought.", needName: "Type a name.", needDate: "Pick a date.", needEarlier: "Pick a day before {month}. That is when the cost changed.", needPastDate: "Pick today or a day before.",
+    needAmount: "Type an amount.", needKind: "Choose what you bought.", needName: "Type a name.", needDate: "Pick a date.", needYear: "Write the whole year, for example 2026.", needEarlier: "Pick a day before {month}. That is when the cost changed.", needPastDate: "Pick today or a day before.",
     needPercent: "Type the interest as a number, for example 3.5.", needTerm: "Type how many years or months. At most 100 years.",
     needRates: "Type the interest as a number. Each change needs its own month after the start.",
     needExtras: "Type an amount. The month cannot be before the start.",

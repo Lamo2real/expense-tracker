@@ -123,7 +123,7 @@ export function LoanDetail({ loan, now }: { loan: Loan; now: string }) {
 
   return (
     <>
-      <div class="costs-figure"><strong>{money(s.balance)}</strong><span>{t("balance")}</span></div>
+      <div class="costs-figure"><strong style={{ "--chars": money(s.balance).length }}>{money(s.balance)}</strong><span>{t("balance")}</span></div>
       <div class="costs-progress">
         <div class="costs-bar" aria-hidden="true"><span style={{ transform: `scaleX(${paidShare})` }} /></div>
         <p>{percent(Math.round(paidShare * 10000))} · {t("paid", { amount: money(s.paid_off), total: money(loan.principal) })}</p>

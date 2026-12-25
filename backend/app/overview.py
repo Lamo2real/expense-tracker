@@ -63,7 +63,13 @@ def due(cost: Item, month: str) -> int:
             if earlier["every"] != price["every"]:
                 break
             since = earlier["from"]
-    return 0 if (_number(month) - _number(since)) % price["every"] else price["amount"]
+    now, begin, every = _number(month), _number(since), price["every"]
+    # After a pause that missed a payment, the count starts again. Otherwise the period is already paid.
+    for pause in cost["pauses"]:
+        first, last = _number(pause["from"]), _number(pause["to"])
+        if begin <= last < now and (last - begin) // every > (first - 1 - begin) // every:
+            begin = last + 1
+    return 0 if (now - begin) % every else price["amount"]
 
 
 def price_at(cost: Item, month: str) -> Item:

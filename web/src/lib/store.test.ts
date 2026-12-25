@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { loadState, logout, me, mutate, session, signedIn, start, state } from "./store";
+import { loadState, logout, me, mutate, refresh, session, signedIn, stale, start, state } from "./store";
 
 const userState = (name: string) => ({ me: { id: name, name, lang: "sv" } });
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -34,6 +34,34 @@ test("signing out without internet fails and keeps the user signed in", async ()
 test("a saved change succeeds even when the refresh after it fails", async () => {
   vi.stubGlobal("fetch", () => Promise.reject(new TypeError()));
   await expect(mutate(async () => "saved")).resolves.toBe("saved");
+  expect(stale.value).toBe(true); // and the person is told that the list is old
+});
+
+test("what is shown counts as old from the newest failed load until one works", async () => {
+  vi.stubGlobal("fetch", async () => json(userState("Sam")));
+  await loadState();
+  expect(stale.value).toBe(false);
+
+  let fail!: (error: Error) => void;
+  vi.stubGlobal("fetch", () => new Promise<Response>((_, reject) => (fail = reject)));
+  const overtaken = refresh();
+  vi.stubGlobal("fetch", async () => json(userState("Sam")));
+  await refresh();
+  fail(new TypeError());
+  await overtaken;
+  expect(stale.value).toBe(false);
+
+  vi.stubGlobal("fetch", async () => json({ error: "server_error" }, 500));
+  await refresh();
+  expect(stale.value).toBe(true);
+  expect(me.value?.name).toBe("Sam");
+  vi.stubGlobal("fetch", async () => json(userState("Sam")));
+  await refresh();
+  expect(stale.value).toBe(false);
+
+  vi.stubGlobal("fetch", async () => json({ error: "unauthorized" }, 401));
+  await refresh();
+  expect([session.value, stale.value]).toEqual(["out", false]);
 });
 
 test("start ends signed out on 401 and failed without internet", async () => {

@@ -62,6 +62,11 @@ export async function createPasskey(): Promise<void> {
   });
 }
 
+/** Asks the device to stop offering a passkey that the server no longer has. Not every browser can. */
+function forgetPasskey(rpId: string, credentialId: string) {
+  PublicKeyCredential.signalUnknownCredential?.({ rpId, credentialId }).catch(() => {});
+}
+
 /** Signs in and sets the cookie. Call `loadState()` afterwards to open the app. */
 export async function signInWithPasskey(): Promise<Me> {
   const options = await api.post<GetOptions>("/api/auth/passkey/options", {});
@@ -75,15 +80,20 @@ export async function signInWithPasskey(): Promise<Me> {
     }),
   );
   const response = credential.response as AuthenticatorAssertionResponse;
-  return api.signIn<Me>("/api/auth/passkey/verify", {
-    id: credential.id,
-    rawId: credential.id,
-    type: credential.type,
-    response: {
-      clientDataJSON: encode(response.clientDataJSON),
-      authenticatorData: encode(response.authenticatorData),
-      signature: encode(response.signature),
-      userHandle: response.userHandle && encode(response.userHandle),
-    },
-  });
+  try {
+    return await api.signIn<Me>("/api/auth/passkey/verify", {
+      id: credential.id,
+      rawId: credential.id,
+      type: credential.type,
+      response: {
+        clientDataJSON: encode(response.clientDataJSON),
+        authenticatorData: encode(response.authenticatorData),
+        signature: encode(response.signature),
+        userHandle: response.userHandle && encode(response.userHandle),
+      },
+    });
+  } catch (error) {
+    if (error instanceof ApiFail && error.code === "passkey_unknown") forgetPasskey(options.rpId!, credential.id);
+    throw error;
+  }
 }

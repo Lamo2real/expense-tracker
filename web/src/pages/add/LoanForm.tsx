@@ -1,13 +1,13 @@
 import { useId, useState } from "preact/hooks";
 import { dayString, shiftMonth } from "../../lib/date";
 import type { Loan, LoanMethod } from "../../lib/types";
-import { Button, Field, Icon, MoneyInput, TextInput } from "../../ui";
+import { Button, Field, Icon, MoneyInput, MonthSelect, TextInput } from "../../ui";
 import { savedName } from "./companies";
 import { CompanyField } from "./CompanyField";
 import { t } from "./copy";
-import { Form, MonthSelect, useSave } from "./form";
+import { Form, useSave } from "./form";
 import { LoanPreview } from "./LoanPreview";
-import { buildLoan, draftFromLoan, later, type LoanDraft, type LoanField } from "./logic";
+import { buildLoan, draftFromLoan, later, loanChanges, type LoanDraft, type LoanField } from "./logic";
 
 const METHODS: LoanMethod[] = ["straight", "annuity", "fixed"];
 const FOLDED: LoanField[] = ["start", "rates", "extras"];
@@ -35,7 +35,8 @@ export function LoanForm({ edit }: { edit?: Loan }) {
       return false;
     }
     const name = savedName(input.name, input.service);
-    save({ path: "/api/loans", id: edit?.id, body: { ...input, name }, name });
+    const loan = { ...input, name };
+    save({ path: "/api/loans", id: edit?.id, body: edit ? loanChanges(edit, loan) : loan, name });
     return true;
   };
 
@@ -66,7 +67,7 @@ export function LoanForm({ edit }: { edit?: Loan }) {
           <Icon name="chevron-down" />
         </summary>
         <div class="add-fields">
-          <Field label={t("firstDay")} error={need("start", t("needDate"))}>
+          <Field label={t("firstDay")} error={need("start", t(draft.start ? "needYear" : "needDate"))}>
             <TextInput type="date" value={draft.start} onInput={(start) => set({ start })} />
           </Field>
           <Extras draft={draft} set={set} error={need("extras", t("needExtras"))} />
@@ -131,7 +132,13 @@ const without = <T,>(rows: T[], index: number) => rows.filter((_, i) => i !== in
 const replaced = <T,>(rows: T[], index: number, change: Partial<T>) => rows.map((row, i) => (i === index ? { ...row, ...change } : row));
 
 function RemoveButton({ onClick }: { onClick: () => void }) {
-  return <button type="button" class="add-remove" onClick={onClick}><Icon name="trash" size={20} />{t("remove")}</button>;
+  // The button goes away with its row, so the focus moves to the one that adds rows. Only a keyboard needs to scroll there.
+  const remove = (button: HTMLElement) => {
+    const add = button.closest(".add-rows")!.querySelector<HTMLElement>(".btn")!;
+    onClick();
+    add.focus({ preventScroll: !button.matches(":focus-visible") });
+  };
+  return <button type="button" class="add-remove" onClick={(e) => remove(e.currentTarget)}><Icon name="trash" size={20} />{t("remove")}</button>;
 }
 
 function Extras({ draft, set, error }: PartProps) {

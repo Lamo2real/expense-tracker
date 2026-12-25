@@ -9,6 +9,9 @@ export const me = computed(() => state.value?.me ?? null);
 /** "failed": nothing saved on this device and the server could not be reached. */
 export const session = signal<"loading" | "in" | "out" | "failed">("loading");
 
+/** The newest load failed, so what is on screen can be old. */
+export const stale = signal(false);
+
 const KEY = "state";
 let database: Promise<IDBDatabase> | undefined;
 
@@ -48,6 +51,7 @@ let latest = 0;
 function forget(next: "loading" | "out") {
   latest++;
   state.value = null;
+  stale.value = false;
   session.value = next;
   return cache("readwrite", (store) => store.delete(KEY));
 }
@@ -80,13 +84,20 @@ export async function loadState(): Promise<void> {
   const next = await api.get<State>("/api/state");
   if (load !== latest) return;
   if (next.me.id !== me.value?.id) tell(next.me.id);
+  stale.value = false;
   show(next);
   await cache("readwrite", (store) => store.put(next, KEY));
 }
 
-/** Refreshes in the background. What is on screen stays when it fails. */
-export function refresh(): Promise<void> {
-  return loadState().catch(() => {});
+/** Refreshes in the background. What is on screen stays when it fails, and `stale` says so. */
+export async function refresh(): Promise<void> {
+  const loading = loadState();
+  const load = latest;
+  try {
+    await loading;
+  } catch {
+    if (load === latest) stale.value = true; // a 401 has raised `latest`
+  }
 }
 
 /** Waits for the newest load. One that was overtaken says nothing about the next. */

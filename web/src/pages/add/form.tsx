@@ -1,11 +1,9 @@
 import type { ComponentChildren } from "preact";
-import { useId, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { api, ApiFail, newId } from "../../lib/api";
-import { month as monthName } from "../../lib/format";
 import { mutate } from "../../lib/store";
 import { Button, toast, toastFail } from "../../ui";
 import { errorText, t } from "./copy";
-import { later } from "./logic";
 import { addOpen } from "./open";
 
 interface Saving {
@@ -86,38 +84,5 @@ export function Form({ onSubmit, busy, error, label, class: extra = "", aside, c
         </div>
       </div>
     </form>
-  );
-}
-
-interface MonthSelectProps {
-  label: string;
-  value: string;
-  onChange: (month: string) => void;
-  min: string;
-  years: number; // how many years after min to offer
-}
-
-/** Two plain lists, because Safari and Firefox on computers have no month picker. */
-export function MonthSelect({ label, value, onChange, min, years }: MonthSelectProps) {
-  const id = useId();
-  const [year, number] = value.split("-") as [string, string];
-  const from = Math.min(Number(min.slice(0, 4)), Number(year));
-  const to = Math.max(Number(min.slice(0, 4)) + years, Number(year));
-  const pick = (y: string, m: string) => onChange(later(`${y}-${m}`, min));
-
-  return (
-    <div role="group" aria-labelledby={id}>
-      <p id={id} class="field-label add-label">{label}</p>
-      <div class="add-pair">
-        <select class="input add-select" aria-label={t("month")} value={number} onChange={(e) => pick(year, e.currentTarget.value)}>
-          {Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, "0")).map((m) => (
-            <option key={m} value={m} disabled={`${year}-${m}` < min}>{monthName(`2024-${m}`, "name")}</option>
-          ))}
-        </select>
-        <select class="input add-select" aria-label={t("year")} value={year} onChange={(e) => pick(e.currentTarget.value, number)}>
-          {Array.from({ length: to - from + 1 }, (_, i) => String(from + i)).map((y) => <option key={y} value={y}>{y}</option>)}
-        </select>
-      </div>
-    </div>
   );
 }

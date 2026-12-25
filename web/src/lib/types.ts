@@ -41,6 +41,7 @@ export interface Loan extends LoanInput { id: string; summary: LoanSummary }
 export interface LoanRow { month: string; payment: number; interest: number; principal: number; balance: number }
 export interface LoanSummary {
   balance: number; paid_off: number; this_month: LoanRow | null;
+  next_month?: LoanRow | null; // missing in a copy saved by an older version
   total_interest: number; payoff_month: string; next_year_interest: number; this_year_interest: number;
 }
 

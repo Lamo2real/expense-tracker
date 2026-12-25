@@ -19,8 +19,8 @@
     "targets": ["dmg", "nsis", "deb"],
     "category": "Finance",
     "publisher": "Kolla",
-    "shortDescription": "See what your home costs",
-    "longDescription": "Kolla shows what your home costs each month.",
+    "shortDescription": "See what everything costs",
+    "longDescription": "Kolla shows what everything costs, month by month.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

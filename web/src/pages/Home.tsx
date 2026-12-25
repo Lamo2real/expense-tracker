@@ -10,7 +10,7 @@ import type { Budgets, Category, MonthTotal, Purchase, State } from "../lib/type
 import { Button, Empty, Icon, ServiceLogo } from "../ui";
 import { addOpen } from "./add/open";
 import { DetailSheet } from "./costs/DetailSheet";
-import { type Cost, type FixedCost, costKey, nextPayment, payDay, priceAt, recurringCost } from "./costs/logic";
+import { comingUp, type Cost, costKey, type Payment, recurringCost } from "./costs/logic";
 import { PhoneInstall } from "./install/PhoneInstall";
 import { byUse } from "./profile/budgets";
 import "./Home.css";
@@ -28,7 +28,7 @@ const t = defineCopy({
     budgetUsed: "{spent} av {limit} i budgeten",
     barLabel: "Använt den här månaden",
     next: "På gång",
-    nextNone: "Inget mer att betala den här månaden.",
+    nextNone: "Inget att betala de närmaste 30 dagarna.",
     today: "I dag",
     tomorrow: "I morgon",
     yesterday: "I går",
@@ -59,7 +59,7 @@ const t = defineCopy({
     budgetUsed: "{spent} of {limit} in your budget",
     barLabel: "Used this month",
     next: "Coming up",
-    nextNone: "Nothing more to pay this month.",
+    nextNone: "Nothing to pay in the next 30 days.",
     today: "Today",
     tomorrow: "Tomorrow",
     yesterday: "Yesterday",
@@ -81,30 +81,13 @@ const t = defineCopy({
 });
 
 const SHOWN = 5;
-
-interface Payment { cost: FixedCost; date: string; amount: number }
+const DAYS_AHEAD = 30; // always reaches the end of this month
 
 function dayLabel(date: string): string {
   if (date === today.value) return t("today");
   if (date === dayString(1)) return t("tomorrow");
   if (date === dayString(-1)) return t("yesterday");
   return day(date, "short");
-}
-
-/** Fixed costs due from today to the end of the month, soonest first. */
-function upcoming({ recurring, loans }: State, ym: string): Payment[] {
-  const payments: Payment[] = [];
-  for (const item of recurring) {
-    const date = nextPayment(item, ym);
-    if (date) payments.push({ cost: recurringCost(item), date, amount: priceAt(item, ym) });
-  }
-  for (const item of loans) {
-    const row = item.summary.this_month;
-    if (row) payments.push({ cost: { kind: "loan", item }, date: payDay(item.start, ym), amount: row.payment });
-  }
-  return payments
-    .filter((p) => p.date.startsWith(ym) && p.date >= today.value)
-    .sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount);
 }
 
 const share = (part: number, whole: number) => Math.min(100, Math.max(0, (part / whole) * 100));
@@ -161,7 +144,7 @@ function Hero({ income, budgets, now, planned }: {
           <dl class="home-facts">
             <Fact label={t("paid")} value={used} dot={income ? "used" : undefined} />
             {planned > 0 && <Fact label={t("toCome")} value={planned} dot={income ? "planned" : undefined} />}
-            {income && <Fact label={t("ofIncome")} value={income} />}
+            {income ? <Fact label={t("ofIncome")} value={income} /> : null}
           </dl>
         )}
       </div>
@@ -333,8 +316,8 @@ export default function Home() {
   const ym = overview.current_month;
   const now = overview.months.find((m) => m.month === ym) ?? { month: ym, total: 0, fixed: 0, by_category: {} };
   const budgets = pots(data.budgets, now.by_category);
-  const payments = upcoming(data, ym);
-  const planned = payments.reduce((sum, p) => sum + p.amount, 0);
+  const payments = comingUp(data, today.value, dayString(DAYS_AHEAD));
+  const planned = payments.reduce((sum, p) => sum + (p.date.startsWith(ym) ? p.amount : 0), 0);
   const costs: Cost[] = [
     ...recurring.map(recurringCost),
     ...loans.map((item): Cost => ({ kind: "loan", item })),
@@ -346,7 +329,7 @@ export default function Home() {
     <div class="home">
       <PhoneInstall />
       <Hero income={me.income} budgets={budgets} now={now} planned={planned} />
-      {!me.income ? <Suggestion kind="addIncome" /> : budgets.length === 0 && <Suggestion kind="addBudget" />}
+      {me.income === null ? <Suggestion kind="addIncome" /> : budgets.length === 0 && <Suggestion kind="addBudget" />}
       <div class="home-sections">
         <Next payments={payments} onOpen={open} />
         {budgets.length > 0 && <Pots budgets={budgets} spent={now.by_category} />}

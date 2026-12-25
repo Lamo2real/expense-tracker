@@ -1,6 +1,7 @@
 import hashlib
 import json
 import re
+import smtplib
 import struct
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -244,6 +245,37 @@ def test_before_mail_is_set_up_everyone_is_told_the_same(client, store, capsys, 
 def test_a_missing_mail_password_is_told_too(client):
     config.use(owner_email=OWNER, gmail_user="sender@example.com", gmail_password="unset")
     assert client.post("/api/auth/code", {"email": ANNA}).status == 502
+
+
+def refuse_login(monkeypatch, code):
+    def refuse(*_):
+        raise smtplib.SMTPAuthenticationError(code, b"no")
+
+    monkeypatch.setattr(config, "DEV", False)
+    monkeypatch.setattr(smtplib.SMTP_SSL, "login", refuse)
+
+
+@pytest.mark.parametrize("code", [534, 535])
+def test_when_google_refuses_the_login_everyone_is_told_the_same(client, outbox, store, monkeypatch, code):
+    add_user(store)
+    add_user(store, "disabled", "bo", "bo@example.com")
+    refuse_login(monkeypatch, code)
+    # The one who finds out gets the usual answer: a disabled address would not have found out.
+    assert client.post("/api/auth/code", {"email": ANNA}).status == 204
+    for email in (ANNA, "bo@example.com", "nobody@example.com", OWNER):
+        answer = client.post("/api/auth/code", {"email": email})
+        assert (answer.status, answer.json) == (502, {"error": "mail_failed"})
+
+    monkeypatch.setattr(smtplib.SMTP_SSL, "login", lambda *_: None)
+    store.update("RATE#mail-login", "RATE", {"ttl": int(time.time()) - 1})  # five minutes later
+    ask_code(client, outbox)
+
+
+def test_a_login_that_fails_for_a_moment_stays_silent(client, store, monkeypatch):
+    add_user(store)
+    refuse_login(monkeypatch, 454)
+    for _ in range(2):
+        assert client.post("/api/auth/code", {"email": ANNA}).status == 204
 
 
 @pytest.mark.parametrize("token", ["\ud800", "x" * 42, "x" * 43, {}, None])
@@ -541,7 +573,8 @@ def test_sign_out_everywhere_ends_sessions_and_passkeys(client, device, new_clie
     assert client.cookies == {}
     assert not signed_in(other)
     answer = device.get(other.post("/api/auth/passkey/options").json)
-    assert other.post("/api/auth/passkey/verify", answer).status == 400
+    gone = other.post("/api/auth/passkey/verify", answer)
+    assert (gone.status, gone.json) == (400, {"error": "passkey_unknown"})
     assert store.query("U#anna", "KEY#") == []
     assert store.get("U#anna", "PROFILE")["has_passkey"] is False
 
