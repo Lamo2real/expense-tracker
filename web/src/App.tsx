@@ -4,7 +4,9 @@ import { useEffect, useErrorBoundary, useRef, useState } from "preact/hooks";
 import { dayString, today } from "./lib/date";
 import { lang, t } from "./lib/i18n";
 import { go, Link, path } from "./lib/router";
+import { takeShared } from "./lib/share";
 import { me, refresh, session, stale, start, state } from "./lib/store";
+import type { AddRequest } from "./pages/add/open";
 import { Button, Icon, toastFail, Toasts, type IconName } from "./ui";
 
 type Page = "home" | "costs" | "stats" | "profile" | "people" | "users" | "privacy" | "login" | "invite";
@@ -55,10 +57,11 @@ async function loadAddSheet() {
 const opening = signal(false);
 let addFailed = false;
 
-async function openAdd() {
+async function openAdd(prepare: () => Promise<AddRequest> | AddRequest = () => ({})) {
   opening.value = true;
   try {
-    (await loadAddSheet()).addOpen.value = {};
+    const [sheet, request] = await Promise.all([loadAddSheet(), prepare()]);
+    sheet.addOpen.value = request;
   } catch {
     if (addFailed) return location.reload(); // Safari never asks again for a file that failed
     addFailed = true;
@@ -69,6 +72,9 @@ async function openAdd() {
 
 const offline = signal(!navigator.onLine);
 const TRY_AGAIN_MS = 15_000;
+
+/** How long Kolla is away before it asks for news. Someone whose phone sends payments has often just paid. */
+const awayMs = () => ((state.value?.phone ?? "off") === "off" ? 60_000 : 5000);
 
 /** Where this visitor may be: the path itself, or the page to send them to. */
 function allowed(current: string): string {
@@ -86,6 +92,7 @@ export function App() {
   const page = routes[target];
   const open = target === "/invite" || target === "/login" || target === "/privacy";
   const signedIn = session.value === "in";
+  const nav = signedIn && !open;
 
   useEffect(() => {
     if (target !== path.value) go(target, { replace: true });
@@ -105,6 +112,14 @@ export function App() {
     }, 800);
     return () => clearTimeout(timer);
   }, [signedIn]);
+
+  // Text shared from another Android app opens the add form, filled in.
+  useEffect(() => {
+    if (!nav) return;
+    void takeShared().then((shared) => {
+      if (shared) void openAdd(async () => (await import("./pages/waiting/shared")).sharedRequest(shared));
+    });
+  }, [nav]);
 
   useEffect(() => {
     let hiddenAt = Date.now();
@@ -133,7 +148,7 @@ export function App() {
     const visible = () => {
       if (document.hidden) hiddenAt = Date.now();
       else if (newDay()) return;
-      else if (Date.now() - hiddenAt > 60_000 && session.value === "in") void refresh();
+      else if (Date.now() - hiddenAt > awayMs() && session.value === "in") void refresh();
     };
     addEventListener("online", update);
     addEventListener("offline", update);
@@ -168,7 +183,6 @@ export function App() {
   else content = <Loading />;
 
   const AddSheet = addSheet.value;
-  const nav = signedIn && !open;
   return (
     <div class={nav ? "app app-with-nav" : "app"}>
       {nav && <Nav current={target} />}
@@ -253,7 +267,7 @@ function Nav({ current }: { current: string }) {
         {item("/costs", "costs", t("costs"))}
       </ul>
       <button class="app-nav-add" type="button" aria-label={t("add")} title={t("add")}
-        aria-busy={opening.value} onClick={openAdd}>
+        aria-busy={opening.value} onClick={() => openAdd()}>
         <Icon name="plus" size={28} />
       </button>
       <ul class="app-nav-side">

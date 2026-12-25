@@ -26,18 +26,21 @@ interface CompanyFieldProps {
   /** Show common companies of these kinds before anything is typed. */
   popular?: boolean;
   suggest?: boolean;
+  /** False: a name read from a payment, which can be a friend's, stays on the device until the person changes it. */
+  live?: boolean;
   onChange: (name: string, service: string | null) => void;
   onPick?: (service: Service) => void;
 }
 
 /** A name that turns into a company with its logo when there is one. */
-export function CompanyField({ label, hint, error, autofocus, name, service, kinds, popular, suggest = true, onChange, onPick }: CompanyFieldProps) {
+export function CompanyField({ label, hint, error, autofocus, name, service, kinds, popular, suggest = true, live: mayAsk = true, onChange, onPick }: CompanyFieldProps) {
   useState(() => {
     if (service?.startsWith("app:")) rememberBrand({ id: service, name, category: kinds[0] ?? "other" });
   });
+  const [asks, setAsks] = useState(mayAsk);
   const chosen = serviceById(service);
   const typed = suggest && !chosen ? name.trim() : "";
-  const { found, live, waiting, looking } = useCompanies(typed, kinds);
+  const { found, live, waiting, looking } = useCompanies(typed, kinds, asks);
 
   const root = useRef<HTMLDivElement>(null);
   const byKeyboard = useRef(false);
@@ -69,7 +72,7 @@ export function CompanyField({ label, hint, error, autofocus, name, service, kin
   return (
     <div class="add-company" ref={root}>
       <Field label={label} hint={hint} error={error}>
-        <TextInput value={name} onInput={(next) => onChange(next, serviceFor(next, service, kinds))} maxLength={60}
+        <TextInput value={name} onInput={(next) => { setAsks(true); onChange(next, serviceFor(next, service, kinds)); }} maxLength={60}
           autocomplete="off" autocorrect="off" autofocus={autofocus} />
       </Field>
       <HitCount count={typed && !waiting && (hits || !looking) ? hits : null} />

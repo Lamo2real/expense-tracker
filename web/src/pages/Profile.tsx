@@ -5,6 +5,7 @@ import { Counting } from "./profile/Counting";
 import { Devices } from "./profile/Devices";
 import { Install } from "./profile/Install";
 import { Limits } from "./profile/Limits";
+import { PhonePayments } from "./profile/PhonePayments";
 import { You } from "./profile/You";
 import "./Profile.css";
 
@@ -22,6 +23,7 @@ export default function Profile() {
         <Install />
         <Devices />
       </div>
+      <PhonePayments phone={data.phone} />
       <You me={me} />
       <Limits data={data} />
       <Counting me={me} />

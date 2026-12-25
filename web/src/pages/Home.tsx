@@ -13,6 +13,7 @@ import { DetailSheet } from "./costs/DetailSheet";
 import { comingUp, type Cost, costKey, type Payment, recurringCost } from "./costs/logic";
 import { PhoneInstall } from "./install/PhoneInstall";
 import { byUse } from "./profile/budgets";
+import { Waiting, waiting } from "./waiting/Waiting";
 import "./Home.css";
 
 const t = defineCopy({
@@ -298,8 +299,9 @@ export default function Home() {
 
   const { me, recurring, loans, purchases, overview } = data;
   const nothingThisYear = recurring.length + loans.length + purchases.length === 0;
-  if (nothingThisYear && !latest) return null; // last year decides whether this is the first time
-  if (nothingThisYear && latest?.length === 0) {
+  const waits = waiting.value.length > 0;
+  if (nothingThisYear && !waits && !latest) return null; // last year decides whether this is the first time
+  if (nothingThisYear && !waits && latest?.length === 0) {
     return (
       <div class="home home-center">
         <Empty
@@ -327,7 +329,7 @@ export default function Home() {
 
   return (
     <div class="home">
-      <PhoneInstall />
+      {waits ? <Waiting /> : <PhoneInstall />}
       <Hero income={me.income} budgets={budgets} now={now} planned={planned} />
       {me.income === null ? <Suggestion kind="addIncome" /> : budgets.length === 0 && <Suggestion kind="addBudget" />}
       <div class="home-sections">

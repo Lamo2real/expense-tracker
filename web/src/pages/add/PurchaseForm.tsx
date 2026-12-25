@@ -10,23 +10,25 @@ import { CompanyField } from "./CompanyField";
 import { t } from "./copy";
 import { Form, useSave } from "./form";
 import { againAmount, BUY_CATEGORIES, buyCategory, goodYear, later, oftenBought, sameThing } from "./logic";
+import type { Draft } from "./open";
 
-export function PurchaseForm({ edit }: { edit?: Purchase }) {
+export function PurchaseForm({ edit, draft }: { edit?: Purchase; draft?: Draft }) {
+  const from = edit ?? draft;
   const today = dayString();
   const yesterday = dayString(-1);
 
-  const [amount, setAmount] = useState<number | null>(edit?.amount ?? null);
+  const [amount, setAmount] = useState<number | null>(from?.amount ?? null);
   const [byHand, setByHand] = useState<number | null>(null);
   const [again, setAgain] = useState<Purchase | null>(null);
-  const [chosen, setCategory] = useState<Category | null>(edit?.category ?? null);
-  const [date, setDate] = useState(edit?.date ?? today);
+  const [chosen, setCategory] = useState<Category | null>(from?.category ?? null);
+  const [date, setDate] = useState(from?.date ?? today);
   const [otherDay, setOtherDay] = useState(date !== today && date !== yesterday);
-  const [name, setName] = useState(edit?.name ?? "");
-  const [service, setService] = useState(edit?.service ?? null);
+  const [name, setName] = useState(from?.name ?? "");
+  const [service, setService] = useState(from?.service ?? null);
   // Until a tile is pressed, the company says what was bought.
   const category = chosen ?? buyCategory(serviceById(service)?.category);
   const [tried, setTried] = useState(false);
-  const { save, busy, error } = useSave();
+  const { save, busy, error } = useSave(draft?.id);
 
   const categories = !category || BUY_CATEGORIES.includes(category) ? BUY_CATEGORIES : [category, ...BUY_CATEGORIES];
   const day = otherDay ? "other" : date === today ? "today" : "yesterday";
@@ -35,7 +37,7 @@ export function PurchaseForm({ edit }: { edit?: Purchase }) {
   const dateError = !date ? t("needDate") : date > lastDay ? t("needPastDate") : !goodYear(date) ? t("needYear") : null;
 
   const finalName = savedName(name.trim(), service) || (category ? categoryName(category) : "");
-  const often = edit ? [] : oftenBought(state.value?.purchases ?? [], dayString(-90));
+  const often = from ? [] : oftenBought(state.value?.purchases ?? [], dayString(-90));
   const pressed = again && sameThing({ name: finalName, service }) === sameThing(again) ? sameThing(again) : null;
 
   const repeat = (p: Purchase) => {
@@ -62,14 +64,14 @@ export function PurchaseForm({ edit }: { edit?: Purchase }) {
   return (
     <Form onSubmit={submit} busy={busy} error={error} label={t(edit ? "save" : "add")}>
       <div ref={amountField}>
-        <Field label={t("amount")} error={tried && !amount ? t("needAmount") : null}>
-          <MoneyInput value={amount} onInput={(next) => { setAmount(next); setByHand(next); }} autofocus={!edit} />
+        <Field label={t("amount")} hint={draft?.note} error={tried && !amount ? t("needAmount") : null}>
+          <MoneyInput value={amount} onInput={(next) => { setAmount(next); setByHand(next); }} autofocus={!from?.amount} />
         </Field>
       </div>
       {often.length > 0 && <BuyAgain often={often} pressed={pressed} onPress={repeat} />}
       <Choice label={t("bought")} value={category} onChange={setCategory} error={tried && !category ? t("needKind") : null}
         options={categories.map((value) => ({ value, label: categoryName(value), icon: value }))} />
-      <CompanyField label={t("boughtOptional")} name={name} service={service} kinds={category ? [category] : []} popular
+      <CompanyField label={t("boughtOptional")} name={name} service={service} kinds={category ? [category] : []} popular live={!draft}
         suggest={service !== null || !pressed}
         onChange={(nextName, nextService) => { setName(nextName); setService(nextService); }}
         onPick={(s) => setCategory((old) => buyCategory(s.category) ?? old)} />

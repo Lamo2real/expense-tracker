@@ -1,0 +1,107 @@
+import { expect, test } from "vitest";
+import { cleanShop, readPayment, type Payment } from "./payment";
+
+const bank = (title: string, text: string) => readPayment({ from: "bank", title, text });
+const tap = (title: string, text: string) => readPayment({ from: "tap", title, text });
+
+// The first 15 are real, from a public collection of Revolut and Klarna messages. The others follow known layouts with invented words.
+const SENTENCES: [title: string, text: string, amount: number | null, name: string][] = [
+  ["ICA", "🛒 You spent 325,69 kr SEK balance: 574,19 kr", 32569, "ICA"],
+  ["MyWay", "🍽️ Paid 99 kr at MyWay SEK Balance: 7 737,42 kr", 9900, "MyWay"],
+  ["Normal", "🫶 You spent 115 kr SEK balance: 18 885 kr", 11500, "Normal"],
+  ["Hemköp", "🛒 You paid SEK364.79 at Hemköp. Tap to split this bill with someone", 36479, "Hemköp"],
+  ["Clas Ohlson", "😉 Paid SEK 123.00 at Clas Ohlson 😉 Spent today: SEK 100.00", 12300, "Clas Ohlson"],
+  ["AliExpress", "🛍 Paid $14.76 (SEK160.11) at AliExpress SEK Balance: SEK5,559.43", 16011, "AliExpress"],
+  ["Prames", "🌍️ Paid 20 € (212,51 kr) at Prames SEK Balance: 5 525,74 kr", 21251, "Prames"],
+  ["Maxi Ica Stormarknad", "You made a 131,35 kr purchase with your Klarna Credit Card and earned cashback", 13135, "Maxi Ica Stormarknad"],
+  ["Systembolaget", "You made a 1 055,10 kr purchase with your Klarna Credit Card and earned cashback", 105510, "Systembolaget"],
+  ["Booking.com", "You made a 5 740,82 kr (EUR 507.03) purchase with your Klarna Credit Card and earned cashback", 574082, "Booking.com"],
+  ["FlixBus", "You made a 167 kr purchase with Monthly invoice.", 16700, "FlixBus"],
+  ["Espresso House", "25,00 kr med Visa •••• 1234", 2500, "Espresso House"],
+  ["PRESSBYRAN 5123", "SEK 25.00 with Mastercard •• 4321", 2500, "PRESSBYRAN"],
+  ["25,00 kr med Visa •••• 1234", "ESPRESSO HOUSE 412", 2500, "ESPRESSO HOUSE"],
+  ["ZETTLE_*KVARTERETS KAF", "45,00 kr med Mastercard •• 4321", 4500, "KVARTERETS KAF"],
+  ["SumUp *Baren i Hornet", "-89 kr", 8900, "Baren i Hornet"],
+  ["Swedbank", "Kortköp 25 kr hos Pressbyrån", 2500, "Pressbyrån"],
+  ["Swedbank", "Köp 1 250,00 kr ICA MAXI", 125000, "ICA MAXI"],
+  ["SEB", "Kortköp på ESPRESSO HOUSE STOCKHOLM, 52,00 SEK", 5200, "ESPRESSO HOUSE"],
+  ["Nordea", "Du har betalat 1 234,50 kr till ELGIGANTEN 2045 SOLNA", 123450, "ELGIGANTEN"],
+  ["Handelsbanken", "Köp hos WILLYS OREBRO -312,40 kr. Saldo: 4 210,00 kr", 31240, "WILLYS"],
+  ["Danske Bank", "Reserverat belopp 500 kr på OKQ8", 50000, "OKQ8"],
+  ["ICA Banken", "Kortköp 1.234,50 kr hos IKEA", 123450, "IKEA"],
+  ["Lunar", "Du betalade 65:- hos Olles Bar", 6500, "Olles Bar"],
+  ["Amex", "Köp på 349,00 SEK hos PAYPAL *SPOTIFY", 34900, "SPOTIFY"],
+  ["Northmill", "Köp 12,50 EUR (143,20 SEK) hos CAFE CENTRAL", 14320, "CAFE CENTRAL"],
+  ["Swish", "Du har swishat 250 kr till Anna", 25000, "Anna"],
+  ["Klarna", "Köp hos K*Klarna 199 kr", 19900, "Klarna"],
+  ["CAFE CENTRAL", "12.50 EUR with Visa •••• 1234", null, "CAFE CENTRAL"],
+  // An early version read these wrong.
+  ["Swedbank", "Köp COOP 412 125 kr", null, "COOP"],
+  ["Swedbank", "Kortköp 45 kr hos Retur Café", 4500, "Retur Café"],
+  ["Retur Café", "45 kr med Visa", 4500, "Retur Café"],
+  ["Nordea", "89,00 kr dragits från ditt konto. ICA NÄRA KORSEN", 8900, "ICA NÄRA KORSEN"],
+  ["SEB", "Kortköp 25 kr hos Espresso House kl 08:12", 2500, "Espresso House"],
+  ["Revolut", "Payment updated from 1 kr to 4 kr", 400, ""],
+  // Apple Wallet, as one guide describes it: the card, then the shop, then the sum.
+  ["Swedbank Mastercard", "Espresso House\n25,00 kr", 2500, "Espresso House"],
+];
+
+test.each(SENTENCES)("%s | %s", (title, text, amount, name) => {
+  for (const written of [text, text.replace(/(?<=\d) (?=\d{3}|kr)/g, "\u00a0")]) {
+    expect(bank(title, written)).toMatchObject({ amount, name, skip: null });
+  }
+});
+
+const NOT_BOUGHT: [title: string, text: string, skip: Payment["skip"]][] = [
+  ["Refund arrived 🎉", "You've received a payment refund of SEK248.20 from ICA", "refund"],
+  ["Klarna", "You got a 4 766 kr refund from Outnorth!", "refund"],
+  ["AliExpress", "Your payment of 630,92 kr will be charged on 28 December 2026. Tap to view details.", "later"],
+  ["Betalingen blev afvist ❌", "Din betaling på 19 kr. til Apple mislykkedes pga. manglende dækning på kontoen. Indsæt penge, og prøv igen.", "declined"],
+  ["Swish", "Du har fått 100 kr från Anna", "incoming"],
+  ["Swedbank", "Köp nekat: 89,00 kr hos H&M", "declined"],
+  ["SEB", "Din engångskod är 482913. Gäller köp på 499 kr hos Webhallen", "code"],
+  ["Nordea", "Insättning 24 500,00 kr. Lön", "incoming"],
+  ["Nordea", "+500 kr", "incoming"],
+  ["Handelsbanken", "Saldo: 1 234,50 kr", "balance"],
+  ["Handelsbanken", "Saldo:", "balance"], // the server has already removed the sum
+  ["Zalando", "Återbetalning 299 kr", "refund"],
+  ["Återbetalning", "299 kr", "refund"],
+  ["Länsförsäkringar", "Faktura från Telia på 349 kr förfaller 28 december", "later"],
+];
+
+test.each(NOT_BOUGHT)("%s | %s is not a purchase", (title, text, skip) => {
+  expect(bank(title, text).skip).toBe(skip);
+});
+
+test("a refund still knows its sum, for someone who says that it is a payment", () => {
+  expect(bank("Zalando", "Återbetalning 299 kr")).toMatchObject({ amount: 29900, name: "Zalando" });
+});
+
+test.each([
+  ["25,00 kr", 2500, null],
+  ["25 kr", 2500, null],
+  ["SEK 25.00", 2500, null],
+  ["1\u00a0234,50\u00a0kr", 123450, null],
+  ["12,50 €", null, "12,50 €"],
+  ["25", null, null], // no currency, so it may be anything
+  ["", null, null],
+])("a tapped card with %j", (text, amount, foreign) => {
+  expect(tap("ESPRESSO HOUSE 412", text)).toEqual({ amount, foreign, name: "ESPRESSO HOUSE", written: "ESPRESSO HOUSE 412", person: false, skip: null });
+});
+
+test("only Swish says that the name can be a friend's", () => {
+  expect(bank("Swish", "Du har swishat 250 kr till Anna Lund")).toMatchObject({ name: "Anna Lund", person: true });
+  expect(bank("Swedbank", "Kortköp 25 kr hos Pressbyrån").person).toBe(false);
+});
+
+test.each([
+  ["SUMUP  *OLLES BAR", "OLLES BAR"],
+  ["ZETTLE_*", ""],
+  ["PRESSBYRAN 5123 GOTEBORG SE", "PRESSBYRAN"],
+  ["Pressbyrån, Göteborg", "Pressbyrån"],
+  ["7-Eleven", "7-Eleven"],
+  ["Stockholm", "Stockholm"],
+  ["1177", "1177"],
+])("the shop in %j is %j", (written, shop) => {
+  expect(cleanShop(written)).toBe(shop);
+});
