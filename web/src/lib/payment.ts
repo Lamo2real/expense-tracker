@@ -26,7 +26,7 @@ const SUM = "¤";
 
 const SKIP = [
   ["code", /engångskod|verifieringskod|säkerhetskod|din kod|passcode|one-time|to verify|verifiera|godkänn/i],
-  ["declined", /nekad|nekat|avvisa|misslyckad|medges ej|gick inte igenom|makulera|avbrut|stoppa|(?:ej|inte) genomför|otillräcklig|declined|insufficient|cancell?ed|failed|reverted|afvist|mislykkedes/i],
+  ["declined", /nekad|nekat|avvisa|misslyckad|medges ej|gick inte igenom|makulera|avbr[uö]t|stoppa|(?:ej|inte) genomför|otillräcklig|declined|insufficient|cancell?ed|failed|reverted|afvist|mislykkedes/i],
   ["refund", /återbetal|återköp|\bretur\b|refund/i],
   ["incoming", /du har fått|du fick|mottagit|insättning|insatt|\blön\b|har skickat|swishat dig|received|sent you|topped up/i],
   ["later", /förfaller|kommer att dras|påminnelse|betalningsförfrågan|begär|vill att du|dags att betala|\bsenast\b|will be charged|is due/i],
@@ -113,6 +113,9 @@ function shopIn(title: string, text: string): string {
   return [...after.flatMap(parts), bought, ...lines.map((line) => line.trim())].find(good) ?? "";
 }
 
+// "ICA nekades" is ICA, and what happened there. Small letters only: "What Is Coffee" is a café.
+const HAPPENED = /\s(?:was|is|has|will|failed|har|är|kunde|kommer|medges|nekad\p{L}*|nekat\p{L}*|avbröts|stoppades|misslyckades|förfaller)(?!\p{L}).*$/u;
+
 /** Reads what the phone sent. A guess for the person to check: it is never saved without a tap. */
 export function readPayment({ from, title, text }: Pick<Waiting, "from" | "title" | "text">): Payment {
   const tidy = (words: string) =>
@@ -128,7 +131,7 @@ export function readPayment({ from, title, text }: Pick<Waiting, "from" | "title
   const money = { amount: sum?.ore ?? null, foreign: sum ? null : sums[0]?.text ?? null };
   if (from === "tap") return { ...money, name: cleanShop(head), written: shopOnly(head), person: false, skip: null };
 
-  const shop = shopIn(top.rest, main.rest);
+  const shop = shopIn(top.rest, main.rest).replace(HAPPENED, "");
   // The words of a shop's own name say nothing about the payment: "Retur Café".
   const words = `${top.rest}\n${main.rest}`.replace(shop, "");
   const person = /swish/i.test(words);
