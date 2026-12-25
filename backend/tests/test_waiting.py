@@ -490,3 +490,13 @@ def test_a_waiting_payment_is_not_in_the_totals(anna, key, pay):
     before = anna.get("/api/state").json["overview"]
     pay(key)
     assert anna.get("/api/state").json["overview"] == before
+
+
+@pytest.mark.parametrize(
+    "filler", [":-", "€", "kr ", "är konto ", "efter köp ", "1 ", "1.", "din kod ", "kod: 123 "]
+)
+def test_a_text_made_to_be_slow_is_read_at_once(key, pay, filler):
+    start = time.perf_counter()
+    text = "kvar " + filler * (60_000 // len(filler.encode()))
+    assert pay(key, {"from": "bank", "title": "Bank", "text": text}).status == 200
+    assert time.perf_counter() - start < 1

@@ -34,7 +34,7 @@ _CODE = re.compile(
 _BALANCE = re.compile(
     r"(saldot?|(?<!new )balance|disponibelt|tillgängligt|\bavailable|\bkvar\b)"  # New Balance is a shop
     r"(?:[^\w.,;!?]|belopp|efter köp(?:et)?|after (?:this )?purchase|på|kontot|konto|kortet|är|nu|is|now|of"
-    rf"|{_MONEY})*"
+    rf"|{_MONEY})*+"  # possessive: ":-" matches in two ways, and trying both again and again never ends
     rf"\d(?:[ .,]?\d)*(?: ?(?:{_MONEY}))?",
     re.IGNORECASE,
 )
