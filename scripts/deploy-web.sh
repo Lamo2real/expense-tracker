@@ -21,6 +21,7 @@ content_type() {
     *.webp) echo "image/webp" ;;
     *.ico) echo "image/x-icon" ;;
     *.woff2) echo "font/woff2" ;;
+    *.shortcut) echo "application/x-apple-shortcut" ;;
     *.txt) echo "text/plain; charset=utf-8" ;;
     *) echo "No content type known for $1" >&2; return 1 ;;
   esac

@@ -26,7 +26,7 @@ Phone (<900px): bottom nav bar. Computer: left sidebar. Nav is icons only, with 
   `MonthSelect({label, value, onChange, min, years})`, `HitCount({count: number|null})` (tells screen readers how much a search found),
   `ConfirmSheet({open,onClose,onConfirm,title,text,confirmLabel})`, `ServiceLogo({service: string|null, name, category, size?})`.
 - `lib/api.ts`: `api.get/post/put/del<T>(path, body?)`, and `api.signIn(path, body)` for a post that signs someone in: it waits for the calls already under way, whose late answers could carry the cookies of whoever was here before. Sends `x-amz-content-sha256` (hex SHA-256 of the exact body, also for empty body) on non-GET; throws `ApiFail{code,status}`.
-- `lib/store.ts`: signals `state: Signal<State|null>`, `me` (computed), `loadState()`, `stale` (the newest load failed: the shell then says that what is shown was saved last, and tries again every 15 seconds), `mutate(fn)` (runs the call, then refreshes state), `signedIn()` (after every sign-in: calls `newSignIn()` in `api.ts`, forgets the person before, then loads, and tells the other tabs to do the same), `logout(everywhere?)`. Last state is cached in IndexedDB for instant start, wiped on logout or 401. A 401 from a request that started before the latest sign-in signs nobody out. Tabs tell each other who is signed in; one that is still loading when it hears "nobody" asks the server itself.
+- `lib/store.ts`: signals `state: Signal<State|null>`, `me` (computed), `loadState()`, `stale` (the newest load failed: the shell then says that what is shown was saved last, and tries again every 15 seconds), `mutate(fn)` (runs the call, then refreshes state, also when it fails with 404 or 409: something changed on another device), `signedIn()` (after every sign-in: calls `newSignIn()` in `api.ts`, forgets the person before, then loads, and tells the other tabs to do the same), `logout(everywhere?)`. Last state is cached in IndexedDB for instant start, wiped on logout or 401. A 401 from a request that started before the latest sign-in signs nobody out. Tabs tell each other who is signed in; one that is still loading when it hears "nobody" asks the server itself.
 - `lib/i18n.ts`: `lang` signal, `t(key, vars?)`; `defineCopy({sv:{...}, en:{...}})` returns a typed local `t`, so every page keeps its copy in its own file.
 - `lib/format.ts`: `money(ore, {decimals?})`, `month(ym, "short"|"long")`, `percent(bp)`, `categoryName(c)`.
 - `lib/router.tsx`: `path` signal, `go(path)` (the page they are on already only scrolls to the top), `<Link>`, `sheetOpened(back)` (used by `Sheet` alone: one extra history entry, so that Back closes the sheet and not the page); routes `/`, `/costs`, `/stats`, `/stats/app` (owner), `/profile`, `/people` (owner), `/login`, `/invite#<token>`, `/privacy` (everyone, also signed out). Pages lazy load, prefetched on idle.
@@ -61,9 +61,10 @@ start moves the first price along and must come before the second price, the fir
 The three `POST`s that add something take `id`, 16 hex characters made once per form: posting the same id again saves over the item, so a retry never makes a second one.
 The forms take dates from 1950 to 2100, like the backend, and mark the date field itself when the year is outside that. When something bought is added, "Buy again" shows at most 6 things from the last 90 days of the year in `State`, most frequent first; a tap fills in the form and never saves.
 `Recurring.prices[]` holds amount and interval from a month on, and a new interval counts its payments from that month; the top-level `every` is the one in force now. `pauses` are the unpaid months between a stop and a resume. If a payment would have fallen inside a pause, the payments count from the month after it; otherwise the old rhythm stays.
-Stop ends a cost after this month in one tap. A cost with an end shows "Last month you pay" in its sheet, where any month from the start on can be saved (the same `/stop`). Pauses after that month are kept, so a wrong month can be put right; only `undo: true` removes the pause that starts right after it, which is the one the resume made.
+Stop ends a cost after this month in one tap. A cost with an end shows "Last month you pay" in its sheet, where any month from the start on can be saved (the same `/stop`). Pauses after that month are kept, so a wrong month can be put right; only `undo: true` puts back the pauses as they were before the resume. The server keeps those on the item as `before_resume`, which is never in any answer. An ended cost shows the price of its last month, and prices that begin after the last month are left out.
+A purchase in Costs is deleted without a question. Its undo posts it again with the same id, and is offered again when it fails.
 Home's "Coming up" is the next payment of each fixed cost from today and 30 days on; "Still to pay" counts only those of this month. `LoanSummary.next_month` is there for that, and can be missing in a copy saved on the device.
-While this year has fewer than 5 purchases, Home and Costs also fetch last year's, so that the list, the search and "Show all" agree. Statistics without any costs this year offers last year when it has some, and shows the first-time text only when it has none.
+While this year has fewer than 5 purchases, Home and Costs also fetch last year's, so that the list, the search and "Show all" agree. When that call fails and nothing is saved this year, Home says so with "Try again" and not the first-time text. Statistics without any costs this year offers last year when it has some, and shows the first-time text only when it has none.
 The search in Costs matches names and categories, and of the companies only the 50 best hits, so that "mat" does not show clothes.
 Limits per person: 300 recurring costs, 50 loans, 3,000 purchases a year, 200 price changes or pauses per cost (409 `too_many_items`); 300 new items an hour, 120 state calls a minute (429).
 Owner: `GET /api/people` -> {people: Person[]}; `POST /api/people {email, name, lang}` (creates and emails the invite), `PUT /api/people/:id {name?, email?, status?}` (email only while invited, else 409 `already_joined`), `POST /api/people/:id/invite` (resend), `DELETE /api/people/:id`. Disabling or deleting kills sessions at once.
@@ -90,7 +91,7 @@ The app is free and anyone may join; invites stay as the owner's way to bring pe
 - A passkey the server does not have (after "Sign out everywhere" or a deleted account) answers 400 `passkey_unknown`, and the device is asked to forget it. Every other failure stays `passkey_failed`.
 - `/invite` says that a link no longer works only when the server refused one. Anyone else who is signed out there goes to `/login`.
 - Face ID, Touch ID, Windows Hello or the screen lock is the first button wherever the device has it. After every sign-in with a code on such a device, Kolla offers to turn it on, and it can be skipped. The code by email stays: it is needed to create an account, on a new device and after a lost phone.
-- A person who is not onboarded gets the same welcome steps as an invited one, starting with their name if it is missing.
+- A person who is not onboarded gets the same welcome steps as an invited one, starting with their name if it is missing. If the last step cannot be saved, the app lets them in anyway and saves it after the next load; only after a restart can the welcome show once more.
 - People page also lists people who joined by themselves; the owner still never sees expenses. From 11 people it has a search on name and email.
 
 ## Amendment (binding): existing OIDC provider
@@ -223,6 +224,8 @@ Days and months are Europe/Stockholm. The owner is never counted.
 ## Amendment (binding): payments from the phone
 A payment made on the phone comes to Kolla by itself and waits on Home until the person taps Add. Nothing is added without that tap: refunds, declined payments and doubles would end up in the totals.
 
+A payment with the company and sum of a subscription or bill that is due the same month is in the totals already. The card says so, and its first button removes it.
+
 | Endpoint | Auth | Answer |
 |---|---|---|
 | `POST /api/waiting?from=tap\|bank`, plain text: the title on the first line, the text below | `key` | 200 `{}`. 401 `no_key` or `bad_key`, 400 `bad_from`, 409 `too_many_items`, 429 `too_many` |
@@ -234,6 +237,8 @@ A payment made on the phone comes to Kolla by itself and waits on Home until the
 - `State` gains `waiting: {id, from, title, text, date, at}[]`, newest first (`at` in epoch seconds), and `phone: "off"|"new"|"on"`: no key that works, a key never used, a key that has been used.
 - `POST /api/purchases` with the id of a waiting payment also removes it from the waiting ones. So adding is one call, and a retry or a second phone saves the same purchase again instead of a second one.
 - Undo brings the card back. After Add the app puts the payment back first and then deletes the purchase, so a failure on the way loses nothing. "Not mine" deletes at once, and undo waits for that before it puts the payment back.
+- A message and its Undo are gone when the sign-in ends, so that nobody undoes what the person before did.
+- For 0.6 seconds after the card changed, its buttons do nothing: the second tap of a double tap would answer for a card nobody has read.
 - The card compares with the purchases of this year and last year, for payments that came twice and for what the person chose for the same shop before.
 
 ### The key

@@ -39,6 +39,7 @@ export const isEmail = (text: string) => /^[^@]+@[^@.]+(\.[^@.]+)+$/.test(cleanE
 export function errorText(error: unknown): string {
   if (error instanceof ApiFail && error.code === "email_taken") return t("taken");
   if (error instanceof ApiFail && error.code === "already_joined") return t("joined");
+  if (error instanceof ApiFail && error.code === "bad_email") return t("badEmail");
   if (error instanceof ApiFail && error.status === 429) return t("tooMany");
   return t("failed");
 }

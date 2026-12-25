@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Every, Loan, LoanRow, Recurring } from "../../lib/types";
-import { comingUp, companiesFor, dueIn, firstOf, interestAhead, isOver, matches, monthlyShare, needsLastYear, nextPayment, nextPaymentFrom, priceAt, scheduleByYear, type FixedCost } from "./logic";
+import { comingUp, companiesFor, dueIn, firstOf, interestAhead, isOver, matches, monthlyShare, needsLastYear, nextPayment, nextPaymentFrom, priceAt, priceMonth, scheduleByYear, type FixedCost } from "./logic";
 
 const bill = ({ prices = [{ from: "2026-01", amount: 12900 }], ...over }: Partial<Omit<Recurring, "prices">> & { prices?: { from: string; amount: number; every?: Every }[] } = {}): Recurring => {
   const start = over.start ?? "2026-01-31";
@@ -22,6 +22,11 @@ describe("costs logic", () => {
   it("uses the first price before the start", () => {
     const r = bill({ prices: [{ from: "2026-01", amount: 100 }, { from: "2026-06", amount: 200 }] });
     expect(["2025-12", "2026-05", "2026-06"].map((month) => priceAt(r, month))).toEqual([100, 100, 200]);
+  });
+
+  it("shows an ended cost with the price it had in its last month", () => {
+    const month = (end: string | null) => priceMonth(bill({ end }), "2026-12");
+    expect([null, "2026-10", "2026-12", "2027-02"].map(month)).toEqual(["2026-12", "2026-10", "2026-12", "2026-12"]);
   });
 
   it("counts the last month, then nothing", () => {

@@ -37,7 +37,7 @@ export function Limits({ data }: { data: State }) {
   return (
     <section class="profile-limits" aria-labelledby="profile-limits">
       <header>
-        <h2 id="profile-limits">{t("limits")}</h2>
+        <h2 id="profile-limits" tabIndex={-1}>{t("limits")}</h2>
         {used.length === 0 && <p class="profile-muted">{t("limitsText")}</p>}
       </header>
 

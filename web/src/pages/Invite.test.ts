@@ -1,39 +1,6 @@
 import { h, render } from "preact";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-
-/** Just enough of a page for Preact to draw on, because the tests run without a browser. */
-class Node {
-  childNodes: Node[] = [];
-  parentNode: Node | null = null;
-  style = { setProperty() {} };
-  constructor(readonly localName: string, public data = "", readonly nodeType = 1) {}
-  get text(): string { return this.data + this.childNodes.map((child) => child.text).join(" "); }
-  get firstChild() { return this.childNodes[0] ?? null; }
-  get nextSibling(): Node | null { return this.parentNode?.childNodes[this.parentNode.childNodes.indexOf(this) + 1] ?? null; }
-  insertBefore(child: Node, next: Node | null) {
-    child.remove();
-    child.parentNode = this;
-    this.childNodes.splice(next ? this.childNodes.indexOf(next) : this.childNodes.length, 0, child);
-    return child;
-  }
-  appendChild(child: Node) { return this.insertBefore(child, null); }
-  removeChild(child: Node) {
-    this.childNodes.splice(this.childNodes.indexOf(child), 1);
-    child.parentNode = null;
-    return child;
-  }
-  remove() { this.parentNode?.removeChild(this); }
-  contains(other: Node | null): boolean { return !!other && (other === this || this.contains(other.parentNode)); }
-  setAttribute() {}
-  removeAttribute() {}
-  addEventListener(type: string, listener: (event: object) => void) { this.click = () => listener.call(this, { type }); }
-  removeEventListener() {}
-  focus() {}
-  click() {}
-  find(name: string): Node | undefined {
-    return this.localName === name ? this : this.childNodes.map((child) => child.find(name)).find(Boolean);
-  }
-}
+import { Node, stubPage } from "./testPage";
 
 /** Opens /invite in a browser where nobody is signed in. The server refuses every link, or answers with this. */
 async function open(hash: string, invitation?: object) {
@@ -60,16 +27,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 beforeEach(() => {
   vi.resetModules();
-  vi.stubGlobal("window", globalThis);
-  vi.stubGlobal("addEventListener", () => {});
-  vi.stubGlobal("removeEventListener", () => {});
-  vi.stubGlobal("scrollTo", () => {});
-  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {} }));
-  vi.stubGlobal("document", {
-    createElementNS: (_: string, name: string) => new Node(name),
-    createElement: (name: string) => new Node(name),
-    createTextNode: (text: string) => new Node("#text", text, 3),
-  });
+  stubPage();
 });
 
 test("someone without a link whose sign-in has ended goes to sign in", async () => {

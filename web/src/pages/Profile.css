@@ -7,6 +7,7 @@
   margin-inline: auto;
   padding: var(--s6) var(--s4) var(--s7);
 }
+#profile-income, #profile-limits { scroll-margin-top: var(--s8); } /* room for the label, or for the words about no internet */
 .profile-head { display: grid; gap: var(--s2); }
 .profile-head h1 {
   font-size: clamp(2.25rem, 10vw, 4rem); font-weight: 780; font-stretch: 112%;

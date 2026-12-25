@@ -12,6 +12,7 @@ const step = (picture: Picture, title: Key, text: Key): Step => ({ picture, titl
 
 const toHome = step("add", "toHome", "toHomeText");
 const confirm = step("confirm", "confirm", "confirmText");
+const confirmAndroid = step("confirm", "confirm", "confirmBox");
 // From iOS 26 the list opens half folded. Apple's own guide for the iPhone does not say so.
 const unfold = [step("more", "more", "moreText"), step("add", "toHome", "toHomeOpen"), step("confirm", "confirm", "confirmBlue")];
 const open = step("app", "open", "openText");
@@ -28,7 +29,7 @@ export const STEPS: Record<PhoneBrowser, Step[]> = {
   "ios-other": [step("share", "share", "shareAny"), ...unfold, openIos],
   "ios-inside": [...elsewhere, step("paste", "paste", "pasteIos")],
   android: [menu, step("add", "install", "installText"), step("install", "installConfirm", "installConfirmText"), open],
-  samsung: [step("lines", "menu", "menuSamsung"), step("add", "samsung", "samsungText"), confirm, open],
-  "android-firefox": [menu, step("add", "firefox", "firefoxText"), confirm, open],
+  samsung: [step("lines", "menu", "menuSamsung"), step("add", "samsung", "samsungText"), confirmAndroid, open],
+  "android-firefox": [menu, step("add", "firefox", "firefoxText"), confirmAndroid, open],
   "android-inside": [...elsewhere, step("paste", "paste", "pasteAndroid")],
 };

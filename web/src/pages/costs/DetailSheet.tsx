@@ -1,14 +1,14 @@
 import { useState } from "preact/hooks";
-import { api } from "../../lib/api";
+import { api, ApiFail } from "../../lib/api";
 import { today } from "../../lib/date";
 import { categoryName, day, exactMoney, money, month } from "../../lib/format";
-import { mutate } from "../../lib/store";
-import type { Loan, Purchase, PurchaseInput, Recurring } from "../../lib/types";
+import { mutate, session } from "../../lib/store";
+import type { Loan, Purchase, Recurring } from "../../lib/types";
 import { Button, ConfirmSheet, MonthSelect, ServiceLogo, Sheet, toast, toastFail } from "../../ui";
 import { addOpen } from "../add/open";
 import { t } from "./copy";
 import { LoanDetail } from "./LoanDetail";
-import { monthlyShare, nextPaymentFrom, priceAt, type Cost } from "./logic";
+import { monthlyShare, nextPaymentFrom, priceMonth, termsAt, type Cost } from "./logic";
 import "./detail.css";
 
 const pathOf = (cost: Cost) =>
@@ -19,24 +19,39 @@ async function attempt(change: () => Promise<unknown>): Promise<boolean> {
   try {
     await mutate(change);
     return true;
-  } catch {
-    toastFail(t("failed"));
+  } catch (error) {
+    toastFail(t(error instanceof ApiFail && error.status === 404 ? "gone" : "failed"));
     return false;
   }
+}
+
+/** A purchase is deleted without a question, so its undo is offered again until it works. The same id, so that it never becomes two. */
+export function toastRemoved(cost: Cost) {
+  const message = t("removed", { name: cost.item.name });
+  if (cost.kind !== "purchase") return toast(message);
+  const undo = () => {
+    mutate(() => api.post("/api/purchases", cost.item)).catch(() => {
+      if (session.value === "in") toastFail(t("failed"), { undo }); // not to someone who has signed out meanwhile
+    });
+  };
+  toast(message, { undo });
 }
 
 function RecurringDetail({ cost, now }: { cost: Extract<Cost, { item: Recurring }>; now: string }) {
   const r = cost.item;
   const next = nextPaymentFrom(r, today.value);
   const share = monthlyShare(cost, now);
-  const amount = exactMoney(priceAt(r, now));
-  const mixed = r.prices.some((p) => p.every !== r.every);
-  const current = r.prices.findLastIndex((p) => p.from.slice(0, 7) <= now);
+  const at = priceMonth(r, now);
+  const terms = termsAt(r, at);
+  const amount = exactMoney(terms.amount);
+  const prices = r.prices.filter((p) => !r.end || p.from.slice(0, 7) <= r.end.slice(0, 7)); // later ones are never paid
+  const mixed = prices.some((p) => p.every !== terms.every);
+  const current = at < now ? -1 : prices.findLastIndex((p) => p.from.slice(0, 7) <= now);
   return (
     <>
       <div class="costs-figure">
         <strong style={{ "--chars": amount.length }}>{amount}</strong>
-        <span>{t(`every${r.every}`)}{r.every > 1 && share > 0 && ` · ${t("perMonth", { amount: money(share) })}`}</span>
+        <span>{t(`every${terms.every}`)}{terms.every > 1 && share > 0 && ` · ${t("perMonth", { amount: money(share) })}`}</span>
       </div>
       <dl class="costs-facts">
         {next && <div><dt>{t("next")}</dt><dd>{day(next, "long")}</dd></div>}
@@ -45,10 +60,10 @@ function RecurringDetail({ cost, now }: { cost: Extract<Cost, { item: Recurring 
       </dl>
       <section class="costs-block">
         <h3>{t("prices")}</h3>
-        {r.prices.length < 2 ? <p>{t("priceSame")}</p> : (
+        {prices.length < 2 ? <p>{t("priceSame")}</p> : (
           <ol class="costs-prices">
-            {r.prices.map((p, i) => {
-              const before = r.prices[i - 1];
+            {prices.map((p, i) => {
+              const before = prices[i - 1];
               const change = before?.every === p.every ? p.amount - before.amount : 0;
               const from = p.from.slice(0, 7);
               return (
@@ -56,7 +71,7 @@ function RecurringDetail({ cost, now }: { cost: Extract<Cost, { item: Recurring 
                   <span>
                     {month(from, "long")}
                     {i === current && ` · ${t("pricesNow")}`}
-                    {i > current && ` · ${t("pricesLater")}`}
+                    {from > now && ` · ${t("pricesLater")}`}
                     {mixed && ` · ${t(`every${p.every}`)}`}
                   </span>
                   <span>
@@ -84,7 +99,7 @@ function LastMonth({ start, end, now, busy, onSave }: {
     <div class="costs-last">
       <MonthSelect label={t("lastPaid")} value={chosen} onChange={setChosen} min={start}
         years={Number(now.slice(0, 4)) + YEARS_AHEAD - Number(start.slice(0, 4))} />
-      <Button variant="quiet" disabled={busy || chosen === end} onClick={() => onSave(chosen)}>{t("save")}</Button>
+      <Button variant="quiet" busy={busy && chosen !== end} disabled={chosen === end} onClick={() => onSave(chosen)}>{t("save")}</Button>
     </div>
   );
 }
@@ -133,10 +148,7 @@ export function DetailSheet({ cost, now, onClose }: { cost: Cost | null; now: st
     setBusy(false);
     if (!ok) return;
     onClose();
-    const message = t("removed", { name: target.item.name });
-    if (target.kind !== "purchase") return toast(message);
-    const { id: _, ...purchase } = target.item;
-    toast(message, { undo: () => void attempt(() => api.post("/api/purchases", purchase satisfies PurchaseInput)) });
+    toastRemoved(target);
   };
 
   return (
@@ -178,7 +190,8 @@ export function DetailSheet({ cost, now, onClose }: { cost: Cost | null; now: st
               <Button
                 variant="danger"
                 icon="trash"
-                disabled={busy}
+                busy={busy && cost.kind === "purchase"}
+                disabled={busy && cost.kind !== "purchase"}
                 onClick={() => (cost.kind === "purchase" ? void remove(cost) : setConfirming(cost))}
               >
                 {t("remove")}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { setLang } from "../../lib/i18n";
 import type { Loan, Purchase, Recurring } from "../../lib/types";
-import { againAmount, buildLoan, draftFromLoan, buyCategory, firstMonth, goodYear, loanChanges, oftenBought, parsePercent, startLimit, withoutExtra } from "./logic";
+import { againAmount, buildLoan, changesFrom, draftFromLoan, buyCategory, firstMonth, goodYear, labelChanges, loanChanges, oftenBought, parsePercent, startLimit, withoutExtra } from "./logic";
 
 const draft = { ...draftFromLoan(undefined, "2026-03-15"), principal: 120_000_00, percent: "6", years: "10" };
 
@@ -84,6 +84,21 @@ describe("add sheet logic", () => {
     expect(startLimit({ ...cost, end: "2026-12" })).toBe("2027-01");
     expect(startLimit({ ...cost, end: "2026-12", pauses: [{ from: "2026-05", to: "2026-06" }] })).toBe("2026-05");
     expect(startLimit({ ...cost, prices: [...cost.prices, { from: "2026-03", amount: 1, every: 1 }] })).toBe("2026-03");
+  });
+
+  it("counts a new price from this month, also when a first payment in the future is moved back", () => {
+    expect(changesFrom(null, "2026-12-25", "2027-12")).toBe("2027-12");
+    expect(changesFrom(null, "2026-12-25", "2026-12")).toBe("2026-12");
+    expect(changesFrom("2026-06", "2026-12-25", "2026-01")).toBe("2026-06");
+    expect(changesFrom("2026-06", "2026-12-25", "2026-09")).toBe("2026-09");
+  });
+
+  it("sends the name, logo and category of a cost only when they changed", () => {
+    const telia = { name: "Telia", service: "telia", category: "phone" } as const;
+    expect(labelChanges(telia, telia)).toEqual({});
+    expect(labelChanges(telia, { ...telia, category: "fun" })).toEqual({ category: "fun" });
+    expect(labelChanges(telia, { ...telia, name: "Telia mamma" })).toEqual({ name: "Telia mamma", service: "telia" });
+    expect(labelChanges(telia, { ...telia, service: null })).toEqual({ name: "Telia", service: null });
   });
 
   it("shows the normal payment and the extra apart", () => {

@@ -5,7 +5,7 @@ import { money } from "../../lib/format";
 import { defineCopy } from "../../lib/i18n";
 import { createPasskey } from "../../lib/passkey";
 import { go } from "../../lib/router";
-import { me, mutate, session, start, state } from "../../lib/store";
+import { finishWelcome, me, mutate, session, start } from "../../lib/store";
 import type { Category, Me, Recurring, RecurringInput } from "../../lib/types";
 import { Button, Choice, Field, MoneyInput, TextInput } from "../../ui";
 import { canUsePasskey, passkeyIcon, passkeyName } from "./device";
@@ -105,9 +105,7 @@ export function Onboarding() {
 
   const finish = async () => {
     setLeaving(true);
-    // If this fails the welcome shows once more at the next sign-in, which is better than being stuck here.
-    await mutate(() => api.put<Me>("/api/me", { onboarded: true })).catch(() => {});
-    if (state.value) state.value = { ...state.value, me: { ...state.value.me, onboarded: true } };
+    await finishWelcome();
     if (session.value !== "in") void start();
     go("/", { replace: true });
   };

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { api } from "../../lib/api";
 import { exactMoney, money, month, percent } from "../../lib/format";
 import type { Loan, LoanRow } from "../../lib/types";
@@ -49,8 +49,13 @@ function Schedule({ rows, now }: { rows: LoanRow[]; now: string }) {
   const [all, setAll] = useState(false);
   const years = scheduleByYear(rows);
   const current = Math.max(0, years.findIndex((y) => y.year === now.slice(0, 4)));
+  const list = useRef<HTMLDivElement>(null);
+  // The button goes away, so the keyboard continues from the first year that is new.
+  useEffect(() => {
+    if (all) list.current!.querySelectorAll("summary")[current > 0 ? 0 : FIRST_YEARS]?.focus();
+  }, [all]);
   return (
-    <div class="costs-years">
+    <div ref={list} class="costs-years">
       {(all ? years : years.slice(current, current + FIRST_YEARS)).map((y) => (
         <details key={y.year}>
           <summary>

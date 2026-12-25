@@ -15,7 +15,9 @@ const VENUES: [Category, RegExp][] = [
   ["transport", /^(?:taxi|bensin|.*parkering(?:en)?)$/],
   ["fun", /^(?:bio|biografen|.*nattklubb(?:en)?|.*biljett(?:er)?)$/],
 ];
-const SHORT_NAMES = new Set(["ica", "sl", "sj", "hm", "max", "kfc", "st1"]);
+const SHORT_NAMES = new Set(["ica", "sl", "sj", "hm", "max", "kfc", "st1", "sas", "xxl", "tui", "nk", "oob", "eon"]);
+// Also ordinary words, so only as the whole name: "MIO RAMEN" is not the furniture shop.
+const SHORT_ALONE = new Set(["cos", "voi", "mio", "ul"]);
 
 const venue = (word: string) => VENUES.find(([, words]) => words.test(compact(word)))?.[0] ?? null;
 
@@ -34,15 +36,23 @@ function companyOf({ name, written }: Shop, place: Category | null): Service | u
   const words = written.replace(/^(?:maxi|stora) (?=ica|coop)/i, "").split(" ");
   const shorter = words.map((_, i) => words.slice(0, words.length - i).join(" "));
   for (const part of new Set([written, ...shorter, name])) {
-    if (part === name && place && !name.includes(" ")) break; // "CAFE" is also a magazine
-    const short = SHORT_NAMES.has(compact(part));
+    const whole = part === written || part === name;
+    const short = SHORT_NAMES.has(compact(part)) || (whole && SHORT_ALONE.has(compact(part)));
     const known = short || compact(part).length >= 4 ? serviceNamed(part) : undefined;
+    const itself = known && compact(known.name) === compact(part);
+    // "CAFE" is also a magazine, but "APOTEKET" is the pharmacy.
+    if (part === name && place && !name.includes(" ") && !(itself && buyCategory(known.category) === place)) break;
     // Only the whole name may be another way to write it: "Swedish House" is not SwedishPod101.
-    if (known && !short && part !== written && part !== name && compact(known.name) !== compact(part)) continue;
+    if (known && !short && !whole && !itself) continue;
     // "Next Door Café" is a café, not the clothes shop Next.
-    if (known && (part === written || part === name || !place || buyCategory(known.category) === place)) return known;
+    if (known && (whole || !place || buyCategory(known.category) === place)) return known;
   }
-  return undefined;
+  // "APPLE.COM/BILL" is Apple, but "CAFE.SE" is not the magazine.
+  const site = /^(.+?)\.(?:com|se|eu|net|ai)(?:\/|$)/i.exec(name)?.[1];
+  if (!site || (compact(site).length < 4 && !SHORT_NAMES.has(compact(site)))) return undefined;
+  const known = serviceNamed(site);
+  const kind = place ?? venue(site);
+  return known && (!kind || buyCategory(known.category) === kind) ? known : undefined;
 }
 
 /** Finds the category and the logo. What the person chose for the same shop last time wins. */

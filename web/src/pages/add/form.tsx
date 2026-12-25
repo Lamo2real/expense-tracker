@@ -1,7 +1,8 @@
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { api, ApiFail, newId } from "../../lib/api";
-import { mutate } from "../../lib/store";
+import { forgetShared } from "../../lib/share";
+import { mutate, session } from "../../lib/store";
 import type { Waiting } from "../../lib/types";
 import { Button, toast, toastFail } from "../../ui";
 import { t as waitingText } from "../waiting/copy";
@@ -31,7 +32,7 @@ export function toastAdded({ path, id, name, waiting }: Required<Omit<Saving, "b
   toast(t("added", { name }), { undo });
 }
 
-/** Saves, closes the sheet and offers undo for new things. The sheet stays open when it fails. `waiting` is the payment from the phone that is added. */
+/** Saves, closes the sheet and offers undo for new things. The sheet stays open when it fails, and a message says so if it was closed by then. `waiting` is the payment from the phone that is added. */
 export function useSave(waiting?: Waiting) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,16 +44,23 @@ export function useSave(waiting?: Waiting) {
     setError(null);
     try {
       const item = await mutate(async () => {
-        if (id) return api.put<{ id: string }>(`${path}/${id}`, body);
+        if (id) {
+          if (Object.keys(body).length) await api.put(`${path}/${id}`, body); // the server refuses an empty change
+          return { id };
+        }
         const added = await api.post<{ id: string }>(path, { ...body, id: fresh });
-        if (waiting) setRemoved(waiting.id, true); // also when the refresh after it fails
+        // Both also when the refresh after it is slow or fails.
+        if (waiting) setRemoved(waiting.id, true);
+        if (request?.draft?.shared) await forgetShared();
         return added;
       });
       if (addOpen.value === request) addOpen.value = null;
       if (id) toast(t("saved", { name }));
       else toastAdded({ path, id: item.id, name, waiting });
     } catch (fail) {
-      setError(fail instanceof ApiFail ? fail.code : "server_error");
+      const code = fail instanceof ApiFail ? fail.code : "server_error";
+      if (addOpen.value === request) setError(code);
+      else if (session.value === "in") toastFail(t("notSaved", { name, reason: errorText(code) }));
     } finally {
       setBusy(false);
     }

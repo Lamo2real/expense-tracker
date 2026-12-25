@@ -10,7 +10,7 @@ export const t = defineCopy({
     shareTip: "Du kan dela text från andra appar till Kolla. Tryck på Dela och välj Kolla.",
     editTitle: "Ändra {name}",
     back: "Tillbaka", save: "Spara", add: "Lägg till",
-    added: "{name} har lagts till", saved: "{name} har sparats", removed: "{name} har tagits bort",
+    added: "{name} har lagts till", saved: "{name} har sparats", notSaved: "{name} har inte sparats. {reason}", removed: "{name} har tagits bort",
 
     search: "Sök", searchHint: "Till exempel Netflix",
     popular: "Vanliga", results: "Träffar", looking: "Vi letar efter ”{name}”. Du kan lägga till det själv.", none: "Vi hittar inte ”{name}”. Du kan lägga till det själv.",
@@ -28,14 +28,15 @@ export const t = defineCopy({
 
     owed: "Hur mycket är kvar att betala?", owedAt: "Lånet när det började", owedAtHint: "Hela summan före den första betalningen. Vi räknar bort det du redan betalat.",
     interest: "Ränta", interestHint: "Procent per år, till exempel 3,5",
+    interestAt: "Räntan när lånet började", interestAtHint: "Procent per år. Har räntan ändrats? Lägg till den nya här under.",
     how: "Hur betalar du?",
     straight: "Lika stor avbetalning", straightText: "Du betalar av lika mycket varje månad. Räntan sjunker, så det blir billigare med tiden. Kallas rak amortering.",
     annuity: "Samma summa varje gång", annuityText: "Du betalar lika mycket varje månad tills lånet är slut. Kallas annuitet.",
     fixed: "Jag väljer summan", fixedText: "Du bestämmer hur mycket du betalar varje månad. Räntan ingår.",
     term: "Hur länge ska du betala?", years: "År", months: "Månader",
-    payment: "Vad betalar du varje månad?",
+    payment: "Vad betalar du varje månad?", paymentHint: "Gäller från första betalningen. Betalar du mer nu? Lägg till en extra betalning för varje månad under Fler val.",
     loanName: "Bank eller namn (valfritt)", loanNameHint: "Till exempel Swedbank eller Billån",
-    more: "Fler val", moreText: "Startdatum, extra betalningar, ny ränta",
+    more: "Fler val", moreText: "Startdatum, extra betalningar, ny ränta", moreTextEdit: "Startdatum, extra betalningar",
     extras: "Extra betalningar", extraAdd: "Lägg till extra betalning", extraAmount: "Hur mycket extra?",
     rates: "Räntan ändras", rateAdd: "Lägg till ny ränta", rateNew: "Ny ränta",
     remove: "Ta bort",
@@ -59,7 +60,7 @@ export const t = defineCopy({
     needRates: "Skriv räntan med siffror. Varje ändring behöver en egen månad efter starten.",
     needExtras: "Skriv ett belopp. Månaden får inte vara före starten.",
     tooLow: "Summan räcker inte till räntan. Betala mer varje månad, annars tar lånet aldrig slut.",
-    full: "Det finns redan för många. Ta bort någon först.", conflict: "Den ändrades på en annan enhet. Kolla och spara igen.",
+    full: "Det finns redan för många. Ta bort någon först.", conflict: "Den ändrades på en annan enhet. Kolla och spara igen.", gone: "Den togs bort på en annan enhet.",
     offline: "Inget internet. Försök igen om en stund.", failed: "Det gick inte. Försök igen.",
   },
   en: {
@@ -71,7 +72,7 @@ export const t = defineCopy({
     shareTip: "You can share text from other apps to Kolla. Tap Share and choose Kolla.",
     editTitle: "Change {name}",
     back: "Back", save: "Save", add: "Add",
-    added: "{name} added", saved: "{name} saved", removed: "{name} removed",
+    added: "{name} added", saved: "{name} saved", notSaved: "{name} was not saved. {reason}", removed: "{name} removed",
 
     search: "Search", searchHint: "For example Netflix",
     popular: "Popular", results: "Results", looking: "We are looking for “{name}”. You can add it yourself.", none: "We cannot find “{name}”. You can add it yourself.",
@@ -89,14 +90,15 @@ export const t = defineCopy({
 
     owed: "How much is left to pay?", owedAt: "The loan when it started", owedAtHint: "The whole sum before the first payment. We take off what you have already paid.",
     interest: "Interest", interestHint: "Percent per year, for example 3.5",
+    interestAt: "Interest when the loan started", interestAtHint: "Percent per year. Has the interest changed? Add the new one below.",
     how: "How do you pay?",
     straight: "Same payoff each month", straightText: "You pay back the same part of the loan each month. Interest falls, so it gets cheaper over time.",
     annuity: "Same total each month", annuityText: "You pay the same amount every month until the loan is gone.",
     fixed: "I pick the amount", fixedText: "You decide how much to pay each month. Interest is included.",
     term: "How long will you pay?", years: "Years", months: "Months",
-    payment: "What do you pay each month?",
+    payment: "What do you pay each month?", paymentHint: "Counts from the first payment. Do you pay more now? Add an extra payment for each month under More choices.",
     loanName: "Bank or name (optional)", loanNameHint: "For example Swedbank or Car loan",
-    more: "More choices", moreText: "Start date, extra payments, new interest",
+    more: "More choices", moreText: "Start date, extra payments, new interest", moreTextEdit: "Start date, extra payments",
     extras: "Extra payments", extraAdd: "Add extra payment", extraAmount: "How much extra?",
     rates: "Interest changes", rateAdd: "Add new interest", rateNew: "New interest",
     remove: "Remove",
@@ -120,7 +122,7 @@ export const t = defineCopy({
     needRates: "Type the interest as a number. Each change needs its own month after the start.",
     needExtras: "Type an amount. The month cannot be before the start.",
     tooLow: "This does not cover the interest. Pay more each month, or the loan never ends.",
-    full: "There are too many already. Remove one first.", conflict: "It was changed on another device. Check it and save again.",
+    full: "There are too many already. Remove one first.", conflict: "It was changed on another device. Check it and save again.", gone: "It was deleted on another device.",
     offline: "No internet. Try again in a moment.", failed: "That did not work. Try again.",
   },
 });
@@ -129,5 +131,6 @@ export function errorText(code: string): string {
   if (code === "payment_too_low") return t("tooLow");
   if (code === "too_many_items") return t("full");
   if (code === "conflict") return t("conflict");
+  if (code === "not_found") return t("gone");
   return t(code === "offline" ? "offline" : "failed");
 }

@@ -122,7 +122,7 @@
 .stats-table summary::-webkit-details-marker, .stats-more summary::-webkit-details-marker { display: none; }
 .stats-table-scroll { overflow-x: auto; outline-offset: -3px; } /* large text on a small phone */
 .stats-table table { font-size: var(--t-s); font-variant-numeric: tabular-nums; }
-.stats-table :is(th, td) { padding: var(--s2) 0 var(--s2) var(--s1); text-align: end; vertical-align: baseline; }
+.stats-table :is(th, td) { padding: var(--s2) 0 var(--s2) var(--s3); text-align: end; vertical-align: baseline; }
 .stats-table :is(th, td):first-child { padding-left: 0; text-align: start; }
 .stats-table tr + tr, .stats-table tbody tr { border-top: 1px solid var(--line); }
 .stats-table small { display: block; color: var(--muted); font-weight: 400; }

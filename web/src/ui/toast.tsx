@@ -1,25 +1,36 @@
-import { signal } from "@preact/signals";
+import { effect, signal } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { failed } from "../lib/sound";
+import { session } from "../lib/store";
 import { t } from "./copy";
 
-interface Toast { message: string; undo?: () => void }
+interface Options { undo?: () => void }
+interface Toast extends Options { id: number; message: string }
 const current = signal<Toast | null>(null);
+let count = 0;
+
+// The next person who signs in must not see it, or undo what someone else did.
+effect(() => { if (session.value !== "in") current.value = null; });
 
 /** One at a time: a new message replaces the old one. */
-export function toast(message: string, { undo }: Omit<Toast, "message"> = {}) {
-  current.value = { message, undo };
+export function toast(message: string, { undo }: Options = {}) {
+  if (undo && session.value !== "in") return; // the answer came after signing out
+  current.value = { id: ++count, message, undo };
 }
 
 /** For something that went wrong: the same message box, with the fail sound. */
-export function toastFail(message: string, options?: Omit<Toast, "message">) {
+export function toastFail(message: string, options?: Options) {
   toast(message, options);
   failed();
 }
 
-/** Read aloud by screen readers. Every open sheet has its own, because nothing outside the sheet can be heard. */
+/**
+ * Read aloud by screen readers. Every open sheet has its own, because nothing outside the sheet can be heard.
+ * The key makes the same message twice in a row new, so that it is read again.
+ */
 export function ToastStatus() {
-  return <span class="sr-only" role="status">{current.value?.message}</span>;
+  const item = current.value;
+  return <span class="sr-only" role="status">{item && <span key={item.id}>{item.message}</span>}</span>;
 }
 
 /** Mounted once in the shell. A popover, so it shows above open sheets. */
@@ -29,7 +40,7 @@ export function Toasts() {
   const [held, setHeld] = useState(false);
 
   useEffect(() => {
-    if (!item) return;
+    if (!item) return setHeld(false);
     const el = box.current!;
     el.showPopover();
     return () => el.hidePopover();

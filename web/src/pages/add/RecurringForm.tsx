@@ -9,7 +9,7 @@ import { recurringKinds, savedName } from "./companies";
 import { CompanyField } from "./CompanyField";
 import { t } from "./copy";
 import { Form, useSave } from "./form";
-import { goodYear, later, startLimit } from "./logic";
+import { changesFrom, goodYear, labelChanges, startLimit } from "./logic";
 import type { Picked } from "./Pickers";
 
 const EVERY = [1, 2, 3, 6, 12] as const;
@@ -19,7 +19,6 @@ export function RecurringForm({ picked, edit }: { picked: Picked; edit?: Recurri
   const today = dayString();
   const [start, setStart] = useState(edit?.start ?? today);
   const firstMonth = (start || edit?.start || today).slice(0, 7);
-  const changeMonth = later(today.slice(0, 7), firstMonth);
 
   const bill = picked.category !== "subscriptions" && !picked.service;
   // A bill starts as "Electricity"; the field asks for the company instead of repeating that.
@@ -29,8 +28,9 @@ export function RecurringForm({ picked, edit }: { picked: Picked; edit?: Recurri
   const [chosenCategory, setCategory] = useState(edit || picked.category !== "other" ? picked.category : null);
   const known = serviceById(service)?.category;
   const category = chosenCategory ?? (known && recurringKinds.includes(known) ? known : picked.category);
-  const [chosenFrom, setFrom] = useState(changeMonth);
-  const from = later(chosenFrom, firstMonth);
+  const [chosenFrom, setFrom] = useState<string | null>(null);
+  const changeMonth = changesFrom(null, today, firstMonth);
+  const from = changesFrom(chosenFrom, today, firstMonth);
   const old = edit && termsAt(edit, from);
   const [typed, setTyped] = useState<{ amount: number | null } | null>(null);
   const amount = typed ? typed.amount : old?.amount ?? null; // until something is typed, the price of the chosen month
@@ -51,10 +51,9 @@ export function RecurringForm({ picked, edit }: { picked: Picked; edit?: Recurri
   const submit = () => {
     setTried(true);
     if (!amount || !finalName || startError) return false;
-    const shared = { name: finalName, category, service };
     const body = edit
-      ? { ...shared, ...(newPrice && { amount }), ...(newEvery && { every }), ...((newPrice || newEvery) && { from }), ...(start !== edit.start && { start }) }
-      : { ...shared, every, start, amount } satisfies RecurringInput;
+      ? { ...labelChanges(edit, { name: finalName, category, service }), ...(newPrice && { amount }), ...(newEvery && { every }), ...((newPrice || newEvery) && { from }), ...(start !== edit.start && { start }) }
+      : { name: finalName, category, service, every, start, amount } satisfies RecurringInput;
     save({ path: "/api/recurring", id: edit?.id, body, name: finalName });
     return true;
   };
