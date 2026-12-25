@@ -80,6 +80,10 @@ test("a welcome that could not be saved as finished stays away, and is saved aft
   await finishWelcome();
   expect(me.value?.onboarded).toBe(true);
 
+  // The profile puts the server's answer in place when something there is saved.
+  state.value = { ...state.value!, me: { ...state.value!.me, onboarded: false } };
+  expect(me.value?.onboarded).toBe(true);
+
   await refresh(); // fails to save again
   expect(me.value?.onboarded).toBe(true);
   await vi.waitFor(() => expect(saves()).toBe(2));

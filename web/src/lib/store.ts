@@ -6,7 +6,12 @@ import { forgetShared } from "./share";
 import type { State } from "./types";
 
 export const state = signal<State | null>(null);
-export const me = computed(() => state.value?.me ?? null);
+/** The id of someone who has finished the welcome, until the server knows it. */
+const welcomed = signal<string | undefined>(undefined);
+export const me = computed(() => {
+  const user = state.value?.me ?? null;
+  return user && user.id === welcomed.value ? { ...user, onboarded: true } : user;
+});
 /** "failed": nothing saved on this device and the server could not be reached. */
 export const session = signal<"loading" | "in" | "out" | "failed">("loading");
 
@@ -40,25 +45,19 @@ async function cache<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) =
   }
 }
 
-let welcomed: string | undefined; // the id of someone who has finished the welcome, until the server knows it
-
 /** The last step of the welcome. If it cannot be saved, it is saved after the next load, and the person carries on. */
 export async function finishWelcome(): Promise<void> {
   const id = me.value?.id;
-  const save = mutate(() => api.put("/api/me", { onboarded: true }));
-  await save.catch(() => { if (id === me.value?.id) welcomed = id; });
-  if (state.value) state.value = { ...state.value, me: { ...state.value.me, onboarded: true } };
+  await mutate(() => api.put("/api/me", { onboarded: true })).catch(() => {});
+  if (id === me.value?.id) welcomed.value = id;
 }
 
 function show(next: State) {
-  if (next.me.id === welcomed) {
-    if (next.me.onboarded) welcomed = undefined;
-    else {
-      next = { ...next, me: { ...next.me, onboarded: true } };
-      api.put("/api/me", { onboarded: true }).catch(() => {});
-    }
-  }
   state.value = next;
+  if (next.me.id === welcomed.value) {
+    if (next.me.onboarded) welcomed.value = undefined;
+    else api.put("/api/me", { onboarded: true }).catch(() => {});
+  }
   session.value = "in";
   setLang(next.me.lang);
 }
@@ -68,7 +67,7 @@ let latest = 0;
 
 function forget(next: "loading" | "out") {
   latest++;
-  welcomed = undefined;
+  welcomed.value = undefined;
   state.value = null;
   stale.value = false;
   session.value = next;
