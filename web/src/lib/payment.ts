@@ -13,28 +13,29 @@ export interface Payment {
 
 const MAX_NAME = 60; // as in the add form
 
-const NUMBER = String.raw`\d{1,3}(?:[ .,]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?`;
-const ABROAD = String.raw`EUR|USD|GBP|NOK|DKK|CHF|PLN|TRY|CZK|HUF|ISK|JPY|THB|US\$|[$€£¥]`;
-const MONEY = new RegExp(
-  String.raw`(?<![\d.,])(?:(?<before>SEK|${ABROAD}) ?[-+]?(?<n1>${NUMBER})|(?:[-+] ?)?(?<n2>${NUMBER}) ?(?<after>SEK|kr|:-|${ABROAD}))(?![\d\p{L}])`, "giu");
-const BALANCE = String.raw`saldo|balance|disponibelt|tillgängligt|kvar|available|spent today|spenderat i ?dag`;
-const BALANCE_BEFORE = new RegExp(String.raw`(?:${BALANCE})(?: belopp| på kontot| credit)?\s*:?\s*$`, "i");
+const NUMBER = String.raw`\d{1,3}(?:[ .,'’]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?`;
+const ABROAD = String.raw`EUR|USD|GBP|NOK|DKK|CHF|PLN|TRY|CZK|HUF|ISK|JPY|THB|CAD|AUD|[NDI]kr|zł|[A-Z]{0,2}\$|[€£¥]`;
+const MONEY = new RegExp( // "25:50 kr" can be a time or 25,50, so it is no sum
+  String.raw`(?<![\d.,]|\d[:'’])(?:(?<before>SEK|(?<!\p{L})kr|${ABROAD}) ?[-+]?(?<n1>${NUMBER})|(?:[-+] ?)?(?<n2>${NUMBER}) ?(?<after>SEK|kronor|kr|:-|${ABROAD}))(?![\d\p{L}])`, "giu");
+const BALANCE = String.raw`saldo|(?<!new )balance|disponibelt|tillgängligt|kvar|available|spent today|spenderat i ?dag`;
+const BALANCE_BEFORE = new RegExp(String.raw`(?:${BALANCE})(?:[\s:]|belopp|credit|efter köp(?:et)?|after (?:this )?purchase|på|kontot?|kortet|är|nu|is|now|of)*$`, "i");
+const WHEN = /\b\d{4}-\d{2}-\d{2}\b|(?:\b(?:kl\.?|at)\s)?\b\d{1,2}:\d{2}(?::\d{2})?\b(?!\s?(?:kr|SEK))(?:\s?[AP]M\b)?/gi;
 /** Stands where a sum was, so that the words around it can be read. */
 const SUM = "¤";
 
 const SKIP = [
   ["code", /engångskod|verifieringskod|säkerhetskod|din kod|passcode|one-time|to verify|verifiera|godkänn/i],
-  ["declined", /nekad|nekat|avvisa|misslyckad|medges ej|gick inte igenom|makulera|declined|failed|reverted|afvist|mislykkedes/i],
+  ["declined", /nekad|nekat|avvisa|misslyckad|medges ej|gick inte igenom|makulera|avbrut|stoppa|(?:ej|inte) genomför|otillräcklig|declined|insufficient|cancell?ed|failed|reverted|afvist|mislykkedes/i],
   ["refund", /återbetal|återköp|\bretur\b|refund/i],
   ["incoming", /du har fått|du fick|mottagit|insättning|insatt|\blön\b|har skickat|swishat dig|received|sent you|topped up/i],
-  ["later", /förfaller|kommer att dras|påminnelse|betalningsförfrågan|begär|will be charged|is due/i],
+  ["later", /förfaller|kommer att dras|påminnelse|betalningsförfrågan|begär|vill att du|dags att betala|\bsenast\b|will be charged|is due/i],
 ] as const;
 
 /** Words that say what the message is, or who sent it, and never where something was bought. */
-const NO_SHOP = new RegExp(String.raw`^(?:revolut|klarna|swish|swedbank|seb|nordea|handelsbanken|danske bank|ica banken|länsförsäkringar|`
-  + String.raw`lunar|northmill|amex|american express|google (?:wallet|pay)|apple pay|wallet|plånbok|(?:nytt |ditt )?(?:kort)?köp|notis|betaling|betalning|`
+const NO_SHOP = new RegExp(String.raw`^(?:(?:revolut|klarna|swish|swedbank|seb|nordea|handelsbanken|danske bank|ica banken|länsförsäkringar|`
+  + String.raw`lunar|northmill|amex|american express|google (?:wallet|pay)|apple pay|wallet|plånbok|(?:nytt |ditt )?(?:kort)?köp(?:et)?)(?!\p{L})|notis|betaling|betalning|`
   + String.raw`payment|purchase|transaktion|transaction|reserver|återbetalning|återköp|retur$|refund|insättning|lön$|nekat|declined|saldo|balance)`
-  + String.raw`|\b(?:visa|mastercard|maestro|konto|kontot|kort|kortet|card|account)\b`, "i");
+  + String.raw`|\b(?:visa|mastercard|maestro|konto|kontot|kort|kortet|card|account)\b|bank(?:en)?$`, "iu");
 
 const FROM_PROVIDER = /^(?:i?zettle_?|iz|sumup|paypal|klarna|k|google|sq|vipps|nyx)\s*\*\s*/i;
 const TOWNS = new Set((
@@ -75,7 +76,7 @@ function takeSums(text: string): { rest: string; sums: Sum[]; balance: boolean }
     const { before, after, n1, n2 } = more.at(-1) as Record<string, string | undefined>;
     const earlier = text.slice(0, more.at(-3) as number);
     if (BALANCE_BEFORE.test(earlier)) return "";
-    const number = (n1 ?? n2)!;
+    const number = (n1 ?? n2)!.replace(/['’]/g, "");
     let ore = parseAmount(number);
     if (ore === 0) return "";
     let shop = "";
@@ -84,25 +85,26 @@ function takeSums(text: string): { rest: string; sums: Sum[]; balance: boolean }
       ore = null;
       shop = " ";
     }
-    sums.push({ ore, kronor: /^(?:SEK|kr|:-)$/i.test((before ?? after)!), plus: /^\+|^\D+\+/.test(whole), text: whole.replace(/^[-+ ]+/, "") });
+    sums.push({ ore, kronor: /^(?:SEK|kr|kronor|:-)$/i.test((before ?? after)!), plus: /^\+|^\D+\+/.test(whole), text: whole.replace(/^[-+ ]+/, "") });
     return `${shop}${SUM}`;
   });
   return { rest, sums, balance };
 }
 
-const END = String.raw`(?=\s+(?:med|with|den|kl\.?)\s|\s+(?:SEK\s+)?(?:${BALANCE})|[\s,.:!]*(?:${SUM}|\n|$)|\.\s)`;
+const END = String.raw`(?=\s+(?:med|with|den|kl\.?|senast)\s|\s+(?:på|för|for|of)\s+${SUM}|\s+(?:SEK\s+)?(?:${BALANCE})|[\s,.:!]*(?:${SUM}|\n|$)|\.\s)`;
 const PLACES = ["hos|vid|at", "till|to", "på"].map((words) =>
-  new RegExp(String.raw`(?:^|\s)(?:${words})\s+(?!ditt|din|your|kort)([^\s${SUM}].*?)${END}`, "iu"));
+  new RegExp(String.raw`(?:^|\s)(?:${words})\s+(?!(?:ditt|din|your|kort(?:et)?)(?!\p{L})|\d{4} )([^\s${SUM}].*?)${END}`, "iu"));
 
 /** The shop as written in a notification. */
 function shopIn(title: string, text: string): string {
-  if (title && !title.includes(SUM) && !NO_SHOP.test(title)) return title;
-  for (const place of PLACES) {
-    const found = place.exec(text)?.[1];
-    if (found) return found;
-  }
   const good = (part: string) => /^[\p{Lu}\d]/u.test(part) && /\p{L}/u.test(part) && !NO_SHOP.test(part);
-  const parts = (piece: string) => piece.split(/\n|\.\s/).map((part) => part.trim());
+  const places = PLACES.map((place) => place.exec(text)?.[1]);
+  // The title can be a bank that is not known here, so "hos Pressbyrån" says more.
+  if (places[0] && good(places[0])) return places[0];
+  if (title && !title.includes(SUM) && !NO_SHOP.test(title)) return title;
+  const place = places.find(Boolean);
+  if (place) return place;
+  const parts = (piece: string) => piece.split(/\n|\.\s/).map((part) => part.replace(/^[\s,:;-]+/, "").trim());
   const [first = "", ...after] = text.split(SUM);
   // The words just before a sum are a sentence, not a shop.
   const lines = first.split("\n").slice(0, after.length ? -1 : undefined);
@@ -113,8 +115,8 @@ function shopIn(title: string, text: string): string {
 /** Reads what the phone sent. A guess for the person to check: it is never saved without a tap. */
 export function readPayment({ from, title, text }: Pick<Waiting, "from" | "title" | "text">): Payment {
   const tidy = (words: string) =>
-    words.replace(/[\u00a0\u202f\t ]+/g, " ").replaceAll("−", "-").replace(/[\p{Extended_Pictographic}\ufe0f]/gu, "").replace(/ {2,}/g, " ").trim();
-  const [head, body] = [tidy(title), tidy(text)];
+    words.replace(/[^\S\n]+/g, " ").replaceAll("−", "-").replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Cf}\ufe0f]/gu, "").replace(/ {2,}/g, " ").trim();
+  const [head, body] = [title, text].map((words) => tidy(from === "bank" ? words.replace(WHEN, "") : words)) as [string, string];
   const top = takeSums(head);
   const main = takeSums(body);
   const sums = [...top.sums, ...main.sums];

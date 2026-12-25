@@ -23,16 +23,22 @@ const venue = (word: string) => VENUES.find(([, words]) => words.test(compact(wo
 const readable = (name: string) =>
   name === name.toUpperCase() ? name.replace(/\p{L}{3,}/gu, (word) => word[0] + word.slice(1).toLowerCase()) : name;
 
+/** Nothing is left of a name in other letters than ours when it is compacted. */
+const sameName = (a: string, b: string) => (compact(a) ? compact(a) === compact(b) : a === b);
+
 const newest = (purchases: Purchase[], same: (purchase: Purchase) => boolean) =>
   purchases.filter(same).reduce<Purchase | undefined>((last, p) => (last && last.date > p.date ? last : p), undefined);
 
 /** The company with this name, then with one last word less at a time: "WILLYS OREBRO VASTHA" is Willys. */
 function companyOf({ name, written }: Shop, place: Category | null): Service | undefined {
-  const words = name.split(" ");
+  const words = written.replace(/^(?:maxi|stora) (?=ica|coop)/i, "").split(" ");
   const shorter = words.map((_, i) => words.slice(0, words.length - i).join(" "));
-  for (const part of new Set([written, ...shorter])) {
-    if (part === name && place && words.length === 1) break; // "CAFE" is also a magazine
-    const known = part && (compact(part).length >= 4 || SHORT_NAMES.has(compact(part))) ? serviceNamed(part) : undefined;
+  for (const part of new Set([written, ...shorter, name])) {
+    if (part === name && place && !name.includes(" ")) break; // "CAFE" is also a magazine
+    const short = SHORT_NAMES.has(compact(part));
+    const known = short || compact(part).length >= 4 ? serviceNamed(part) : undefined;
+    // Only the whole name may be another way to write it: "Swedish House" is not SwedishPod101.
+    if (known && !short && part !== written && part !== name && compact(known.name) !== compact(part)) continue;
     // "Next Door Café" is a café, not the clothes shop Next.
     if (known && (part === written || part === name || !place || buyCategory(known.category) === place)) return known;
   }
@@ -44,7 +50,7 @@ export async function matchPayment(payment: Shop, purchases: Purchase[]): Promis
   const { name, written, person } = payment;
   if (person || !name) return { name, service: null, category: null };
 
-  const before = newest(purchases, (p) => [name, written].some((shop) => compact(shop) === compact(p.name)));
+  const before = newest(purchases, (p) => [name, written].some((shop) => sameName(shop, p.name)));
   if (before) return { name: before.name, service: before.service, category: before.category };
 
   const place = name.split(" ").map(venue).find((category) => category !== null) ?? null;

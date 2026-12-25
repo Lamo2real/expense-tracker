@@ -13,6 +13,8 @@ test.each([
   ["WILLYS OREBRO VASTHA", "Willys", "willys", "food"],
   ["PRESSBYRAN 5123 GOTEBORG", "Pressbyrån", "pressbyran", "food"],
   ["ICA NÄRA KORSEN", "ICA", "ica", "food"],
+  ["MAXI ICA STORMARKNAD", "ICA", "ica", "food"],
+  ["LAGER 157 BORAS", "Lager 157", "lager157", "fun"], // so does this number
   ["TAXI STOCKHOLM", "Taxi Stockholm", "taxistockholm", "transport"], // a town that belongs to the name
   ["SPOTIFY", "Spotify", "spotify", null], // a subscription is not a kind of purchase
 ])("%s is known, with its logo", async (written, name, service, category) => {
@@ -26,6 +28,7 @@ test.each([
   ["ZETTLE_*KVARTERETS KAF", "Kvarterets Kaf", "food"],
   ["Next Door Cafe", "Next Door Cafe", "food"],
   ["Olles Bar", "Olles Bar", "food"],
+  ["Swedish House", "Swedish House", null], // "Swedish" alone finds a podcast
   ["Kvarterskrogen", "Kvarterskrogen", "food"],
   ["SALONG SAX", "Salong Sax", "health"],
   ["Barbro Nilsson AB", "Barbro Nilsson AB", null],
@@ -42,6 +45,11 @@ test("what the person chose last for a shop wins", async () => {
   ];
   expect(await match("OLLES BAR 12", earlier)).toEqual({ name: "Olles bar", service: null, category: "fun" });
   expect(await match("WILLYS OREBRO VASTHA", earlier)).toMatchObject({ name: "Willys", category: "home" });
+});
+
+test("names in other letters are not all the same shop", async () => {
+  expect(await match("寿司", [bought("中文")])).toEqual({ name: "寿司", service: null, category: null });
+  expect(await match("寿司", [bought("寿司")])).toMatchObject({ category: "food" });
 });
 
 test("the category of a Swish is always the person's own choice", async () => {

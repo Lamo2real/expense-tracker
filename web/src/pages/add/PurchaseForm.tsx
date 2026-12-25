@@ -71,7 +71,7 @@ export function PurchaseForm({ edit, draft }: { edit?: Purchase; draft?: Draft }
       {often.length > 0 && <BuyAgain often={often} pressed={pressed} onPress={repeat} />}
       <Choice label={t("bought")} value={category} onChange={setCategory} error={tried && !category ? t("needKind") : null}
         options={categories.map((value) => ({ value, label: categoryName(value), icon: value }))} />
-      <CompanyField label={t("boughtOptional")} name={name} service={service} kinds={category ? [category] : []} popular live={!draft}
+      <CompanyField label={t("boughtOptional")} name={name} service={service} kinds={category ? [category] : []} popular live={!from}
         suggest={service !== null || !pressed}
         onChange={(nextName, nextService) => { setName(nextName); setService(nextService); }}
         onPick={(s) => setCategory((old) => buyCategory(s.category) ?? old)} />

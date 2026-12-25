@@ -4,7 +4,7 @@ import { api, ApiFail } from "../../lib/api";
 import { dayString, today } from "../../lib/date";
 import { categoryName, day, exactMoney } from "../../lib/format";
 import { readPayment } from "../../lib/payment";
-import { mutate, state } from "../../lib/store";
+import { mutate, session, state } from "../../lib/store";
 import type { Waiting as Item } from "../../lib/types";
 import { Button, ServiceLogo, Skeleton, toast, toastFail } from "../../ui";
 import { errorText } from "../add/copy";
@@ -29,11 +29,16 @@ export const waiting = computed(() => (state.value?.waiting ?? []).filter((item)
 
 const fail = (error: unknown) => toastFail(errorText(error instanceof ApiFail ? error.code : "server_error"));
 
+const DOUBLE_TAP_MS = 600;
+let removedAt = 0;
+
 function remove({ id }: Item) {
+  if (Date.now() - removedAt < DOUBLE_TAP_MS) return; // the second tap would take the next card, and the undo of this one
+  removedAt = Date.now();
   setRemoved(id, true);
   const forGood = () => mutate(() => api.del(`/api/waiting/${id}`)).catch((error) => {
     setRemoved(id, false);
-    fail(error);
+    if (session.value === "in") fail(error); // not to someone who has signed out meanwhile
   });
   toast(t("removed"), { undo: () => setRemoved(id, false), gone: () => void forGood() });
 }
@@ -121,7 +126,10 @@ function Card({ item, others }: { item: Item; others: Item[] }) {
     setBusy(true);
     try {
       const saved = name || categoryName(category!);
-      await mutate(() => api.post("/api/purchases", { id: item.id, name: saved, service, category, amount, date: item.date }));
+      await mutate(async () => {
+        await api.post("/api/purchases", { id: item.id, name: saved, service, category, amount, date: item.date });
+        setRemoved(item.id, true); // also when the refresh after it fails
+      });
       toastAdded({ path: "/api/purchases", id: item.id, name: saved });
     } catch (error) {
       fail(error);

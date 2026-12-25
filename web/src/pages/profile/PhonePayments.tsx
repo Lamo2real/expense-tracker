@@ -69,9 +69,13 @@ function Steps({ value, done }: { value: string; done: boolean }) {
   useEffect(() => {
     if (done) return;
     let asks = 0;
-    const timer = setInterval(() => {
+    let asking = false; // a slow answer must not be overtaken by the next
+    const timer = setInterval(async () => {
       if (++asks >= ASKS) clearInterval(timer);
-      void refresh();
+      if (asking) return;
+      asking = true;
+      await refresh();
+      asking = false;
     }, ASK_MS);
     return () => clearInterval(timer);
   }, [done]);
