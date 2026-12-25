@@ -55,6 +55,7 @@ class Request:
     cookies: dict[str, str]
     params: dict[str, str] = field(default_factory=dict)
     json: dict[str, Any] = field(default_factory=dict)
+    text: str = ""  # the body of a call with a key: plain text, not JSON
     user: dict[str, Any] = field(default_factory=dict)  # the PROFILE item when signed in
     key: dict[str, Any] = field(default_factory=dict)  # the WAITKEY item when a phone called with its key
 
@@ -129,7 +130,7 @@ def _dispatch(event: dict[str, Any], method: str, log: dict[str, Any], renewed: 
     )
     if found.auth == "key":
         _load_key(req, headers.get("x-kolla-key", ""))
-        req.json = _body(event)  # the only place that knows how the phone sends a payment
+        req.text = _text(event)
     elif method != "GET":
         scheme = "http" if config.DEV else "https"
         if not req.host or headers.get("origin") != f"{scheme}://{req.host}":
@@ -148,14 +149,23 @@ def _dispatch(event: dict[str, Any], method: str, log: dict[str, Any], renewed: 
     return result if isinstance(result, Response) else Response(result, 204 if result is None else 200)
 
 
-def _body(event: dict[str, Any]) -> dict[str, Any]:
+def _raw(event: dict[str, Any]) -> bytes:
     raw = event.get("body") or ""
     if len(raw) > MAX_BODY:
         raise ApiError(413, "too_large")
+    return base64.b64decode(raw) if event.get("isBase64Encoded") else raw.encode("utf-8", "ignore")
+
+
+def _text(event: dict[str, Any]) -> str:
+    return _raw(event).decode("utf-8", "replace")
+
+
+def _body(event: dict[str, Any]) -> dict[str, Any]:
+    raw = _raw(event)
     if not raw:
         return {}
     try:
-        data = json.loads(base64.b64decode(raw) if event.get("isBase64Encoded") else raw)
+        data = json.loads(raw)
     except (ValueError, RecursionError):
         raise ApiError(400, "bad_json") from None
     if not isinstance(data, dict):

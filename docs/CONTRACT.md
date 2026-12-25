@@ -224,7 +224,7 @@ A payment made on the phone comes to Kolla by itself and waits on Home until the
 
 | Endpoint | Auth | Answer |
 |---|---|---|
-| `POST /api/waiting {from: "tap"\|"bank", title, text}` | `key` | 200 `{}`. 401 `no_key` or `bad_key`, 400 `bad_from` or `bad_text`, 409 `too_many_items`, 429 `too_many` |
+| `POST /api/waiting?from=tap\|bank`, plain text: the title on the first line, the text below | `key` | 200 `{}`. 401 `no_key` or `bad_key`, 400 `bad_from`, 409 `too_many_items`, 429 `too_many` |
 | `DELETE /api/waiting/:id` | `user` | 204, also when it is gone already |
 | `POST /api/waiting/key` | `user` | `{key}`, shown once. Replaces the old key |
 | `DELETE /api/waiting/key` | `user` | 204 |
@@ -250,7 +250,10 @@ A payment made on the phone comes to Kolla by itself and waits on Home until the
 - The same payment within 60 seconds is one. The id follows from the payment and the minute, so two calls at the same moment write one item.
 - Limits per person: 60 calls an hour, 50 waiting, 10 new keys a day.
 - The title, the text and the key are never logged and never in an address. A name read from a payment goes to `/api/brands` (Apple) only after the person has edited it: it can be a friend's name. `people.py` and `stats.py` never read `WAIT`.
-- A payment travels as the JSON body. Only the branch for `key` in `http.py` knows that; `waiting.py` sees `req.json`.
+- Plain text and not JSON, because a shortcut cannot escape a quote in a shop's name. Sent as a File with "Generate Hash" over the same text, it arrives byte for byte (tried in the iOS 27.2 simulator, with å, ä, ö and emoji).
+- In `State` from an older saved copy both fields are missing. While `phone` is not `off`, the app refreshes after 5 seconds away instead of 60.
+- Android: Kolla is in the share menu (`share_target`). `sw.js` answers `POST /share`, keeps the text in the cache `kolla-share-v1`, and the app reads it once, within 10 minutes, into a filled-in add form. It never reaches the server unless the person saves.
+- The two shortcuts are made by `scripts/make-shortcuts.sh` and signed with the owner's Apple account. While the links in `pages/profile/shortcuts.ts` are empty, nobody is offered to turn this on, and the privacy page leaves it out.
 
 ### Known limits
 1. A text from a bank is saved as it was sent, apart from the codes and balances we recognise. Whoever runs the AWS account can read it, and backups keep it for up to 35 days after it is removed.

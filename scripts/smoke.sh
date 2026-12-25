@@ -38,7 +38,7 @@ grep -q '"not_found"' "$work/answer" || fail "POST /api/none was not answered by
 status=$(get --request POST --data "$body" --header "content-type: application/json" \
   --header "x-kolla-key: made-up" \
   --header "x-amz-content-sha256: $(printf %s "$body" | shasum -a 256 | cut -d ' ' -f 1)" \
-  --output "$work/answer" --write-out '%{http_code}' "$url/api/waiting")
+  --output "$work/answer" --write-out '%{http_code}' "$url/api/waiting?from=tap")
 [[ $status == 401 ]] || fail "POST /api/waiting answered $status, expected 401"
 grep -q '"bad_key"' "$work/answer" || fail "the phone's key did not reach the API"
 

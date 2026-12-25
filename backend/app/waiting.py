@@ -90,17 +90,17 @@ def delete_key(req: Request) -> None:
 
 
 def _payment(req: Request) -> tuple[str, str, str]:
-    """What the shortcut sent, checked: from, title and text."""
-    source = req.json.get("from")
+    """What the shortcut sent: ?from=, and a body with the title on the first line and the text below it.
+    Plain text, because a shortcut cannot put a shop's name safely into JSON."""
+    source = req.query.get("from")
     if source not in ("tap", "bank"):
         raise ApiError(400, "bad_from")
-    return source, _clean(req.json.get("title")), _clean(req.json.get("text"))
+    title, _, text = req.text.partition("\n")
+    return source, _clean(title), _clean(text)
 
 
-def _clean(value: Any) -> str:
+def _clean(value: str) -> str:
     """Single spaces, no empty lines, and nothing invisible that breaks or turns the text."""
-    if not isinstance(value, str):
-        raise ApiError(400, "bad_text")
     value = _TURNING.sub("", unicodedata.normalize("NFC", value))
     value = "".join(c for c in value if c.isspace() or unicodedata.category(c) not in ("Cc", "Cs"))
     lines = [" ".join(line.split()) for line in value.splitlines()]

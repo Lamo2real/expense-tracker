@@ -1,5 +1,4 @@
 import base64
-import json
 import time
 
 import pytest
@@ -50,8 +49,10 @@ def key(anna) -> str:
 def pay(new_client):
     """The phone: no cookies and no Origin, only the key."""
 
-    def pay(key: str, body: object = COFFEE):
-        return new_client().post("/api/waiting", body, headers={"x-kolla-key": key, "origin": ""})
+    def pay(key: str, sent: dict = COFFEE):
+        headers = {"x-kolla-key": key, "origin": ""}
+        text = f"{sent['title']}\n{sent['text']}"
+        return new_client().request("POST", f"/api/waiting?from={sent['from']}", headers=headers, text=text)
 
     return pay
 
@@ -76,16 +77,35 @@ def test_a_payment_waits_for_that_person_and_nobody_else(anna, key, pay, sign_in
 
 
 def test_the_phone_sends_bytes_as_a_file(anna, key):
-    body = json.dumps(COFFEE | {"title": "Kafé Åäö"}, ensure_ascii=False).encode()
+    body = 'Kafé "Åäö"\n25,00 kr'.encode()
     event = {
         "rawPath": "/api/waiting",
+        "queryStringParameters": {"from": "tap"},
         "headers": {"x-kolla-key": key},
         "requestContext": {"http": {"method": "POST"}},
         "body": base64.b64encode(body).decode(),
         "isBase64Encoded": True,
     }
     assert handler(event)["statusCode"] == 200
-    assert waits(anna)[0]["title"] == "Kafé Åäö"
+    assert waits(anna)[0]["title"] == 'Kafé "Åäö"'
+
+
+def test_a_payment_without_a_shop_keeps_its_amount(anna, key, pay):
+    pay(key, COFFEE | {"title": ""})
+    assert (waits(anna)[0]["title"], waits(anna)[0]["text"]) == ("", "25,00 kr")
+
+
+def test_bytes_that_are_no_text_do_not_stop_a_payment(anna, key):
+    event = {
+        "rawPath": "/api/waiting",
+        "queryStringParameters": {"from": "tap"},
+        "headers": {"x-kolla-key": key},
+        "requestContext": {"http": {"method": "POST"}},
+        "body": base64.b64encode(b"Caf\xe9\n25 kr").decode(),
+        "isBase64Encoded": True,
+    }
+    assert handler(event)["statusCode"] == 200
+    assert waits(anna)[0]["text"] == "25 kr"
 
 
 def test_the_key_opens_nothing_else(key, store, new_client):
@@ -280,18 +300,10 @@ def test_text_is_cleaned_and_cut_but_not_refused(anna, key, pay):
     assert (len(item["title"]), len(item["text"])) == (120, 400)
 
 
-@pytest.mark.parametrize(
-    ("change", "error"),
-    [
-        ({"from": "sms"}, "bad_from"),
-        ({"from": ["tap"]}, "bad_from"),
-        ({"title": None}, "bad_text"),
-        ({"text": 25}, "bad_text"),
-    ],
-)
-def test_wrong_input_is_refused(anna, key, pay, change, error):
-    answer = pay(key, COFFEE | change)
-    assert (answer.status, answer.json) == (400, {"error": error})
+@pytest.mark.parametrize("path", ["/api/waiting", "/api/waiting?from=sms"])
+def test_a_payment_from_something_else_is_refused(anna, key, new_client, path):
+    answer = new_client().request("POST", path, headers={"x-kolla-key": key}, text="Kiosk\n25 kr")
+    assert (answer.status, answer.json) == (400, {"error": "bad_from"})
     assert waits(anna) == []
 
 

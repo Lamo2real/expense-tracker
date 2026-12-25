@@ -35,7 +35,9 @@ class Client:
             else:
                 self.cookies.pop(name, None)
 
-    def request(self, method: str, path: str, body: object = None, headers: dict[str, str] | None = None):
+    def request(
+        self, method: str, path: str, body: object = None, headers: dict | None = None, text: str = ""
+    ):
         path, _, query = path.partition("?")
         event = {
             "version": "2.0",
@@ -55,6 +57,8 @@ class Client:
             event["queryStringParameters"] = dict(part.split("=", 1) for part in query.split("&"))
         if body is not None:
             event["body"] = json.dumps(body)
+        elif text:
+            event["body"] = text
         answer = handler(event)
         self._keep(answer["cookies"])
         data = json.loads(answer["body"]) if answer.get("body") else None
