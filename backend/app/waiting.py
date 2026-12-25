@@ -1,0 +1,107 @@
+"""Payments that the phone sends by itself. They wait on Home until the person adds them or says no.
+
+The phone's key can only call add_waiting: it reads nothing and changes no total.
+Never log a title, a text or a key.
+"""
+
+import json
+import re
+import time
+import unicodedata
+from typing import Any
+
+from app.auth import _TURNING, _limit
+from app.counts import today
+from app.expenses import _keep, _pk
+from app.http import ApiError, Request, hash_token, new_key, route
+from app.store import db
+
+MAX_WAITING = 50
+KEEP_SECONDS = 30 * 86400
+SAME_SECONDS = 60  # a phone can send one payment twice
+
+# Texts from a bank can hold more than the payment. Codes are not saved, and balances are taken out.
+_MONEY = r"kronor|kr|sek|eur|usd|gbp|nok|dkk|€|:-"
+_DIGITS = rf"(?:\d{{4,8}}|\d{{3}} \d{{3}})(?![.,-]?\d| ?(?:{_MONEY}))"  # a code, not an amount or a date
+_CODE = re.compile(
+    r"engångs(?:kod|lösen)|verifi(?:erings|kations)kod|säkerhetskod|din kod|passcode"
+    r"|(?:one[- ]time|verification|security) (?:code|password)"
+    rf"|(?:kod(?:en)?|lösenord)\b:?\s?(?:är )?{_DIGITS}"
+    rf"|\b(?:code|password|otp|pin)(?::| is)\s?{_DIGITS}"  # "Dress Code 4512" is a shop
+    rf"|{_DIGITS} (?:är|is|as|som) (?:din|your)\b",
+    re.IGNORECASE,
+)
+_BALANCE = re.compile(
+    r"(saldot?|(?<!new )balance|disponibelt|tillgängligt|\bavailable|\bkvar\b)"  # New Balance is a shop
+    r"(?:[^\w.,;!?]|belopp|efter köp(?:et)?|after (?:this )?purchase|på|kontot|konto|kortet|är|nu|is|now|of"
+    rf"|{_MONEY})*"
+    rf"\d(?:[ .,]?\d)*(?: ?(?:{_MONEY}))?",
+    re.IGNORECASE,
+)
+
+
+@route("POST", "/api/waiting", auth="key")
+def add_waiting(req: Request) -> dict[str, Any]:
+    _limit(f"waiting#{req.user['id']}", 60, 3600)
+    source, title, text = _payment(req)
+    if not req.key["used"]:
+        db.update(_pk(req), "WAITKEY", {"used": True}, expect={"hash": req.key["hash"]})
+    if not title and not text:  # the person tries the shortcut without a payment
+        return {}
+    if source == "bank":
+        if _CODE.search(f"{title}\n{text}"):
+            return {}
+        title, text = _BALANCE.sub(r"\1", title), _BALANCE.sub(r"\1", text)
+    title, text = title[:120], text[:400]  # cut, never refused: a refused payment is lost
+
+    now = int(time.time())
+    payment = {"from": source, "title": title, "text": text}
+    saved = db.query(_pk(req), "WAIT#")
+    if any(payment.items() <= item.items() and now - item["at"] < SAME_SECONDS for item in saved):
+        return {}
+    if len(saved) >= MAX_WAITING:
+        raise ApiError(409, "too_many_items")
+    # The id follows from the payment, so that two calls at the same moment write one item.
+    waiting_id = hash_token(json.dumps([source, title, text, now // SAME_SECONDS]))[:16]
+    sk = f"WAIT#{waiting_id}"
+    item = {"id": waiting_id, "date": today().isoformat(), "at": now, "ttl": now + KEEP_SECONDS}
+    db.put({"pk": _pk(req), "sk": sk} | payment | item)
+    _keep(req, sk)
+    return {}
+
+
+@route("DELETE", "/api/waiting/:id")
+def delete_waiting(req: Request) -> None:
+    db.delete(_pk(req), f"WAIT#{req.params['id']}")
+
+
+@route("POST", "/api/waiting/key")
+def make_key(req: Request) -> dict[str, Any]:
+    _limit(f"waiting-key#{req.user['id']}", 10, 86400)
+    key, item = new_key(req.user)
+    db.put(item)
+    _keep(req, item["sk"])
+    return {"key": key}
+
+
+@route("DELETE", "/api/waiting/key")
+def delete_key(req: Request) -> None:
+    db.delete(_pk(req), "WAITKEY")
+
+
+def _payment(req: Request) -> tuple[str, str, str]:
+    """What the shortcut sent, checked: from, title and text."""
+    source = req.json.get("from")
+    if source not in ("tap", "bank"):
+        raise ApiError(400, "bad_from")
+    return source, _clean(req.json.get("title")), _clean(req.json.get("text"))
+
+
+def _clean(value: Any) -> str:
+    """Single spaces, no empty lines, and nothing invisible that breaks or turns the text."""
+    if not isinstance(value, str):
+        raise ApiError(400, "bad_text")
+    value = _TURNING.sub("", unicodedata.normalize("NFC", value))
+    value = "".join(c for c in value if c.isspace() or unicodedata.category(c) not in ("Cc", "Cs"))
+    lines = [" ".join(line.split()) for line in value.splitlines()]
+    return "\n".join(line for line in lines if line)
