@@ -135,6 +135,15 @@ def _message(template: str, copy: dict, to: str, lang: str, values: dict[str, st
     return message
 
 
+def check_ready() -> None:
+    """Raises when no mail can be sent to anyone, so saying so tells nothing about a single address."""
+    _sender()
+    if not config.DEV and config.gmail_password().strip() in ("", "unset"):
+        print("mail failed: not configured")
+        counts.problem("mail")
+        raise ApiError(502, "mail_failed")
+
+
 def _sender() -> Address:
     try:
         return Address("Kolla", addr_spec=config.gmail_user().strip())
