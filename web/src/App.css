@@ -20,6 +20,9 @@
 }
 
 .app-offline {
+  position: sticky;
+  top: env(safe-area-inset-top);
+  z-index: 1; /* also seen by someone who has scrolled down */
   padding: var(--s3) var(--s4);
   background: var(--surface-2);
   text-align: center;

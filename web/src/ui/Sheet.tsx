@@ -1,7 +1,9 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { sheetOpened } from "../lib/router";
 import { Button } from "./Button";
 import { t } from "./copy";
+import { keepOpener, returnFocus } from "./focus";
 import { Icon } from "./Icon";
 import { ToastStatus } from "./toast";
 
@@ -24,6 +26,12 @@ export function Sheet({ open, onClose, title, children }: SheetProps) {
   // A tap beside the sheet is easily a mistake, so it must not throw away a half-filled form.
   // A form that has been saved or left is no longer in the page.
   const leave = () => (typedIn.current?.isConnected ? setAsking(true) : onClose());
+  const goBack = () => {
+    typingIn.current = document.activeElement;
+    leave();
+  };
+  const latestGoBack = useRef(goBack);
+  latestGoBack.current = goBack;
 
   // The last content stays while the sheet slides away, then unmounts so the next open starts fresh.
   const [mounted, setMounted] = useState(open);
@@ -35,17 +43,22 @@ export function Sheet({ open, onClose, title, children }: SheetProps) {
     const el = dialog.current!;
     if (!open) {
       if (el.open) el.close(); // the browser gives focus back to the opener
-      // The opener is gone when what it showed was deleted.
-      if (document.activeElement === document.body) document.querySelector("main")?.focus({ preventScroll: true });
+      returnFocus();
       const timer = setTimeout(() => setMounted(false), EXIT_MS);
       return () => clearTimeout(timer);
     }
     typedIn.current = null;
     typingIn.current = null;
     setAsking(false);
+    keepOpener();
     el.showModal();
     if (!el.querySelector("[autofocus]")) heading.current?.focus();
-    return followKeyboard(el);
+    const closed = sheetOpened(() => latestGoBack.current());
+    const unfollow = followKeyboard(el);
+    return () => {
+      closed();
+      unfollow?.();
+    };
   }, [open]);
 
   useEffect(() => {
@@ -62,11 +75,11 @@ export function Sheet({ open, onClose, title, children }: SheetProps) {
       onCancel={(e) => {
         if (e.target !== e.currentTarget) return;
         e.preventDefault();
-        typingIn.current = document.activeElement;
-        leave();
+        goBack();
       }}
       onClose={(e) => {
-        if (e.target === e.currentTarget && open) onClose();
+        // This comes a moment late, when a quick next tap can have opened it again.
+        if (e.target === e.currentTarget && open && !e.currentTarget.open) onClose();
       }}
       onInput={(e) => {
         const field = e.target as HTMLInputElement;
