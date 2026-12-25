@@ -226,11 +226,14 @@ A payment made on the phone comes to Kolla by itself and waits on Home until the
 |---|---|---|
 | `POST /api/waiting?from=tap\|bank`, plain text: the title on the first line, the text below | `key` | 200 `{}`. 401 `no_key` or `bad_key`, 400 `bad_from`, 409 `too_many_items`, 429 `too_many` |
 | `DELETE /api/waiting/:id` | `user` | 204, also when it is gone already |
+| `PUT /api/waiting/:id` `{from, title, text, date, at}` | `user` | 204. Undo: puts a payment back as `State` gave it. 400 `bad_id`, `bad_from`, `bad_text` (also empty, or a one-time code), `bad_date` or `bad_at` (later than now, or 30 days old), 409 `too_many_items`, 429 `too_many` |
 | `POST /api/waiting/key` | `user` | `{key}`, shown once. Replaces the old key |
 | `DELETE /api/waiting/key` | `user` | 204 |
 
 - `State` gains `waiting: {id, from, title, text, date, at}[]`, newest first (`at` in epoch seconds), and `phone: "off"|"new"|"on"`: no key that works, a key never used, a key that has been used.
 - `POST /api/purchases` with the id of a waiting payment also removes it from the waiting ones. So adding is one call, and a retry or a second phone saves the same purchase again instead of a second one.
+- Undo brings the card back. After Add the app puts the payment back first and then deletes the purchase, so a failure on the way loses nothing. "Not mine" deletes at once, and undo waits for that before it puts the payment back.
+- The card compares with the purchases of this year and last year, for payments that came twice and for what the person chose for the same shop before.
 
 ### The key
 - `kolla_<user id>.<43 characters>`, sent in `x-kolla-key`. Not in `Authorization`: CloudFront signs every call to the API and puts its own there. Bodies need their SHA-256 in `x-amz-content-sha256`, also from the phone.
@@ -248,11 +251,12 @@ A payment made on the phone comes to Kolla by itself and waits on Home until the
 - `title` is cut at 120 characters and `text` at 400, never refused: a refused payment is lost. Both empty means that the person tries the shortcut: the key counts as used and nothing is saved.
 - `bank`: a text with a one-time code is not saved, and an amount straight after a word for balance is taken out first.
 - The same payment within 60 seconds is one. The id follows from the payment and the minute, so two calls at the same moment write one item.
-- Limits per person: 60 calls an hour, 50 waiting, 10 new keys a day.
+- Limits per person: 60 calls an hour, 60 put back an hour, 50 waiting, 10 new keys a day.
+- A payment that is put back is cleaned and cut in the same way and keeps its last day (`at` + 30 days). Only balances are not taken out again: a second time can take the payment's own amount.
 - The title, the text and the key are never logged and never in an address. A name read from a payment goes to `/api/brands` (Apple) only after the person has edited it: it can be a friend's name. `people.py` and `stats.py` never read `WAIT`.
 - Plain text and not JSON, because a shortcut cannot escape a quote in a shop's name. Sent as a File with "Generate Hash" over the same text, it arrives byte for byte (tried in the iOS 27.2 simulator, with å, ä, ö and emoji).
 - In `State` from an older saved copy both fields are missing. While `phone` is not `off`, the app refreshes after 5 seconds away instead of 60.
-- Android: Kolla is in the share menu (`share_target`). `sw.js` answers `POST /share`, keeps the text in the cache `kolla-share-v1`, and the app reads it once, within 10 minutes, into a filled-in add form. It never reaches the server unless the person saves.
+- Android: Kolla is in the share menu (`share_target`). `sw.js` answers `POST /share`, keeps the text in the cache `kolla-share-v1`, and the app reads it within 10 minutes into a filled-in add form. The text is forgotten when that form is closed or saved, or on signing out, so a bad connection or an ended sign-in does not lose it. It never reaches the server unless the person saves.
 - The two shortcuts are made by `scripts/make-shortcuts.sh` and signed with the owner's Apple account. While the links in `pages/profile/shortcuts.ts` are empty, nobody is offered to turn this on, and the privacy page leaves it out.
 
 ### Known limits

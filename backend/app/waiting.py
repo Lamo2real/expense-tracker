@@ -12,7 +12,7 @@ from typing import Any
 
 from app.auth import _TURNING, _limit
 from app.counts import today
-from app.expenses import _keep, _pk
+from app.expenses import _date, _keep, _new_id, _pk
 from app.http import ApiError, Request, hash_token, new_key, route
 from app.store import db
 
@@ -68,6 +68,33 @@ def add_waiting(req: Request) -> dict[str, Any]:
     db.put({"pk": _pk(req), "sk": sk} | payment | item)
     _keep(req, sk)
     return {}
+
+
+@route("PUT", "/api/waiting/:id")
+def put_back(req: Request) -> None:
+    """Undo: the app sends back a payment that was just added or removed, as /api/state gave it.
+    Balances are not taken out again: a second time can take the payment's own amount."""
+    waiting_id = _new_id(req.params)
+    _limit(f"waiting-back#{req.user['id']}", 60, 3600)
+    source, title, text, at = (req.json.get(field) for field in ("from", "title", "text", "at"))
+    if source not in ("tap", "bank"):
+        raise ApiError(400, "bad_from")
+    if not isinstance(title, str) or not isinstance(text, str):
+        raise ApiError(400, "bad_text")
+    title, text = _clean(title)[:120], _clean(text)[:400]
+    if not (title or text) or (source == "bank" and _CODE.search(f"{title}\n{text}")):
+        raise ApiError(400, "bad_text")
+    now = int(time.time())
+    if type(at) is not int or not now - KEEP_SECONDS < at <= now:
+        raise ApiError(400, "bad_at")
+    item = {"id": waiting_id, "from": source, "title": title, "text": text, "date": _date(req.json, "date")}
+
+    saved = db.query(_pk(req), "WAIT#")
+    if len(saved) >= MAX_WAITING and all(other["id"] != waiting_id for other in saved):
+        raise ApiError(409, "too_many_items")
+    sk = f"WAIT#{waiting_id}"
+    db.put({"pk": _pk(req), "sk": sk} | item | {"at": at, "ttl": at + KEEP_SECONDS})
+    _keep(req, sk)
 
 
 @route("DELETE", "/api/waiting/:id")

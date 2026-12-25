@@ -58,6 +58,8 @@ const SENTENCES: [title: string, text: string, amount: number | null, name: stri
   ["Swedbank", "Kortköp 400 kr hos Kortedala Pizzeria", 40000, "Kortedala Pizzeria"],
   ["Sebastians Livs", "25 kr med Visa", 2500, "Sebastians Livs"],
   ["Köpmans Bar", "25 kr med Visa", 2500, "Köpmans Bar"],
+  ["Swedbank", "Köp på kontot 129 kr ICA Maxi", 12900, "ICA Maxi"],
+  ["Swedbank", "Köp 129 kr på Kontorsgiganten", 12900, "Kontorsgiganten"],
   // Apple Wallet, as one guide describes it: the card, then the shop, then the sum.
   ["Swedbank Mastercard", "Espresso House\n25,00 kr", 2500, "Espresso House"],
 ];
@@ -91,6 +93,16 @@ const NOT_BOUGHT: [title: string, text: string, skip: Payment["skip"]][] = [
 
 test.each(NOT_BOUGHT)("%s | %s is not a purchase", (title, text, skip) => {
   expect(bank(title, text).skip).toBe(skip);
+});
+
+test("an account is not a shop", () => {
+  expect(bank("Swedbank", "Din lön 25 000 kr har kommit in på kontot")).toMatchObject({ amount: 2500000, name: "", skip: "incoming" });
+});
+
+test.each(["på kontot ", "på A ", "till ", "1 ", ":-", " "])("a long text of %j is read at once", (filler) => {
+  const start = performance.now();
+  bank("Bank", `Köp på A${filler.repeat(6000 / filler.length)}x`);
+  expect(performance.now() - start).toBeLessThan(1000);
 });
 
 test("a refund still knows its sum, for someone who says that it is a payment", () => {

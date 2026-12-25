@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useMemo, useState } from "preact/hooks";
 import { api } from "../lib/api";
 import { dayString, today } from "../lib/date";
 import { categoryName, day, exactMoney, money, month } from "../lib/format";
@@ -269,10 +269,13 @@ function Latest({ purchases, onOpen }: { purchases: Purchase[]; onOpen: (cost: C
 const pots = (budgets: Budgets, spent: MonthTotal["by_category"]) =>
   byUse(budgets, spent).map((category): [Category, number] => [category, budgets[category]!]);
 
-/** The state holds this year only, so early in the year the latest purchases may be from last year. Null while asking. */
-function useLatestPurchases(data: State | null): Purchase[] | null {
+/**
+ * The state holds this year only, so early in the year the latest purchases may be from last year. A payment that waits
+ * is compared with last year's too. Null while asking.
+ */
+function useLatestPurchases(data: State | null, waits: boolean): Purchase[] | null {
   const [before, setBefore] = useState<Purchase[] | null>(null);
-  const needed = data !== null && data.purchases.length < SHOWN;
+  const needed = data !== null && (data.purchases.length < SHOWN || waits);
   useEffect(() => {
     if (!needed) return;
     let stale = false;
@@ -283,23 +286,25 @@ function useLatestPurchases(data: State | null): Purchase[] | null {
     return () => { stale = true; };
   }, [data, needed]);
 
-  if (!data) return null;
-  if (!needed) return data.purchases;
-  if (!before) return null;
-  // A purchase that was moved to this year may still be in the older answer.
-  const ids = new Set(data.purchases.map((p) => p.id));
-  return [...data.purchases, ...before.filter((p) => !ids.has(p.id))];
+  return useMemo(() => {
+    if (!data) return null;
+    if (!needed) return data.purchases;
+    if (!before) return null;
+    // A purchase that was moved to this year may still be in the older answer.
+    const ids = new Set(data.purchases.map((p) => p.id));
+    return [...data.purchases, ...before.filter((p) => !ids.has(p.id))];
+  }, [data, needed, before]);
 }
 
 export default function Home() {
   const data = state.value;
-  const latest = useLatestPurchases(data);
+  const waits = waiting.value.length > 0;
+  const latest = useLatestPurchases(data, waits);
   const [openKey, setOpenKey] = useState<string | null>(null);
   if (!data) return null;
 
   const { me, recurring, loans, purchases, overview } = data;
   const nothingThisYear = recurring.length + loans.length + purchases.length === 0;
-  const waits = waiting.value.length > 0;
   if (nothingThisYear && !waits && !latest) return null; // last year decides whether this is the first time
   if (nothingThisYear && !waits && latest?.length === 0) {
     return (
@@ -329,7 +334,7 @@ export default function Home() {
 
   return (
     <div class="home">
-      {waits ? <Waiting /> : <PhoneInstall />}
+      {waits ? <Waiting purchases={latest} /> : <PhoneInstall />}
       <Hero income={me.income} budgets={budgets} now={now} planned={planned} />
       {me.income === null ? <Suggestion kind="addIncome" /> : budgets.length === 0 && <Suggestion kind="addBudget" />}
       <div class="home-sections">

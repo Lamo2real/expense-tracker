@@ -9,6 +9,7 @@ from app.main import handler
 
 COFFEE = {"from": "tap", "title": "Espresso House", "text": "25,00 kr"}
 BOUGHT = {"name": "Espresso House", "category": "food", "service": None, "date": "2026-05-02", "amount": 2500}
+BACK = COFFEE | {"date": "2026-05-02", "at": 0}
 OWNER_ID = "olle"
 
 
@@ -118,6 +119,7 @@ def test_the_key_opens_nothing_else(key, store, new_client):
         phone.post("/api/waiting/key", **sent),
         phone.delete("/api/waiting/key", **sent),
         phone.delete("/api/waiting/0123456789abcdef", **sent),
+        phone.put("/api/waiting/0123456789abcdef", BACK, **sent),
         phone.delete("/api/me", **sent),
     ]
     assert [answer.status for answer in refused] == [401] * len(refused)
@@ -148,6 +150,7 @@ def test_other_calls_still_need_the_origin(anna, key):
         anna.post("/api/waiting/key", **other_site),
         anna.delete("/api/waiting/key", **other_site),
         anna.delete("/api/waiting/0123456789abcdef", **other_site),
+        anna.put("/api/waiting/0123456789abcdef", BACK, **other_site),
     ):
         assert (answer.status, answer.json) == (403, {"error": "bad_origin"})
 
@@ -393,6 +396,94 @@ def test_not_mine(anna, key, pay):
     assert [anna.delete(path).status for _ in range(2)] == [204, 204]
     assert waits(anna) == []
     assert anna.get("/api/state").json["phone"] == "on"  # the key stays
+
+
+def test_undo_puts_a_payment_back_as_it_was(anna, key, pay, store, clock):
+    pay(key)
+    (item,) = waits(anna)
+    path, before = f"/api/waiting/{item['id']}", store.query("U#anna", "WAIT#")
+    clock.now += 5
+    for _ in range(2):  # added, put back, and added again
+        anna.post("/api/purchases", BOUGHT | {"id": item["id"]})
+        assert waits(anna) == []
+        assert [anna.put(path, item).status for _ in range(2)] == [204, 204]
+        anna.delete(f"/api/purchases/{item['id']}")
+        assert store.query("U#anna", "WAIT#") == before  # also the day it goes away
+    anna.delete(path)
+    assert anna.put(path, item).status == 204
+    assert waits(anna) == [item]
+
+
+def test_undo_does_not_take_the_amount_for_a_balance(anna, key, pay):
+    pay(key, {"from": "bank", "title": "Bank", "text": "Saldo: 900 kr\n25 kr ICA"})
+    (item,) = waits(anna)
+    anna.put(f"/api/waiting/{item['id']}", item)
+    assert waits(anna) == [item]
+    assert "25 kr" in item["text"]
+
+
+def test_only_the_person_puts_a_payment_back(anna, key, pay, sign_in):
+    pay(key)
+    (item,) = waits(anna)
+    bo = sign_in("bo")
+    bo.put(f"/api/waiting/{item['id']}", item | {"title": "Kiosk"})
+    assert waits(anna) == [item]
+    assert [other["title"] for other in waits(bo)] == ["Kiosk"]
+
+
+@pytest.mark.parametrize(
+    ("change", "error"),
+    [
+        ({"from": "sms"}, "bad_from"),
+        ({"title": None}, "bad_text"),
+        ({"text": 25}, "bad_text"),
+        ({"title": " ", "text": ""}, "bad_text"),
+        ({"from": "bank", "text": "Din kod 482913"}, "bad_text"),
+        ({"date": "2026-02-30"}, "bad_date"),
+        ({"at": None}, "bad_at"),
+        ({"at": True}, "bad_at"),
+        ({"at": 1.5}, "bad_at"),
+        ({"ahead": 1}, "bad_at"),
+        ({"ahead": -30 * 86400}, "bad_at"),
+    ],
+)
+def test_what_is_put_back_is_checked(anna, clock, change, error):
+    now = int(clock.now)
+    sent = BACK | {"at": now + change.get("ahead", 0)} | change
+    answer = anna.put("/api/waiting/0123456789abcdef", sent)
+    assert (answer.status, answer.json) == (400, {"error": error})
+    assert waits(anna) == []
+
+
+def test_what_is_put_back_has_an_id_of_ours_and_is_cleaned(anna, clock):
+    sent = BACK | {
+        "at": int(clock.now),
+        "title": " ICA\x00  Maxi " + "x" * 200,
+        "text": "y" * 900,
+        "pk": "U#bo",
+    }
+    for wrong in ("x", "0123456789ABCDEF", "0123456789abcdef0"):
+        assert anna.put(f"/api/waiting/{wrong}", sent).json == {"error": "bad_id"}
+    assert anna.put("/api/waiting/0123456789abcdef", sent).status == 204
+    (item,) = waits(anna)
+    assert item["title"].startswith("ICA Maxi x")
+    assert (len(item["title"]), len(item["text"])) == (120, 400)
+
+
+def test_no_more_than_fifty_wait_after_an_undo(anna, clock):
+    sent = BACK | {"at": int(clock.now)}
+    answers = [anna.put(f"/api/waiting/{n:016x}", sent).status for n in range(51)]
+    assert answers == [204] * 50 + [409]
+    assert anna.put(f"/api/waiting/{0:016x}", sent).status == 204  # there already
+    assert [anna.put(f"/api/waiting/{0:016x}", sent).status for _ in range(9)] == [204] * 8 + [429]
+
+
+@pytest.mark.parametrize("filler", [":-", "€", "1 ", "1.", "din kod ", "kod: 123 ", "är konto ", "\u202e"])
+def test_a_text_made_to_be_slow_is_put_back_at_once(anna, clock, filler):
+    text = "kvar " + filler * (60_000 // len(filler.encode()))
+    start = time.perf_counter()
+    anna.put("/api/waiting/0123456789abcdef", BACK | {"from": "bank", "at": int(clock.now), "text": text})
+    assert time.perf_counter() - start < 1
 
 
 def test_a_waiting_payment_is_not_in_the_totals(anna, key, pay):

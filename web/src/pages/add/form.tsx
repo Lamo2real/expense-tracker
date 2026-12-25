@@ -2,7 +2,10 @@ import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { api, ApiFail, newId } from "../../lib/api";
 import { mutate } from "../../lib/store";
+import type { Waiting } from "../../lib/types";
 import { Button, toast, toastFail } from "../../ui";
+import { t as waitingText } from "../waiting/copy";
+import { putBack, setRemoved } from "../waiting/removed";
 import { errorText, t } from "./copy";
 import { addOpen } from "./open";
 
@@ -13,33 +16,41 @@ interface Saving {
   name: string;
 }
 
-/** Says that something new was added, with undo. */
-export function toastAdded({ path, id, name }: Required<Omit<Saving, "body">>) {
+/** Says that something new was added, with undo. A payment from the phone then waits on Home again. */
+export function toastAdded({ path, id, name, waiting }: Required<Omit<Saving, "body">> & { waiting?: Waiting }) {
   const undo = () => {
-    mutate(() => api.del(`${path}/${id}`)).then(
-      () => toast(t("removed", { name })),
+    mutate(async () => {
+      if (waiting) await putBack(waiting); // first, so that a failure on the way loses nothing
+      await api.del(`${path}/${id}`);
+      if (waiting) setRemoved(waiting.id, false);
+    }).then(
+      () => toast(waiting ? waitingText("back") : t("removed", { name })),
       () => toastFail(t("failed")),
     );
   };
   toast(t("added", { name }), { undo });
 }
 
-/** Saves, closes the sheet and offers undo for new things. The sheet stays open when it fails. `draftId` is the id for something new. */
-export function useSave(draftId?: string) {
+/** Saves, closes the sheet and offers undo for new things. The sheet stays open when it fails. `waiting` is the payment from the phone that is added. */
+export function useSave(waiting?: Waiting) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [fresh] = useState(() => draftId ?? newId());
+  const [fresh] = useState(() => waiting?.id ?? newId());
 
   const save = async ({ path, id, body, name }: Saving) => {
     const request = addOpen.value;
     setBusy(true);
     setError(null);
     try {
-      const item = await mutate(() =>
-        id ? api.put<{ id: string }>(`${path}/${id}`, body) : api.post<{ id: string }>(path, { ...body, id: fresh }));
+      const item = await mutate(async () => {
+        if (id) return api.put<{ id: string }>(`${path}/${id}`, body);
+        const added = await api.post<{ id: string }>(path, { ...body, id: fresh });
+        if (waiting) setRemoved(waiting.id, true); // also when the refresh after it fails
+        return added;
+      });
       if (addOpen.value === request) addOpen.value = null;
       if (id) toast(t("saved", { name }));
-      else toastAdded({ path, id: item.id, name });
+      else toastAdded({ path, id: item.id, name, waiting });
     } catch (fail) {
       setError(fail instanceof ApiFail ? fail.code : "server_error");
     } finally {
@@ -70,6 +81,8 @@ export function Form({ onSubmit, busy, error, label, class: extra = "", aside, c
     if (!failed) return;
     const missing = form.current!.querySelector<HTMLElement>("[aria-invalid='true'], .choice-missing input");
     missing?.focus();
+    // The rows for new interest and extra payments have one message for the whole row, and no field that is marked.
+    if (!missing) form.current!.querySelector(".add-rows .field-error")?.scrollIntoView({ block: "nearest" });
     // The focus alone may leave the question above it out of sight, or what is wrong below it, behind the button.
     const question = missing?.closest("fieldset, .field");
     question?.scrollIntoView({ block: question.matches(".choice") ? "start" : "nearest" });
