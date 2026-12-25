@@ -19,7 +19,7 @@ self.addEventListener("fetch", (event) => {
   const { origin, pathname } = new URL(request.url);
   if (request.method === "POST" && origin === self.location.origin && pathname === "/share") return event.respondWith(share(request));
   if (request.method !== "GET" || origin !== self.location.origin) return;
-  if (/^\/(api|downloads)(\/|$)/.test(pathname)) return;
+  if (/^\/(api|downloads)(\/|$)|\.shortcut$/.test(pathname)) return;
 
   if (request.mode === "navigate") event.respondWith(page(event));
   else if (pathname.startsWith("/assets/")) event.respondWith(asset(event));

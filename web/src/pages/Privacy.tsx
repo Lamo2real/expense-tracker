@@ -3,7 +3,7 @@ import { Link } from "../lib/router";
 import { Icon, type IconName } from "../ui";
 import { Contact } from "./contact/Contact";
 import { Frame } from "./auth/Frame";
-import { shortcuts } from "./profile/shortcuts";
+import { forEveryone } from "./profile/shortcuts";
 import "./Privacy.css";
 
 const t = defineCopy({
@@ -53,7 +53,7 @@ const blocks = [
   ["mail", "others"],
   ["trash", "deleting"],
 ] as const satisfies [IconName, string][];
-const shown = blocks.filter(([, text]) => text !== "phone" || shortcuts.tap);
+const shown = blocks.filter(([, text]) => text !== "phone" || forEveryone);
 
 /** Open to everyone, also signed out. When the app saves or sends something new, this text must say so. */
 export default function Privacy() {

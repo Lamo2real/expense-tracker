@@ -38,7 +38,7 @@ if called put-parameter; then fail "nothing may be stored in another AWS account
 
 # Logos: sent the first time, after a change and after a deploy that stopped halfway, but not otherwise.
 cp "$here/deploy-web.sh" "$work/scripts/"
-touch "$work/web/dist/"{index.html,sw.js,kolla-tap.shortcut,assets/a.js}
+touch "$work/web/dist/"{index.html,sw.js,Kolla.shortcut,assets/a.js}
 echo 1 > "$work/web/dist/logos/a.webp"
 sent_logos() { called "s3 cp logos " && called "/logos/*"; }
 upload() { : > "$work/calls"; "$work/scripts/deploy-web.sh" upload b D1; }

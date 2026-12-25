@@ -263,7 +263,7 @@ A payment with the company and sum of a subscription or bill that is due the sam
 - Plain text and not JSON, because a shortcut cannot escape a quote in a shop's name. Sent as a File with "Generate Hash" over the same text, it arrives byte for byte (tried in the iOS 27.2 simulator, with å, ä, ö and emoji).
 - In `State` from an older saved copy both fields are missing. While `phone` is not `off`, the app refreshes after 5 seconds away instead of 60.
 - Android: Kolla is in the share menu (`share_target`). `sw.js` answers `POST /share`, keeps the text in the cache `kolla-share-v1`, and the app reads it within 10 minutes into a filled-in add form. The text is forgotten when that form is closed or saved, or on signing out, so a bad connection or an ended sign-in does not lose it. It never reaches the server unless the person saves.
-- The two shortcuts are made by `scripts/make-shortcuts.sh` and signed with the owner's Apple account. While the links in `pages/profile/shortcuts.ts` are empty, nobody is offered to turn this on, and the privacy page leaves it out.
+- The two shortcuts are made by `scripts/make-shortcuts.sh` and signed with the owner's Apple account. While `forEveryone` in `pages/profile/shortcuts.ts` is false, only the owner is offered to turn this on, and the privacy page leaves it out.
 
 ### Known limits
 1. A text from a bank is saved as it was sent, apart from the codes and balances we recognise. Whoever runs the AWS account can read it, and backups keep it for up to 35 days after it is removed.
