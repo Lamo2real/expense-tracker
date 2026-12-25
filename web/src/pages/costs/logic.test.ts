@@ -107,9 +107,9 @@ describe("costs logic", () => {
   });
 
   it("finds companies by what they are, but not by a few letters that happen to fit", async () => {
-    const [mat, food, music, mistyped] = await Promise.all(["mat", "food", "musik", "netflx"].map(companiesFor));
+    const [mat, food, music, clothes, mistyped] = await Promise.all(["mat", "food", "musik", "kläder", "netflx"].map(companiesFor));
     expect([mat, food].map((ids) => [ids!.has("maxburgers"), ids!.has("hm"), ids!.has("ikea")])).toEqual([[true, false, false], [true, false, false]]);
-    expect([music!.has("spotify"), mistyped!.has("netflix")]).toEqual([true, true]);
+    expect([music!.has("spotify"), clothes!.has("kappahl"), mistyped!.has("netflix")]).toEqual([true, true, true]);
   }, 30_000);
 
   it("compares interest between equal periods, also for a loan that began this year", () => {

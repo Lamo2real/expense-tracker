@@ -124,7 +124,7 @@ export function matches(query: string, text: string): boolean {
     .every((q) => words.some((w) => w.startsWith(q) || (q.length > 2 && w.includes(q))));
 }
 
-const MEANT = 30;
+const MEANT = 50;
 
 /** The ids of the companies a search means. Only the best hits: "mat" also finds H&M, as number 851 of 1,195. */
 export async function companiesFor(search: string): Promise<Set<string>> {

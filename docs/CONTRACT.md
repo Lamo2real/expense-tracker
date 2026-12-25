@@ -62,7 +62,7 @@ The three `POST`s that add something take `id`, 16 hex characters made once per 
 `Recurring.prices[]` holds amount and interval from a month on, and a new interval counts its payments from that month; the top-level `every` is the one in force now. `pauses` are the unpaid months between a stop and a resume. If a payment would have fallen inside a pause, the payments count from the month after it; otherwise the old rhythm stays.
 Stop ends a cost after this month in one tap. A cost with an end shows "Last month you pay" in its sheet, where any month from the start on can be saved (the same `/stop`).
 Home's "Coming up" is the next payment of each fixed cost from today and 30 days on; "Still to pay" counts only those of this month. `LoanSummary.next_month` is there for that, and can be missing in a copy saved on the device.
-The search in Costs matches names and categories, and of the companies only the 30 best hits, so that "mat" does not show clothes.
+The search in Costs matches names and categories, and of the companies only the 50 best hits, so that "mat" does not show clothes.
 Limits per person: 300 recurring costs, 50 loans, 3,000 purchases a year, 200 price changes or pauses per cost (409 `too_many_items`); 300 new items an hour, 120 state calls a minute (429).
 Owner: `GET /api/people` -> {people: Person[]}; `POST /api/people {email, name, lang}` (creates and emails the invite), `PUT /api/people/:id {name?, email?, status?}` (email only while invited, else 409 `already_joined`), `POST /api/people/:id/invite` (resend), `DELETE /api/people/:id`. Disabling or deleting kills sessions at once.
 `Person.created` is a date without a time. `GET /api/owner/stats` -> OwnerStats. For everyone: `POST /api/downloads {system}` -> 204.
