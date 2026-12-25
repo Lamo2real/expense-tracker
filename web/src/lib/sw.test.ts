@@ -14,7 +14,7 @@ function fakeCaches() {
       delete: async (key: string) => files.delete(key),
     };
   };
-  return { open: async (name: string) => open(name), match: async (key: string, { cacheName }: { cacheName: string }) => open(cacheName).match(key) };
+  return { open: async (name: string) => open(name), keys: async () => [...all.keys()], delete: async (name: string) => all.delete(name), match: async (key: string, { cacheName }: { cacheName: string }) => open(cacheName).match(key) };
 }
 
 const TYPES: Record<string, string> = { js: "text/javascript", css: "text/css", woff2: "font/woff2", "/": "text/html" };
@@ -59,6 +59,7 @@ beforeEach(async () => {
     addEventListener: (type: string, handler: (event: object) => void) => { worker[type] = handler; },
     skipWaiting: async () => {},
     location: { origin: "https://kolla.test" },
+    clients: { claim: async () => {} },
   };
   const fetch = async (what: string | { url: string }) => {
     const pathname = typeof what === "string" ? what : new URL(what.url).pathname;
@@ -67,7 +68,11 @@ beforeEach(async () => {
     if (server[path] === undefined) throw new TypeError("offline");
     return new Response(server[path], { headers: { "content-type": TYPES[path.split(".")[1] ?? "/"]! } });
   };
-  new Function("self", "caches", "fetch", code)(self, caches, fetch);
+  // The real one only takes whole addresses here, while a browser adds the site's own.
+  const answer = Object.assign(function (body: BodyInit) { return new Response(body); }, {
+    redirect: (path: string, status: number) => Response.redirect(new URL(path, self.location.origin), status),
+  });
+  new Function("self", "caches", "fetch", "Response", code)(self, caches, fetch, answer);
 });
 
 test("the first visit saves the app and its font, but not the catalogue or fonts for other languages", async () => {
@@ -115,4 +120,27 @@ test("a catalogue that is saved counts as new in every version that still has it
   const names = await (await caches.open("kolla-assets-v1")).keys();
   expect(names.indexOf("/assets/catalogue-1.js")).toBeGreaterThan(names.indexOf("/assets/Home-1.js"));
   expect(names.at(0)).toBe("/assets/index-1.js");
+});
+
+const post = (path: string, body = new FormData()) =>
+  send("fetch", { request: new Request(`https://kolla.test${path}`, { method: "POST", body }) });
+
+test("text shared from another app is kept for Kolla, which then opens", async () => {
+  const form = new FormData();
+  form.set("title", "Swedbank");
+  form.set("text", "Kortköp 25 kr hos Pressbyrån");
+  const answer = (await post("/share", form))!;
+  expect([answer.status, answer.headers.get("location")]).toEqual([303, "https://kolla.test/"]);
+  const shared = await (await caches.open("kolla-share-v1")).match("/share");
+  expect(await shared!.json()).toEqual({ title: "Swedbank", text: "Kortköp 25 kr hos Pressbyrån", at: expect.any(Number) });
+
+  await caches.open("kolla-shell-v1");
+  await send("activate"); // a new version takes over
+  expect(await caches.keys()).toEqual(["kolla-share-v1"]);
+});
+
+test("every other POST goes to the server untouched", async () => {
+  expect(await post("/api/purchases")).toBeUndefined();
+  expect(await post("/")).toBeUndefined();
+  expect(await caches.keys()).toEqual([]);
 });

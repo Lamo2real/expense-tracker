@@ -60,10 +60,18 @@ export interface Overview {
   year: number; current_month: string; // months: Jan..Dec of the year; future months hold planned fixed costs
   months: MonthTotal[];
 }
+/** A payment the phone sent, which the person has not added yet. "tap": title is the shop, text the amount. "bank": a notification. */
+export interface Waiting {
+  id: string; from: "tap" | "bank"; title: string; text: string; date: string;
+  at: number; // seconds since 1970
+}
 /** GET /api/state: everything the app needs, in one call. */
 export interface State {
   me: Me; recurring: Recurring[]; loans: Loan[]; purchases: Purchase[]; // purchases of the year
   budgets: Budgets; overview: Overview;
+  // Both are missing in a copy saved by an older version.
+  waiting?: Waiting[]; // newest first
+  phone?: "off" | "new" | "on"; // the phone's key: none, never used, used
 }
 
 /** Owner only. Never contains any financial field. */

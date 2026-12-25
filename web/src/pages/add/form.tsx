@@ -13,11 +13,22 @@ interface Saving {
   name: string;
 }
 
-/** Saves, closes the sheet and offers undo for new things. The sheet stays open when it fails. */
-export function useSave() {
+/** Says that something new was added, with undo. */
+export function toastAdded({ path, id, name }: Required<Omit<Saving, "body">>) {
+  const undo = () => {
+    mutate(() => api.del(`${path}/${id}`)).then(
+      () => toast(t("removed", { name })),
+      () => toastFail(t("failed")),
+    );
+  };
+  toast(t("added", { name }), { undo });
+}
+
+/** Saves, closes the sheet and offers undo for new things. The sheet stays open when it fails. `draftId` is the id for something new. */
+export function useSave(draftId?: string) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [fresh] = useState(newId);
+  const [fresh] = useState(() => draftId ?? newId());
 
   const save = async ({ path, id, body, name }: Saving) => {
     const request = addOpen.value;
@@ -27,13 +38,8 @@ export function useSave() {
       const item = await mutate(() =>
         id ? api.put<{ id: string }>(`${path}/${id}`, body) : api.post<{ id: string }>(path, { ...body, id: fresh }));
       if (addOpen.value === request) addOpen.value = null;
-      const undo = () => {
-        mutate(() => api.del(`${path}/${item.id}`)).then(
-          () => toast(t("removed", { name })),
-          () => toastFail(t("failed")),
-        );
-      };
-      toast(t(id ? "saved" : "added", { name }), id ? {} : { undo });
+      if (id) toast(t("saved", { name }));
+      else toastAdded({ path, id: item.id, name });
     } catch (fail) {
       setError(fail instanceof ApiFail ? fail.code : "server_error");
     } finally {

@@ -20,7 +20,7 @@
 .profile-get { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
 .profile-install { display: grid; gap: var(--s4); padding: var(--s5); border-radius: var(--r-l); background: var(--surface-2); }
 .profile-install-text { display: grid; gap: var(--s2); }
-.profile-install .btn { text-decoration: none; }
+.profile-install .btn, .install-steps .btn, .profile-phone-bank .btn { text-decoration: none; }
 .profile-install-action { display: grid; gap: var(--s3); }
 .profile-install-again a { font-weight: inherit; }
 .profile-install-again { font-size: var(--t-s); color: var(--muted); }
@@ -28,7 +28,7 @@
 
 /* Sections */
 .profile-you, .profile-limits { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--s5); }
-.profile-access, .profile-counting { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--s3); }
+.profile-access, .profile-counting, .profile-phone { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--s3); }
 .profile-limits > header, .profile-add { display: grid; gap: var(--s3); }
 .profile-form { display: grid; gap: var(--s4); }
 .profile-on { display: flex; align-items: center; gap: var(--s2); color: var(--accent-ink); font-weight: 620; }
@@ -37,6 +37,8 @@
   font-weight: 620; text-decoration: underline; text-underline-offset: 0.25em;
 }
 a.profile-link { display: flex; align-items: center; }
+.profile-phone-bank { display: grid; gap: var(--s3); padding: var(--s5); border-radius: var(--r-l); background: var(--surface-2); }
+.profile-phone-bank h3 { font-size: var(--t-l); line-height: 1.25; }
 .profile-delete { margin-top: var(--s4); color: var(--danger); }
 .profile-switch { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); min-height: 48px; font-weight: 560; }
 .profile-switch input {
@@ -95,7 +97,7 @@ a.profile-link { display: flex; align-items: center; }
 /* Computer: you on the left, limits get the wide side. */
 @media (min-width: 900px) {
   .profile {
-    grid-template: "head head" auto "install install" auto "you limits" auto "counting limits" auto "access limits" 1fr / minmax(300px, 5fr) minmax(0, 7fr);
+    grid-template: "head head" auto "install install" auto "phone phone" auto "you limits" auto "counting limits" auto "access limits" 1fr / minmax(300px, 5fr) minmax(0, 7fr);
     gap: var(--s7) clamp(var(--s7), 7vw, 112px);
     max-width: 1200px;
     padding: var(--s7);
@@ -104,6 +106,7 @@ a.profile-link { display: flex; align-items: center; }
   .profile-get { grid-area: install; }
   .profile-install { grid-template-columns: minmax(0, 1fr) minmax(260px, auto); align-items: center; padding: var(--s6); }
   .profile-install-note { grid-column: 1 / -1; }
+  .profile-phone { grid-area: phone; max-width: 560px; }
   .profile-you { grid-area: you; }
   .profile-limits { grid-area: limits; }
   .profile-counting { grid-area: counting; }

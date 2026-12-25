@@ -34,7 +34,7 @@ export function AddSheet() {
     }
   }
 
-  const edit = request?.edit;
+  const { edit, draft } = request ?? {};
   const recurring = kind === "subscription" || kind === "bill";
   const back = () => (picked ? setPicked(null) : setKind(undefined));
 
@@ -46,7 +46,7 @@ export function AddSheet() {
   else if (!ready) content = <Skeleton height="320px" />;
   else if (edit) content = <EditForm item={edit} steps={ready} />;
   else if (kind === "loan") content = <ready.LoanForm />;
-  else if (kind === "purchase") content = <ready.PurchaseForm />;
+  else if (kind === "purchase") content = <ready.PurchaseForm draft={draft} />;
   else if (picked) content = <ready.RecurringForm picked={picked} />;
   else content = <ready.ServicePicker onPick={setPicked} />;
 
@@ -63,7 +63,7 @@ export function AddSheet() {
   return (
     <Sheet open={request !== null} onClose={() => { addOpen.value = null; }} title={title}>
       <div class="add" key={step} ref={body}>
-        {kind && !edit && (
+        {kind && !edit && !draft && (
           <button type="button" class="add-back" onClick={back}><Icon name="back" size={22} />{t("back")}</button>
         )}
         {content}

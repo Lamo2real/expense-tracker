@@ -1,3 +1,5 @@
+import { installState } from "../../lib/install";
+import { phoneBrowser } from "../../lib/platform";
 import type { Category } from "../../lib/types";
 import { Icon, type IconName } from "../../ui";
 import { t } from "./copy";
@@ -14,18 +16,23 @@ const KINDS: { kind: AddKind; icon: IconName }[] = [
 ];
 
 export function KindPicker({ onPick }: { onPick: (kind: AddKind) => void }) {
+  const { platform, installed } = installState.value;
+  const canShare = platform === "android" && installed && phoneBrowser(platform, navigator.userAgent, screen) !== "android-firefox";
   return (
-    <ul class="add-kinds">
-      {KINDS.map(({ kind, icon }) => (
-        <li key={kind}>
-          <button type="button" class="add-kind" onClick={() => onPick(kind)}>
-            <Icon name={icon} size={36} />
-            <span class="add-kind-name">{t(kind)}</span>
-            <span class="add-kind-text">{t(`${kind}Text`)}</span>
-          </button>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul class="add-kinds">
+        {KINDS.map(({ kind, icon }) => (
+          <li key={kind}>
+            <button type="button" class="add-kind" onClick={() => onPick(kind)}>
+              <Icon name={icon} size={36} />
+              <span class="add-kind-name">{t(kind)}</span>
+              <span class="add-kind-text">{t(`${kind}Text`)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {canShare && <p class="add-note">{t("shareTip")}</p>}
+    </>
   );
 }
 

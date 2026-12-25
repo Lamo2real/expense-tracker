@@ -1,0 +1,21 @@
+.waiting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s4);
+  width: 100%;
+  max-width: 560px;
+  padding: var(--s5);
+  border-radius: var(--r-l);
+  background: var(--surface-2);
+}
+.waiting h2 { font-size: var(--t-l); font-weight: 700; }
+.waiting-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.waiting-row p { flex: 1 1 7.5rem; display: grid; min-width: 0; }
+.waiting-row p strong { font-size: var(--t-l); line-height: 1.2; overflow-wrap: anywhere; hyphens: auto; }
+.waiting-row p span::first-letter { text-transform: uppercase; }
+.waiting-amount { font-size: var(--t-xl); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.waiting-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: var(--s3); }
+.waiting-change {
+  justify-self: center; min-height: 48px; margin: calc(-1 * var(--s2)) 0 calc(-1 * var(--s3)); padding: 0 var(--s4);
+  font-weight: 620; text-decoration: underline; text-underline-offset: 0.25em;
+}
