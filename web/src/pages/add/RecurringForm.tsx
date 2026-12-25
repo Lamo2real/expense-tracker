@@ -3,12 +3,12 @@ import { serviceById } from "../../data/services";
 import { dayString, shiftMonth } from "../../lib/date";
 import { categoryName, exactMoney, money, month } from "../../lib/format";
 import type { Category, Recurring, RecurringInput } from "../../lib/types";
-import { Choice, Field, MoneyInput, ServiceLogo, TextInput } from "../../ui";
+import { Choice, Field, MoneyInput, MonthSelect, ServiceLogo, TextInput } from "../../ui";
 import { priceAt, termsAt } from "../costs/logic";
 import { savedName } from "./companies";
 import { CompanyField } from "./CompanyField";
 import { t } from "./copy";
-import { Form, MonthSelect, useSave } from "./form";
+import { Form, useSave } from "./form";
 import { later, startLimit } from "./logic";
 import type { Picked } from "./Pickers";
 
@@ -102,7 +102,7 @@ export function RecurringForm({ picked, edit }: { picked: Picked; edit?: Recurri
       {picked.name && nameField}
       {(edit || picked.category === "other") && (
         <Field label={t("category")}>
-          <select class="input add-select" value={category} onChange={(e) => setCategory(e.currentTarget.value as Category)}>
+          <select class="input" value={category} onChange={(e) => setCategory(e.currentTarget.value as Category)}>
             {CATEGORIES.map((c) => <option key={c} value={c}>{categoryName(c)}</option>)}
           </select>
         </Field>

@@ -78,6 +78,12 @@
 .input::placeholder { color: var(--muted); opacity: 1; }
 .input:focus { outline: 3px solid var(--ink); outline-offset: -1px; }
 .input[aria-invalid="true"] { border-color: var(--danger); }
+select.input {
+  padding-right: var(--s6); text-overflow: ellipsis;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(-45deg, transparent 50%, currentColor 50%);
+  background-position: right 18px center, right 12px center; background-size: 6px 6px; background-repeat: no-repeat;
+}
+.month-select { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); margin-top: var(--s2); }
 
 .money { position: relative; display: block; }
 .money-input { min-height: 72px; padding-right: 3.5rem; font-size: var(--t-num); }
