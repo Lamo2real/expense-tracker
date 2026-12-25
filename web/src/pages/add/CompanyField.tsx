@@ -40,7 +40,10 @@ export function CompanyField({ label, hint, error, autofocus, name, service, kin
   const typed = suggest && !chosen ? name.trim() : "";
   const { found, live, waiting } = useCompanies(typed, kinds);
 
+  const root = useRef<HTMLDivElement>(null);
+  const byKeyboard = useRef(false);
   const press = (s: Service) => {
+    byKeyboard.current = root.current!.querySelector(".add-chip:focus-visible") !== null;
     onChange(nameWith(name, s), s.id);
     onPick?.(s);
   };
@@ -51,11 +54,18 @@ export function CompanyField({ label, hint, error, autofocus, name, service, kin
     ? searchServices("", kinds).filter((s) => kinds.includes(s.category)).slice(0, POPULAR) : [];
 
   // On a phone the keyboard leaves little room, so the field moves up and its companies show below it.
-  const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const typing = root.current!.contains(document.activeElement);
+    const typing = root.current!.querySelector("input") === document.activeElement;
     if (name && typing && matchMedia("(max-width: 899.98px)").matches) root.current!.scrollIntoView({ block: "start" });
   }, [name, found, live]);
+
+  // The pressed company moves to a list of its own. The keyboard and screen readers follow it there.
+  useLayoutEffect(() => {
+    if (!byKeyboard.current || document.activeElement !== document.body) return;
+    byKeyboard.current = false;
+    const find = (selector: string) => root.current!.querySelector<HTMLElement>(selector);
+    (find(".add-chip[aria-pressed='true']") ?? find("input"))!.focus({ preventScroll: true });
+  }, [service]);
 
   return (
     <div class="add-company" ref={root}>

@@ -51,10 +51,10 @@ export const t = defineCopy({
     withExtra: "Plus {amount} extra den här månaden.",
     done: "Klart", totalInterest: "Ränta totalt", retry: "Försök igen",
 
-    amount: "Hur mycket?", bought: "Vad köpte du?", boughtOptional: "Var eller vad? (valfritt)",
+    amount: "Hur mycket?", again: "Köp igen", bought: "Vad köpte du?", boughtOptional: "Var eller vad? (valfritt)",
     when: "När?", today: "I dag", yesterday: "I går", otherDay: "Annan dag", date: "Datum",
 
-    needAmount: "Skriv ett belopp.", needKind: "Välj vad du köpte.", needName: "Skriv ett namn.", needDate: "Välj ett datum.", needEarlier: "Välj en dag före {month}. Då ändrades kostnaden.", needPastDate: "Välj i dag eller en dag som har varit.",
+    needAmount: "Skriv ett belopp.", needKind: "Välj vad du köpte.", needName: "Skriv ett namn.", needDate: "Välj ett datum.", needYear: "Skriv hela året, till exempel 2026.", needEarlier: "Välj en dag före {month}. Då ändrades kostnaden.", needPastDate: "Välj i dag eller en dag som har varit.",
     needPercent: "Skriv räntan med siffror, till exempel 3,5.", needTerm: "Skriv hur många år eller månader. Högst 100 år.",
     needRates: "Skriv räntan med siffror. Varje ändring behöver en egen månad efter starten.",
     needExtras: "Skriv ett belopp. Månaden får inte vara före starten.",
@@ -112,10 +112,10 @@ export const t = defineCopy({
     withExtra: "Plus {amount} extra this month.",
     done: "Paid off", totalInterest: "Total interest", retry: "Try again",
 
-    amount: "How much?", bought: "What did you buy?", boughtOptional: "Where or what? (optional)",
+    amount: "How much?", again: "Buy again", bought: "What did you buy?", boughtOptional: "Where or what? (optional)",
     when: "When?", today: "Today", yesterday: "Yesterday", otherDay: "Another day", date: "Date",
 
-    needAmount: "Type an amount.", needKind: "Choose what you bought.", needName: "Type a name.", needDate: "Pick a date.", needEarlier: "Pick a day before {month}. That is when the cost changed.", needPastDate: "Pick today or a day before.",
+    needAmount: "Type an amount.", needKind: "Choose what you bought.", needName: "Type a name.", needDate: "Pick a date.", needYear: "Write the whole year, for example 2026.", needEarlier: "Pick a day before {month}. That is when the cost changed.", needPastDate: "Pick today or a day before.",
     needPercent: "Type the interest as a number, for example 3.5.", needTerm: "Type how many years or months. At most 100 years.",
     needRates: "Type the interest as a number. Each change needs its own month after the start.",
     needExtras: "Type an amount. The month cannot be before the start.",

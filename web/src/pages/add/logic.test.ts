@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { setLang } from "../../lib/i18n";
-import type { Loan, Recurring } from "../../lib/types";
-import { buildLoan, draftFromLoan, buyCategory, firstMonth, parsePercent, startLimit, withoutExtra } from "./logic";
+import type { Loan, Purchase, Recurring } from "../../lib/types";
+import { againAmount, buildLoan, draftFromLoan, buyCategory, firstMonth, goodYear, loanChanges, oftenBought, parsePercent, startLimit, withoutExtra } from "./logic";
 
 const draft = { ...draftFromLoan(undefined, "2026-03-15"), principal: 120_000_00, percent: "6", years: "10" };
 
@@ -28,6 +28,46 @@ describe("add sheet logic", () => {
     expect(buildLoan({ ...draft, principal: null, years: "" }, "Loan")).toEqual({ input: null, missing: ["principal", "term"] });
     expect(buildLoan({ ...draft, method: "fixed" }, "Loan").missing).toEqual(["payment"]);
     expect(buildLoan({ ...draft, rates: [{ month: "2026-03", percent: "5" }] }, "Loan").missing).toEqual(["rates"]);
+  });
+
+  it("wants the whole year", () => {
+    expect(["2026-12-24", "1950-01-01", "2100-12-31"].every(goodYear)).toBe(true);
+    expect(["", "0026-12-24", "1949-12-31", "2612-02-04", "12026-12-24"].some(goodYear)).toBe(false);
+    expect(buildLoan({ ...draft, start: "0026-12-24" }, "Loan").missing).toEqual(["start"]);
+  });
+
+  it("sends only what changed in a loan", () => {
+    const loan = {
+      ...buildLoan({ ...draft, extras: [{ month: "2026-05", amount: 5 }], rates: [{ month: "2027-01", percent: "5" }] }, "Loan").input!, id: "a",
+    } as Loan;
+    const open = draftFromLoan(loan, "");
+    const changes = (change: object) => loanChanges(loan, buildLoan({ ...open, ...change }, "Loan").input!);
+    expect(changes({})).toEqual({});
+    expect(changes({ name: "House" })).toEqual({ name: "House" });
+    expect(changes({ method: "fixed", payment: 2_000_00 })).toEqual({ method: "fixed", months: null, payment: 2_000_00 });
+    expect(changes({ start: "2026-03-20" })).toEqual({ start: "2026-03-20" });
+    expect(changes({ start: "2026-02-15" })).toEqual({ start: "2026-02-15", rates: [{ from: "2026-02", bp: 600 }, { from: "2027-01", bp: 500 }] });
+    expect(changes({ rates: [] })).toEqual({ start: "2026-03-15", rates: [{ from: "2026-03", bp: 600 }] });
+  });
+
+  it("offers what is bought most often, then newest, once each", () => {
+    const bought = (date: string, name: string, service: string | null = null, amount = 1) => ({ date, name, service, amount }) as Purchase;
+    const all = [
+      bought("2026-01-01", "Old"), bought("2026-01-01", "Old"), bought("2026-01-01", "Old"),
+      bought("2026-05-03", "ICA Maxi", "ica", 412), bought("2026-05-01", "ICA", "ica", 90),
+      bought("2026-05-04", "Coffee"), bought("2026-05-05", "coffee"), bought("2026-05-02", "SL", "sl"), bought("2026-05-06", "Book"),
+    ];
+    const often = oftenBought(all, "2026-04-01");
+    expect(often.map((p) => p.name)).toEqual(["coffee", "ICA Maxi", "Book", "SL"]);
+    expect(often[1]!.amount).toBe(412);
+    expect(oftenBought([], "2026-04-01")).toEqual([]);
+    expect(oftenBought(Array.from({ length: 9 }, (_, i) => bought("2026-05-01", `Thing ${i}`)), "2026-04-01")).toHaveLength(6);
+  });
+
+  it("keeps an amount typed by hand, but not one from another tap", () => {
+    const [ica, sl] = [{ amount: 412_00 }, { amount: 43_00 }] as [Purchase, Purchase];
+    expect([ica, sl].map((p) => againAmount(null, p))).toEqual([412_00, 43_00]);
+    expect(againAmount(99_00, sl)).toBe(99_00);
   });
 
   it("writes the interest as the language does", () => {
