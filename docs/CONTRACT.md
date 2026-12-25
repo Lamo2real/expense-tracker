@@ -64,6 +64,7 @@ Owner: `GET /api/people` -> {people: Person[]}; `POST /api/people {email, name, 
 `Person.created` is a date without a time. `GET /api/owner/stats` -> OwnerStats. For everyone: `POST /api/downloads {system}` -> 204.
 Loan payments count as category `loans` in the overview, and `fixed` includes them. `extra` is the part of `fixed` that is extra repayments; Statistics shows it apart and leaves it out of the normal month.
 A loan's balance counts a payment from the day after its pay day. Statistics shows whole kronor, so parts can differ from their total by 1 kr. A 0-payment loan that never amortises (payment <= interest) is error `payment_too_low`.
+A category chosen in Statistics lists the costs behind its amount (not for loans, whose months are not in the state). "Save {year} as a file" makes a CSV in the browser, one row per payment through the end of this month, which adds up to the year's total. The iPhone home screen app shares it; the computer app hides the button, because downloads are not proven there.
 
 ## Infra: Terraform, eu-north-1, project prefix `kolla`
 `infra/bootstrap` (state bucket, GitHub OIDC provider, deploy role; applied once by hand) and `infra/app` (everything else; applied by CI). S3 native state locking.
@@ -81,7 +82,7 @@ The app is free and anyone may join; invites stay as the owner's way to bring pe
 - Login page: "Log in" and "Create account" are two choices on the same page. Creating asks for a name and an email. A code signs in or creates the account, whichever is right, so the wrong choice still works and nobody learns whether an address has an account. The typed name is saved only for an account without one.
 - Face ID, Touch ID, Windows Hello or the screen lock is the first button wherever the device has it. After every sign-in with a code on such a device, Kolla offers to turn it on, and it can be skipped. The code by email stays: it is needed to create an account, on a new device and after a lost phone.
 - A person who is not onboarded gets the same welcome steps as an invited one, starting with their name if it is missing.
-- People page also lists people who joined by themselves; the owner still never sees expenses.
+- People page also lists people who joined by themselves; the owner still never sees expenses. From 11 people it has a search on name and email.
 
 ## Amendment (binding): existing OIDC provider
 The target account already has the GitHub OIDC provider and other projects may use it. `infra/bootstrap` must look it up with a data source by default and never create, change or destroy it

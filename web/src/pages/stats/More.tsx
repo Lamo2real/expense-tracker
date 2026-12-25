@@ -16,7 +16,7 @@ function Block({ title, figure, children }: { title: string; figure?: string; ch
   );
 }
 
-function Item({ name, note, amount, icon }: { name: string; note?: string; amount?: string; icon: ComponentChildren }) {
+export function Item({ name, note, amount, icon }: { name: string; note?: string; amount?: string; icon: ComponentChildren }) {
   return (
     <li class="stats-item">
       {icon}
@@ -51,7 +51,9 @@ export function More({ now, data, filter, month }: MoreProps) {
   const subscriptions = yearlySubscriptions(now.recurring, current);
   const rises = priceRises(now.recurring, current);
   const loans = now.loans.filter((l) => l.summary.balance > 0);
-  const purchases = filter.kind === "fixed" ? [] : biggest(data, filter.category, month);
+  // A chosen category lists its purchases above. Loans have no such list.
+  const listed = filter.category !== null && filter.category !== "loans";
+  const purchases = filter.kind === "fixed" || listed ? [] : biggest(data, filter.category, month);
 
   if (left === null && limits.length + subscriptions.length + rises.length + loans.length + purchases.length === 0) return null;
   const year = Number(current.slice(0, 4));

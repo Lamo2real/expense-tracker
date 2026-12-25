@@ -24,7 +24,7 @@ export const termsAt = (r: Recurring, month: string) => r.prices.findLast((p) =>
 export const priceAt = (r: Recurring, month: string): number => termsAt(r, month).amount;
 
 /** Whether a payment falls in the month. The same rule as `due` in the backend's overview.py. */
-function isDue(r: Recurring, month: string): boolean {
+export function isDue(r: Recurring, month: string): boolean {
   if (month < r.start.slice(0, 7) || (r.end !== null && month > r.end)) return false;
   if (r.pauses.some((p) => p.from <= month && month <= p.to)) return false;
   // Counted from the month in which this interval began. A new price alone keeps the rhythm.

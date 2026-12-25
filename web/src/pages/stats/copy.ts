@@ -48,6 +48,16 @@ export const t = defineCopy({
     showFewer: "Visa färre",
     nothing: "Inga kostnader här.",
     clear: "Visa alla kostnader",
+    categoryMonth: "{category} i {month}",
+    categoryYear: "{category} under {year}",
+    payments: "{count} betalningar",
+
+    save: "Spara {year} som fil",
+    saveFail: "Filen gick inte att spara. Kolla internet och försök igen.",
+    date: "Datum",
+    name: "Namn",
+    amount: "Belopp (kr)",
+    subscription: "Abonnemang", bill: "Räkning", loan: "Lån", purchase: "Köp",
 
     advanced: "Mer",
     left: "Kvar den här månaden",
@@ -124,6 +134,16 @@ export const t = defineCopy({
     showFewer: "Show fewer",
     nothing: "No costs here.",
     clear: "Show all costs",
+    categoryMonth: "{category} in {month}",
+    categoryYear: "{category} in {year}",
+    payments: "{count} payments",
+
+    save: "Save {year} as a file",
+    saveFail: "The file could not be saved. Check your internet and try again.",
+    date: "Date",
+    name: "Name",
+    amount: "Amount (kr)",
+    subscription: "Subscription", bill: "Bill", loan: "Loan", purchase: "Purchase",
 
     advanced: "More",
     left: "Left this month",

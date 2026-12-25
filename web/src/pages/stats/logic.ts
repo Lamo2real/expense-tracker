@@ -1,5 +1,5 @@
 import type { Category, MonthTotal, Purchase, Recurring, State } from "../../lib/types";
-import { priceAt } from "../costs/logic";
+import { type Cost, costKey, isDue, payDay, priceAt, recurringCost } from "../costs/logic";
 
 export type Kind = "all" | "fixed" | "purchases";
 export interface Filter { category: Category | null; kind: Kind }
@@ -94,6 +94,35 @@ export function ranked(data: Year, kind: Kind, month: string | null): { category
   }
   return [...totals].map(([category, amount]) => ({ category, amount })).filter((c) => c.amount > 0)
     .sort((a, b) => b.amount - a.amount);
+}
+
+export interface Payment { cost: Exclude<Cost, { kind: "loan" }>; date: string; amount: number }
+
+/** Every payment in the period except on loans: their months are not in the state. Adds up to the overview. */
+export function payments({ overview, purchases, recurring }: Year & Pick<State, "recurring">, month: string | null): Payment[] {
+  const chosen = (m: string) => inPeriod({ month: m }, month, overview.current_month);
+  const months = overview.months.map((m) => m.month).filter(chosen);
+  return [
+    ...purchases.filter((p) => chosen(p.date.slice(0, 7)))
+      .map((item): Payment => ({ cost: { kind: "purchase", item }, date: item.date, amount: item.amount })),
+    ...recurring.flatMap((item) => months.filter((m) => isDue(item, m))
+      .map((m) => ({ cost: recurringCost(item), date: payDay(item.start, m), amount: priceAt(item, m) }) as Payment)),
+  ];
+}
+
+export interface Behind extends Payment { count: number }
+
+/** What is behind a category's amount, largest first. A cost that comes back is one row, with its latest date and how many payments it holds. */
+export function inCategory(data: Parameters<typeof payments>[0], { category, kind }: Filter, month: string | null): Behind[] {
+  const rows = new Map<string, Behind>();
+  for (const p of payments(data, month)) {
+    if (p.cost.item.category !== category) continue;
+    if (kind !== "all" && (p.cost.kind === "purchase") !== (kind === "purchases")) continue;
+    const key = costKey(p.cost);
+    const { amount, count } = rows.get(key) ?? { amount: 0, count: 0 };
+    rows.set(key, { ...p, amount: p.amount + amount, count: count + 1 });
+  }
+  return [...rows.values()].sort((a, b) => b.amount - a.amount);
 }
 
 export function biggest(data: Year, category: Category | null, month: string | null): Purchase[] {
