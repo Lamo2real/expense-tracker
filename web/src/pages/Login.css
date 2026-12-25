@@ -12,3 +12,10 @@
 .login-help {
   color: var(--muted);
 }
+
+/* A link on its own line, as easy to tap as a button. */
+.login-privacy {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+}

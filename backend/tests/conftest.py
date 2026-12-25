@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from app import config
+from app.http import start_session
 from app.main import handler
 from app.store import db
 
@@ -20,6 +21,19 @@ class Client:
 
     def __init__(self) -> None:
         self.cookies: dict[str, str] = {}
+
+    def sign_in_as(self, user_id: str) -> "Client":
+        """A new session for a profile that is in the store, without a code."""
+        self._keep(start_session(user_id))
+        return self
+
+    def _keep(self, cookies: list[str]) -> None:
+        for cookie in cookies:
+            name, value = cookie.split(";", 1)[0].split("=", 1)
+            if value:
+                self.cookies[name] = value
+            else:
+                self.cookies.pop(name, None)
 
     def request(self, method: str, path: str, body: object = None, headers: dict[str, str] | None = None):
         path, _, query = path.partition("?")
@@ -42,12 +56,7 @@ class Client:
         if body is not None:
             event["body"] = json.dumps(body)
         answer = handler(event)
-        for cookie in answer["cookies"]:
-            name, value = cookie.split(";", 1)[0].split("=", 1)
-            if value:
-                self.cookies[name] = value
-            else:
-                self.cookies.pop(name, None)
+        self._keep(answer["cookies"])
         data = json.loads(answer["body"]) if answer.get("body") else None
         return SimpleNamespace(status=answer["statusCode"], json=data, headers=answer["headers"], raw=answer)
 

@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from app import auth, brands, expenses, people  # noqa: F401  (importing registers the routes)
+from app import auth, brands, expenses, people, stats  # noqa: F401  (importing registers the routes)
 from app.http import handle
 from app.store import DynamoStore, db
 
@@ -19,7 +19,7 @@ if isinstance(db, DynamoStore):
         restore), and the passkey library."""
         import webauthn  # noqa: F401
 
-        db.get("WARM", "WARM")
+        db.get_many([("WARM", "WARM")])  # the call in front of every request: no right to it stops the deploy
 
     register_before_snapshot(warm_up)
     register_after_restore(db.close)

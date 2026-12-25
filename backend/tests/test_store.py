@@ -3,10 +3,12 @@ and the session and origin checks in front of every endpoint."""
 
 import json
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
+from botocore.stub import ANY, Stubber
 
-from app import http
+from app import store as store_module
 from app.store import USERS, DynamoStore
 
 
@@ -78,14 +80,99 @@ def test_move_needs_the_old_item(store):
     assert store.query("U#1") == [new]
 
 
-def test_dynamo_requests_are_valid(monkeypatch):
-    """botocore checks every request against the service model; the answers here are canned."""
+def test_get_many_keeps_the_order_and_leaves_out_expired(store):
+    now = int(time.time())
+    store.put({"pk": "U#1", "sk": "PROFILE", "n": 1})
+    store.put({"pk": "U#1", "sk": "S#old", "ttl": now - 1})
+    store.put({"pk": "U#1", "sk": "S#new", "ttl": now + 60})
+    found = store.get_many([("U#1", "S#new"), ("U#1", "S#old"), ("U#2", "PROFILE"), ("U#1", "PROFILE")])
+    assert [item and item["sk"] for item in found] == ["S#new", None, None, "PROFILE"]
+
+
+def test_add_creates_the_item_and_loses_no_count(store):
+    store.add("STATS", "MONTH#2027-01", "joined")
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(lambda _: store.add("STATS", "MONTH#2027-01", "closed"), range(50)))
+    assert store.query("STATS") == [{"pk": "STATS", "sk": "MONTH#2027-01", "joined": 1, "closed": 50}]
+
+
+def test_the_user_list_holds_no_income(store):
+    user = {"pk": "U#1", "sk": "PROFILE", "gsi1pk": USERS, "gsi1sk": "1", "id": "1", "email": "a@example.com"}
+    user |= {"name": "A", "role": "user", "status": "active", "joined_on": "2027-01-01", "deleting": True}
+    store.put(user | {"income": 4_200_000, "lang": "sv", "counted": False, "sessions_from": 1})
+    assert store.query_users() == [user]
+
+
+@pytest.fixture
+def dynamo(monkeypatch):
     monkeypatch.setenv("AWS_DEFAULT_REGION", "eu-north-1")
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "test")
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "test")
-    from botocore.stub import ANY, Stubber
+    return DynamoStore("t")
 
-    dynamo = DynamoStore("t")
+
+def batch(*keys):
+    asked = [{"pk": {"S": pk}, "sk": {"S": sk}} for pk, sk in keys]
+    return {"t": {"Keys": asked, "ConsistentRead": True}}
+
+
+def test_dynamo_get_many_asks_again_for_what_is_left(dynamo, monkeypatch):
+    waits = []
+    monkeypatch.setattr(store_module.time, "sleep", waits.append)
+    a, b, c = ("U#1", "PROFILE"), ("U#1", "S#1"), ("U#1", "S#2")
+    raw = {key: {"pk": {"S": key[0]}, "sk": {"S": key[1]}} for key in (a, b, c)}
+    expired = raw[c] | {"ttl": {"N": "1"}}
+    with Stubber(dynamo._client) as stub:
+        first = {"Responses": {"t": [expired, raw[b]]}, "UnprocessedKeys": batch(a)}
+        stub.add_response("batch_get_item", first, {"RequestItems": batch(a, b, c)})
+        second = {"Responses": {"t": [raw[a]]}, "UnprocessedKeys": {}}
+        stub.add_response("batch_get_item", second, {"RequestItems": batch(a)})
+        found = dynamo.get_many([a, b, c])
+        assert found == [{"pk": "U#1", "sk": "PROFILE"}, {"pk": "U#1", "sk": "S#1"}, None]
+        assert waits == [0.05]
+
+        waits.clear()
+        for _ in range(6):
+            never = {"Responses": {}, "UnprocessedKeys": batch(a)}
+            stub.add_response("batch_get_item", never, {"RequestItems": batch(a)})
+        with pytest.raises(RuntimeError):
+            dynamo.get_many([a])
+        assert waits == [0.05, 0.1, 0.2, 0.4, 0.8]
+        stub.assert_no_pending_responses()
+
+
+def test_dynamo_add_and_user_list_requests(dynamo):
+    with Stubber(dynamo._client) as stub:
+        wanted = {
+            "TableName": "t",
+            "Key": {"pk": {"S": "STATS"}, "sk": {"S": "MONTH#2027-01"}},
+            "UpdateExpression": "ADD #f :one",
+            "ExpressionAttributeNames": {"#f": "joined"},
+            "ExpressionAttributeValues": {":one": {"N": "1"}},
+        }
+        stub.add_response("update_item", {}, wanted)
+        dynamo.add("STATS", "MONTH#2027-01", "joined")
+
+        fields = [
+            "pk", "sk", "gsi1pk", "gsi1sk", "id", "email", "name", "role", "status", "created", "invite",
+            "invite_expires", "joined", "joined_on", "paused_month", "deleting", "ttl",
+        ]  # fmt: skip
+        names = [f"#f{i}" for i in range(len(fields))]
+        wanted = {
+            "TableName": "t",
+            "IndexName": "gsi1",
+            "KeyConditionExpression": "gsi1pk = :pk",
+            "ProjectionExpression": ", ".join(names),
+            "ExpressionAttributeNames": dict(zip(names, fields, strict=True)),
+            "ExpressionAttributeValues": {":pk": {"S": USERS}},
+        }
+        stub.add_response("query", {"Items": []}, wanted)
+        assert dynamo.query_users() == []
+        stub.assert_no_pending_responses()
+
+
+def test_dynamo_requests_are_valid(dynamo):
+    """botocore checks every request against the service model; the answers here are canned."""
     raw = {"pk": {"S": "U#1"}, "sk": {"S": "REC#1"}, "amount": {"N": "5"}}
     item = {"pk": "U#1", "sk": "REC#1", "amount": 5}
     key = {"pk": raw["pk"], "sk": raw["sk"]}
@@ -156,9 +243,7 @@ def test_dynamo_requests_are_valid(monkeypatch):
 def sign_in(store, client, **profile):
     user = {"pk": "U#1", "sk": "PROFILE", "gsi1pk": USERS, "gsi1sk": "1", "id": "1", "email": "a@example.com"}
     store.put(user | {"name": "A", "role": "user", "lang": "sv", "status": "active"} | profile)
-    name, token = http.start_session("1").split(";")[0].split("=", 1)
-    client.cookies[name] = token
-    return f"S#{http.hash_token(token)}"
+    client.sign_in_as("1")
 
 
 def test_other_origins_are_refused(client, store):
@@ -180,14 +265,6 @@ def test_session_needs_a_cookie_an_active_user_and_a_live_session(client, store)
     assert client.put("/api/me").status == 401
 
 
-def test_session_is_extended_once_a_day(client, store):
-    key = sign_in(store, client)
-    assert client.put("/api/me").raw["cookies"] == []
-    store.update(key, "SESSION", {"ttl": int(time.time()) + 3600})
-    assert "Max-Age=7776000; HttpOnly; SameSite=Strict; Secure" in client.put("/api/me").raw["cookies"][0]
-    assert store.get(key, "SESSION")["ttl"] > time.time() + 89 * 86400
-
-
 def test_owner_routes_refuse_users(client, store):
     sign_in(store, client)
     assert client.get("/api/people").status == 403
@@ -197,8 +274,8 @@ def test_errors_never_leak_details(client, store, monkeypatch, capsys):
     def broken(*args):
         raise ValueError("secret 123 kr")
 
-    monkeypatch.setattr(store, "get", broken)
-    client.cookies["__Host-session"] = "x"
+    client.sign_in_as("1")
+    monkeypatch.setattr(store, "get_many", broken)
     answer = client.get("/api/people")
     assert (answer.status, answer.json) == (500, {"error": "server_error"})
     assert answer.headers["cache-control"] == "no-store"

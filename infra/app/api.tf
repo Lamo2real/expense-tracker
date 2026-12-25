@@ -4,7 +4,7 @@ locals {
 
 resource "aws_cloudwatch_log_group" "api" {
   name              = "/aws/lambda/${local.api_name}"
-  retention_in_days = 30
+  retention_in_days = 7 # the lines hold a time and a route, so they do not stay longer than we need them
 }
 
 data "aws_caller_identity" "current" {}
@@ -36,6 +36,7 @@ resource "aws_iam_role_policy" "api" {
         Effect = "Allow"
         Action = [
           "dynamodb:GetItem",
+          "dynamodb:BatchGetItem",
           "dynamodb:PutItem",
           "dynamodb:UpdateItem",
           "dynamodb:DeleteItem",

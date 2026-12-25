@@ -4,14 +4,17 @@ on:
   push:
     branches: [main]
     paths: ["desktop/**", ".github/workflows/desktop.yml"]
+  # Only proves that the apps build. Nothing is published and there is no AWS access.
+  pull_request:
+    paths: ["desktop/**", ".github/workflows/desktop.yml"]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: desktop
-  cancel-in-progress: false
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # The address is built into the apps. It is empty before the first deploy, which starts this workflow again when it is done.
@@ -47,7 +50,8 @@ jobs:
 
   build:
     needs: site
-    if: needs.site.outputs.url != ''
+    # On a pull request "site" is skipped, which would skip this job too without !cancelled().
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.site.outputs.url != '') }}
     strategy:
       matrix:
         include:
@@ -59,6 +63,10 @@ jobs:
             script: build:windows
             installer: src-tauri/target/release/bundle/nsis/Kolla_*_x64-setup.exe
             file: Kolla-Setup.exe
+          - os: ubuntu-24.04 # by number: the app needs at least the system it was built on
+            script: build:linux
+            installer: src-tauri/target/release/bundle/deb/Kolla_*_amd64.deb
+            file: Kolla.deb
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults:
@@ -66,7 +74,7 @@ jobs:
         shell: bash
         working-directory: desktop
     env:
-      KOLLA_URL: ${{ needs.site.outputs.url }}
+      KOLLA_URL: ${{ github.event_name == 'pull_request' && 'https://kolla.example' || needs.site.outputs.url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -76,6 +84,11 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: desktop/package-lock.json
+      - name: Install the Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf xdg-utils
       - name: Install Rust
         run: |
           rustup toolchain install stable --profile minimal
@@ -98,6 +111,7 @@ jobs:
 
   publish:
     needs: [site, build]
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -119,9 +133,11 @@ jobs:
           outputs=$(aws s3 cp "s3://$STATE_BUCKET/app/terraform.tfstate" - | jq -c .outputs)
           bucket=$(jq -er .bucket.value <<< "$outputs")
           distribution=$(jq -er .distribution_id.value <<< "$outputs")
-          # deploy.yml reads "site" from the last file to see whether the apps are there and open the right address.
+          # deploy.yml reads "site" from each file to see whether it is there and opens the right address.
           aws s3 cp Kolla.dmg "s3://$bucket/downloads/Kolla.dmg" --only-show-errors \
             --content-type application/x-apple-diskimage --cache-control "public, max-age=300" --metadata "site=$SITE"
+          aws s3 cp Kolla.deb "s3://$bucket/downloads/Kolla.deb" --only-show-errors \
+            --content-type application/vnd.debian.binary-package --cache-control "public, max-age=300" --metadata "site=$SITE"
           aws s3 cp Kolla-Setup.exe "s3://$bucket/downloads/Kolla-Setup.exe" --only-show-errors \
             --content-type application/vnd.microsoft.portable-executable --cache-control "public, max-age=300" --metadata "site=$SITE"
           aws cloudfront create-invalidation --distribution-id "$distribution" --paths "/downloads/*" \

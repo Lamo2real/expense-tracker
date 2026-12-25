@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests set-secrets.sh and deploy-web.sh against a fake "aws" that only writes down what it was asked to do.
+# Tests set-secrets.sh, deploy-web.sh and one step of deploy.yml against a fake "aws" that only writes down what it was asked to do.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
@@ -18,6 +18,7 @@ case "$*" in
   "s3 cp s3://b/logos.version -") cat "$WORK/marker" ;;
   "s3 cp - s3://b/logos.version"*) cat > "$WORK/marker" ;;
   "s3 rm s3://b/logos.version"*) rm -f "$WORK/marker" ;;
+  "s3api head-object"*) grep -qF "$6 " "$WORK/apps" && sed -n "s|^$6 ||p" "$WORK/apps" ;;
   "cloudfront create-invalidation"*) [[ ! -e $WORK/broken ]] && echo I1 ;;
 esac
 AWS
@@ -54,5 +55,22 @@ rm "$work/broken"
 echo 1 > "$work/web/dist/logos/a.webp"
 upload
 sent_logos || fail "going back after a deploy that stopped halfway must send the old logos"
+
+# Desktop apps: built again when any one of the files is missing or opens another address, but not otherwise.
+sed -n '/^        id: desktop$/,/^        env:$/s/^          //p' "$here/../.github/workflows/deploy.yml" > "$work/step.sh"
+builds() {
+  : > "$work/output"
+  BUCKET=b URL=https://new.example GITHUB_OUTPUT="$work/output" bash -e "$work/step.sh"
+  grep -qx build=true "$work/output"
+}
+apps() { for file in Kolla.dmg Kolla.deb Kolla-Setup.exe; do echo "downloads/$file https://new.example"; done; }
+apps > "$work/apps"
+if builds; then fail "apps that are all there must not be built again"; fi
+for file in Kolla.dmg Kolla.deb Kolla-Setup.exe; do
+  apps | grep -vF "$file" > "$work/apps"
+  builds || fail "a missing $file must start a build"
+  apps | sed "/$file/s/new/old/" > "$work/apps"
+  builds || fail "a $file for another address must start a build"
+done
 
 echo "OK"

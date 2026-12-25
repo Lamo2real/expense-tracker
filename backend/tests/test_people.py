@@ -1,10 +1,11 @@
 import re
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 
 import pytest
 
-from app import auth, mail, people
-from app.http import ApiError, start_session
+from app import auth, config, mail, people
+from app.http import ApiError
 from app.store import USERS
 
 PERSON_FIELDS = {"id", "email", "name", "role", "status", "created", "invite_expires"}
@@ -18,13 +19,12 @@ def sign_in(store, client, user_id: str, role: str):
     profile |= {"id": user_id, "email": email, "name": user_id, "role": role, "lang": "sv"}
     store.put(profile | {"status": "active", "created": created, "income": 4_200_000})
     store.put({"pk": f"EMAIL#{email}", "sk": "USER", "user_id": user_id})
-    name, value = start_session(user_id).split(";", 1)[0].split("=", 1)
-    client.cookies[name] = value
-    return client
+    return client.sign_in_as(user_id)
 
 
 @pytest.fixture
 def owner(store, new_client):
+    config.use(owner_email="boss@example.com", gmail_user="sender@example.com", gmail_password="x")
     return sign_in(store, new_client(), "boss", "owner")
 
 
@@ -52,6 +52,24 @@ def test_only_the_owner_gets_in(store, client, owner, user, method, path):
     answer = user.request(method, path, ANNA)
     assert (answer.status, answer.json) == (403, {"error": "forbidden"})
     assert client.request(method, path, ANNA).status == 401
+    assert store.query_users() == before
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("GET", "/api/people"),
+        ("POST", "/api/people"),
+        ("PUT", "/api/people/bo"),
+        ("POST", "/api/people/bo/invite"),
+        ("DELETE", "/api/people/bo"),
+    ],
+)
+def test_an_earlier_owner_does_not_get_in(store, owner, user, method, path):
+    config.use(owner_email="new@example.com", gmail_user="", gmail_password="")
+    before = store.query_users()
+    answer = owner.request(method, path, ANNA)
+    assert (answer.status, answer.json) == (403, {"error": "forbidden"})
     assert store.query_users() == before
 
 
@@ -143,6 +161,18 @@ def test_disable_ends_sessions_for_good(owner, user):
     assert user.put("/api/me", {}).status == 401
 
 
+def test_a_pause_keeps_only_its_month_and_shows_no_time(store, owner, user, monkeypatch):
+    for month, status in (("2027-01", "disabled"), ("2027-03", "active")):
+        monkeypatch.setattr(people.counts, "today", lambda month=month: date.fromisoformat(f"{month}-15"))
+        answer = owner.put("/api/people/bo", {"status": status}).json
+        assert store.get("U#bo", "PROFILE")["paused_month"] == month
+        assert set(answer) == PERSON_FIELDS
+        assert answer["created"] == "2026-01-01"
+    monkeypatch.setattr(people.counts, "today", lambda: date(2027, 5, 1))
+    owner.put("/api/people/bo", {"name": "Bosse", "status": "active"})
+    assert store.get("U#bo", "PROFILE")["paused_month"] == "2027-03"
+
+
 def test_enabling_someone_who_never_joined_keeps_them_invited(owner):
     person = owner.post("/api/people", ANNA).json
     path = f"/api/people/{person['id']}"
@@ -207,7 +237,8 @@ def test_delete_leaves_nothing_of_that_person_and_nobody_else_is_touched(store, 
     assert store.get("CRED#cred", "USER") is None
     assert store.get("EMAIL#bo@example.com", "USER") is None
     assert user.put("/api/me", {}).status == 401
-    assert len(store.query("U#boss")) == 2
+    left = [item["sk"] for item in store.query("U#boss")]
+    assert left[:2] == ["LOAN#2", "PROFILE"] and len(left) == 3 and left[2].startswith("S#")
     assert owner.delete("/api/people/bo").status == 404
 
     invited = owner.post("/api/people", ANNA).json

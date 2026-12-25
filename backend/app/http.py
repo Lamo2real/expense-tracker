@@ -7,6 +7,7 @@ def change(req): return {...}            # dict, None (204) or Response
 import base64
 import gzip
 import hashlib
+import hmac
 import json
 import re
 import secrets
@@ -14,14 +15,18 @@ import time
 import traceback
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, NamedTuple
 
-from app import config
+from app import config, counts
 from app.store import db
 
-SESSION_SECONDS = 90 * 86400
+ACCESS_SECONDS = 15 * 60
+REFRESH_SECONDS = 30 * 86400  # again at every renewal: only a month away signs someone out
+GRACE_SECONDS = 60  # how long a replaced refresh token still works; longer than any request takes
 MAX_BODY = 64 * 1024
 COMPRESS_FROM = 1024  # bytes; less is not worth the work
+
+_TOKEN = re.compile(r"([A-Za-z0-9_-]{1,64})\.([A-Za-z0-9_-]{22})\.([A-Za-z0-9_-]{43})")
 
 
 class ApiError(Exception):
@@ -82,8 +87,9 @@ def handle(event: dict[str, Any]) -> dict[str, Any]:
     started = time.perf_counter()
     method = event["requestContext"]["http"]["method"]
     log: dict[str, Any] = {"method": method, "route": None}
+    renewed: list[str] = []  # sent with every answer, also an error: the old cookies stop working
     try:
-        response = _dispatch(event, method, log)
+        response = _dispatch(event, method, log, renewed)
     except ApiError as error:
         log["error"] = error.code
         response = Response({"error": error.code}, error.status)
@@ -92,12 +98,15 @@ def handle(event: dict[str, Any]) -> dict[str, Any]:
         log["error"] = type(error).__name__
         log["trace"] = [f"{f.filename}:{f.lineno}" for f in traceback.extract_tb(error.__traceback__)[-6:]]
         response = Response({"error": "server_error"}, 500)
+        if type(error).__module__.split(".")[0] != "botocore":  # AWS trouble has its own alarms
+            counts.problem("errors")
+    response.cookies = response.cookies or renewed  # signing out wins over renewal
     log |= {"status": response.status, "ms": round((time.perf_counter() - started) * 1000, 1)}
     print(json.dumps(log, separators=(",", ":")), flush=True)
     return _answer(response, event.get("headers") or {})
 
 
-def _dispatch(event: dict[str, Any], method: str, log: dict[str, Any]) -> Response:
+def _dispatch(event: dict[str, Any], method: str, log: dict[str, Any], renewed: list[str]) -> Response:
     path = event["rawPath"]
     for found in _routes:
         if found.method == method and (match := found.pattern.fullmatch(path)):
@@ -122,17 +131,16 @@ def _dispatch(event: dict[str, Any], method: str, log: dict[str, Any]) -> Respon
             raise ApiError(403, "bad_origin")
         req.json = _body(event)
 
-    renewed = None
     if found.auth:
-        renewed = _load_session(req)
-        if found.auth == "owner" and req.user["role"] != "owner":
+        renewed += _load_session(req)
+        # An earlier owner keeps the role until the new one signs in, but must not keep the owner's pages.
+        if found.auth == "owner" and (
+            req.user["role"] != "owner" or req.user["email"] != config.owner_email()
+        ):
             raise ApiError(403, "forbidden")
 
     result = found.run(req)
-    response = result if isinstance(result, Response) else Response(result, 204 if result is None else 200)
-    if renewed and not response.cookies:
-        response.cookies.append(renewed)
-    return response
+    return result if isinstance(result, Response) else Response(result, 204 if result is None else 200)
 
 
 def _body(event: dict[str, Any]) -> dict[str, Any]:
@@ -172,49 +180,112 @@ def _answer(response: Response, asked: dict[str, str]) -> dict[str, Any]:
     return answer
 
 
-# Sessions: the cookie holds a random token, the table only its hash.
+# Sessions: two cookies, each "<user id>.<session id>.<secret>". The table holds only hashes of the secrets.
+# The access cookie works for a quarter of an hour. Then the refresh cookie renews both, inside whatever
+# request comes next. One that was replaced long ago can only be a copy, and ends the session.
 
 
 def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def start_session(user_id: str) -> str:
-    """Create a session and return its cookie, for Response(cookies=[...])."""
-    token = secrets.token_urlsafe(32)
+def start_session(user_id: str) -> list[str]:
+    """Create a session and return its cookies, for Response(cookies=...)."""
+    session_id = secrets.token_urlsafe(16)
+    access, refresh = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
+    now = int(time.time())
     db.put(
         {
-            "pk": f"S#{hash_token(token)}",
-            "sk": "SESSION",
-            "user_id": user_id,
-            "created": int(time.time()),
-            "ttl": int(time.time()) + SESSION_SECONDS,
+            "pk": f"U#{user_id}",
+            "sk": f"S#{session_id}",
+            "access": hash_token(access),
+            "access_expires": now + ACCESS_SECONDS,
+            "refresh": hash_token(refresh),
+            "previous": None,
+            "rotated_at": now,
+            "created": now,
+            "ttl": now + REFRESH_SECONDS,
         }
     )
-    return cookie("session", token, SESSION_SECONDS)
+    return _session_cookies(user_id, session_id, access, refresh)
 
 
-def end_session(req: Request) -> str:
-    """Delete the current session, if any, and return the cookie that clears it in the browser."""
-    if token := req.cookies.get(cookie_name("session")):
-        db.delete(f"S#{hash_token(token)}", "SESSION")
-    return cookie("session", "", 0)
+def end_session(req: Request) -> list[str]:
+    """Delete the session the request names, if any, and return the cookies that clear it in the browser."""
+    if named := _token(req, "refresh") or _token(req, "access"):
+        db.delete(f"U#{named.user_id}", f"S#{named.session_id}")
+    return [cookie("access", "", 0), cookie("refresh", "", 0)]
 
 
-def _load_session(req: Request) -> str | None:
-    """Set req.user, or raise 401. Returns a fresh cookie when the session was extended (once a day)."""
-    token = req.cookies.get(cookie_name("session"))
-    session = db.get(f"S#{hash_token(token)}", "SESSION") if token else None
-    user = db.get(f"U#{session['user_id']}", "PROFILE") if session else None
-    # sessions_from (epoch seconds) is set when a user is disabled, so old sessions stay dead if re-enabled.
-    if not user or user.get("status") == "disabled" or session["created"] < (user.get("sessions_from") or 0):
+class _Token(NamedTuple):
+    user_id: str
+    session_id: str
+    secret: str
+
+
+def _token(req: Request, name: str) -> _Token | None:
+    match = _TOKEN.fullmatch(req.cookies.get(cookie_name(name), ""))
+    return _Token(*match.groups()) if match else None
+
+
+def _session_cookies(user_id: str, session_id: str, access: str, refresh: str) -> list[str]:
+    return [
+        cookie("access", f"{user_id}.{session_id}.{access}", ACCESS_SECONDS),
+        cookie("refresh", f"{user_id}.{session_id}.{refresh}", REFRESH_SECONDS),
+    ]
+
+
+def _load_session(req: Request) -> list[str]:
+    """Set req.user, or raise 401. Returns new cookies when the session was renewed."""
+    access, refresh = _token(req, "access"), _token(req, "refresh")
+    named = refresh or access
+    if not named:
         raise ApiError(401, "unauthorized")
-    req.user = user
-    expires = int(time.time()) + SESSION_SECONDS
-    if expires - session["ttl"] < 86400:
-        return None
-    db.update(session["pk"], "SESSION", {"ttl": expires})
-    return cookie("session", token, SESSION_SECONDS)
+    if access and access[:2] != named[:2]:
+        access = None  # left over from another session
+    pk, sk = f"U#{named.user_id}", f"S#{named.session_id}"
+
+    for _ in range(3):  # again when another request renewed the session at the same moment
+        user, session = db.get_many([(pk, "PROFILE"), (pk, sk)])
+        # sessions_from (epoch seconds) is set when a user is disabled, so old sessions stay dead afterwards.
+        if (
+            not user
+            or not session
+            or user.get("status") == "disabled"
+            or session["created"] < (user.get("sessions_from") or 0)
+        ):
+            raise ApiError(401, "unauthorized")
+        req.user = user
+        now = int(time.time())
+        if access and _matches(access, session["access"]) and session["access_expires"] > now:
+            return []
+        if not refresh:
+            raise ApiError(401, "unauthorized")
+        if _matches(refresh, session["previous"]):
+            if now - session["rotated_at"] <= GRACE_SECONDS:
+                return []  # a request sent at the same time already carries the new cookies
+            # Otherwise that answer never reached the browser, so renew once more.
+        elif not _matches(refresh, session["refresh"]):
+            db.delete(pk, sk)
+            print("session ended: unknown refresh token")
+            raise ApiError(401, "unauthorized")
+
+        new_access, new_refresh = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
+        changes = {
+            "access": hash_token(new_access),
+            "access_expires": now + ACCESS_SECONDS,
+            "refresh": hash_token(new_refresh),
+            "previous": hash_token(refresh.secret),
+            "rotated_at": now,
+            "ttl": now + REFRESH_SECONDS,
+        }
+        if db.update(pk, sk, changes, expect={"refresh": session["refresh"]}):
+            return _session_cookies(named.user_id, named.session_id, new_access, new_refresh)
+    raise RuntimeError("the session could not be renewed")
+
+
+def _matches(token: _Token, hashed: str | None) -> bool:
+    return hashed is not None and hmac.compare_digest(hash_token(token.secret), hashed)
 
 
 def cookie_name(name: str) -> str:

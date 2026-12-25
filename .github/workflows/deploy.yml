@@ -134,12 +134,14 @@ jobs:
           done
         env:
           FUNCTION: ${{ steps.app.outputs.function }}
-      # True after the first deploy, after a change of address, and until a failed desktop build has worked.
-      - name: Check the Mac and Windows apps
+      # Builds them when a file is missing or opens another address: after the first deploy, a change of address or a new system.
+      - name: Check the Mac, Windows and Linux apps
         id: desktop
         run: |
-          site=$(aws s3api head-object --bucket "$BUCKET" --key downloads/Kolla-Setup.exe --query Metadata.site --output text) || site=
-          if [[ $site != "$URL" ]]; then echo "build=true" >> "$GITHUB_OUTPUT"; fi
+          for file in Kolla.dmg Kolla.deb Kolla-Setup.exe; do
+            site=$(aws s3api head-object --bucket "$BUCKET" --key "downloads/$file" --query Metadata.site --output text) || site=
+            if [[ $site != "$URL" ]]; then echo "build=true" >> "$GITHUB_OUTPUT"; fi
+          done
         env:
           BUCKET: ${{ steps.app.outputs.bucket }}
           URL: ${{ steps.app.outputs.url }}

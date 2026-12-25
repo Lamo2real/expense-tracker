@@ -7,8 +7,8 @@ import type { IconName } from "../../ui";
 export const canUsePasskey = signal<boolean | null>(null);
 
 async function check(): Promise<boolean> {
-  // The Mac app's web view has the API, but Apple only lets signed apps use it.
-  if (inDesktopApp && installState.value.platform === "mac") return false;
+  // Apple only lets signed apps use passkeys, and the Linux app's web view has none. The code by email works in both.
+  if (inDesktopApp && installState.value.platform !== "windows") return false;
   try {
     return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
   } catch {
@@ -18,8 +18,8 @@ async function check(): Promise<boolean> {
 void check().then((able) => (canUsePasskey.value = able));
 
 const names = defineCopy({
-  sv: { ios: "Face ID", mac: "Touch ID", windows: "Windows Hello", android: "skärmlåset", other: "skärmlåset" },
-  en: { ios: "Face ID", mac: "Touch ID", windows: "Windows Hello", android: "screen lock", other: "screen lock" },
+  sv: { ios: "Face ID", mac: "Touch ID", windows: "Windows Hello", android: "skärmlåset", linux: "skärmlåset", other: "skärmlåset" },
+  en: { ios: "Face ID", mac: "Touch ID", windows: "Windows Hello", android: "screen lock", linux: "screen lock", other: "screen lock" },
 });
 
 /** What people call it on this device. Nobody needs to know the word passkey. */

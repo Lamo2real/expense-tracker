@@ -1,7 +1,7 @@
 /** Knows whether Kolla is installed and can show the browser's own install question. Import it at start: the event comes early. */
 import { signal } from "@preact/signals";
+import { platformOf, type Platform } from "./platform";
 
-type Platform = "ios" | "android" | "mac" | "windows" | "other";
 export interface InstallState { installed: boolean; canPrompt: boolean; platform: Platform }
 
 interface InstallPromptEvent extends Event {
@@ -14,16 +14,7 @@ const DOWNLOADED = "kolla-downloaded";
 const standalone = matchMedia("(display-mode: standalone)");
 let pending: InstallPromptEvent | null = null;
 
-function detectPlatform(): Platform {
-  const ua = navigator.userAgent;
-  if (/iPhone|iPad|iPod/.test(ua)) return "ios";
-  if (/Android/.test(ua)) return "android";
-  if (/Macintosh/.test(ua)) return navigator.maxTouchPoints > 1 ? "ios" : "mac"; // iPads say they are Macs
-  if (/Windows/.test(ua)) return "windows";
-  return "other";
-}
-
-/** Kolla's own Mac or Windows app, which sets this before the page starts. */
+/** Kolla's own Mac, Windows or Linux app, which sets this before the page starts. */
 export const inDesktopApp = (window as { __DESKTOP__?: boolean }).__DESKTOP__ === true;
 
 function runsAsApp(): boolean {
@@ -61,10 +52,26 @@ function markInstalled(): void {
 export const installState = signal<InstallState>({
   installed: runsAsApp() || remembered(KEY),
   canPrompt: false,
-  platform: detectPlatform(),
+  platform: platformOf({
+    ua: navigator.userAgent,
+    touchPoints: navigator.maxTouchPoints,
+    finePointer: matchMedia("(any-pointer: fine)").matches,
+  }),
 });
 
-/** A browser cannot see the Mac or Windows app, so the download itself is what we remember. */
+// Chrome says x86_64 on every Linux computer, and only tells the real one when asked. Kolla.deb cannot be installed on ARM.
+interface ClientHints { getHighEntropyValues(hints: string[]): Promise<{ architecture?: string }> }
+const hints = (navigator as { userAgentData?: ClientHints }).userAgentData;
+if (installState.value.platform === "linux") {
+  hints?.getHighEntropyValues(["architecture"]).then(
+    ({ architecture }) => {
+      if (architecture === "arm") installState.value = { ...installState.value, platform: "other" };
+    },
+    () => {}, // Not told, so it stays Linux.
+  );
+}
+
+/** A browser cannot see Kolla's own computer app, so the download itself is what we remember. */
 export const wasDownloaded = () => remembered(DOWNLOADED);
 export const markDownloaded = () => remember(DOWNLOADED, true);
 

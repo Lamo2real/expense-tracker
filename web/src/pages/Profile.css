@@ -14,12 +14,15 @@
 }
 .profile-head p { overflow-wrap: anywhere; }
 .profile-muted { color: var(--muted); }
-.profile > section > h2, .profile > section > :first-child h2 { font-size: var(--t-xl); }
+.profile > section > h2, .profile > section > :first-child h2, .profile-install h2 { font-size: var(--t-xl); overflow-wrap: anywhere; hyphens: auto; }
 
 /* Install */
+.profile-get { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
 .profile-install { display: grid; gap: var(--s4); padding: var(--s5); border-radius: var(--r-l); background: var(--surface-2); }
 .profile-install-text { display: grid; gap: var(--s2); }
 .profile-install .btn { text-decoration: none; }
+.profile-install-action { display: grid; gap: var(--s3); }
+.profile-install-again a { font-weight: inherit; }
 .profile-install-again { font-size: var(--t-s); color: var(--muted); }
 .profile-install-menu { font-weight: 620; }
 .profile-install-note { max-width: 68ch; font-size: var(--t-s); }
@@ -44,7 +47,7 @@
 
 /* Sections */
 .profile-you, .profile-limits { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--s5); }
-.profile-access { display: grid; align-content: start; gap: var(--s3); }
+.profile-access, .profile-counting { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--s3); }
 .profile-limits > header, .profile-add { display: grid; gap: var(--s3); }
 .profile-form { display: grid; gap: var(--s4); }
 .profile-on { display: flex; align-items: center; gap: var(--s2); color: var(--accent-ink); font-weight: 620; }
@@ -52,13 +55,32 @@
   justify-self: start; min-height: 48px; padding: 0 var(--s2); margin-left: calc(-1 * var(--s2));
   font-weight: 620; text-decoration: underline; text-underline-offset: 0.25em;
 }
+a.profile-link { display: flex; align-items: center; }
+.profile-switch { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); min-height: 48px; font-weight: 560; cursor: pointer; }
+.profile-switch input {
+  flex: none; display: flex; align-items: center; width: 56px; height: 32px; margin: 0; padding: 4px;
+  border-radius: var(--r-full); background: var(--muted); appearance: none; cursor: pointer;
+  transition: background-color var(--fast) var(--ease);
+}
+.profile-switch input::before {
+  content: ""; width: 24px; height: 24px; border-radius: 50%; background: var(--surface);
+  transition: transform var(--fast) var(--ease);
+}
+.profile-switch input:checked { background: var(--accent-ink); }
+.profile-switch input:checked::before { transform: translateX(24px); }
+@media (forced-colors: active) {
+  .profile-switch input { border: 1px solid; padding: 3px; }
+  .profile-switch input::before { background: CanvasText; }
+}
 .profile-delete { margin-top: var(--s4); color: var(--danger); }
 
 /* Limits */
 .profile-total { font-size: clamp(2.5rem, 11vw, 4rem); font-weight: 800; line-height: 1; margin-bottom: var(--s2); overflow-wrap: anywhere; }
 .profile-rows > li { border-top: 1px solid var(--line); }
 .profile-rows > li:last-child { border-bottom: 1px solid var(--line); }
-.profile-row { display: flex; align-items: center; gap: var(--s3); width: 100%; padding: var(--s4) 0; text-align: left; }
+.profile-row { display: flex; align-items: center; gap: var(--s3); width: 100%; padding: var(--s4) 0; text-align: left; text-decoration: none; }
+.profile-row-note { font-size: var(--t-s); }
+.profile-row-note:not(:empty) { padding-bottom: var(--s4); }
 .profile-row > .icon { color: var(--muted); }
 .profile-row-icon {
   flex: none; display: grid; place-items: center; width: 48px; height: 48px;
@@ -91,15 +113,17 @@
 /* Computer: you on the left, limits get the wide side. */
 @media (min-width: 900px) {
   .profile {
-    grid-template: "head head" auto "install install" auto "you limits" auto "access limits" 1fr / minmax(300px, 5fr) minmax(0, 7fr);
+    grid-template: "head head" auto "install install" auto "you limits" auto "counting limits" auto "access limits" 1fr / minmax(300px, 5fr) minmax(0, 7fr);
     gap: var(--s7) clamp(var(--s7), 7vw, 112px);
     max-width: 1200px;
     padding: var(--s7);
   }
   .profile-head { grid-area: head; }
-  .profile-install { grid-area: install; grid-template-columns: minmax(0, 1fr) minmax(260px, auto); align-items: center; padding: var(--s6); }
+  .profile-get { grid-area: install; }
+  .profile-install { grid-template-columns: minmax(0, 1fr) minmax(260px, auto); align-items: center; padding: var(--s6); }
   .profile-install-note { grid-column: 1 / -1; }
   .profile-you { grid-area: you; }
   .profile-limits { grid-area: limits; }
+  .profile-counting { grid-area: counting; }
   .profile-access { grid-area: access; }
 }

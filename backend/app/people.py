@@ -8,7 +8,7 @@ import time
 from datetime import UTC, datetime
 from typing import Any
 
-from app import auth, config, mail
+from app import auth, config, counts, mail
 from app.http import ApiError, Request, route
 from app.store import USERS, Item, db
 
@@ -20,7 +20,7 @@ def person_json(user: Item) -> dict[str, Any]:
         "name": user["name"],
         "role": user["role"],
         "status": user["status"],
-        "created": user["created"],
+        "created": user["created"][:10],  # the day, not the time
         "invite_expires": user.get("invite_expires") if user["status"] == "invited" else None,
     }
 
@@ -56,14 +56,15 @@ def change_person(req: Request) -> dict[str, Any]:
         person = _change_email(person, email)
     if name != person["name"]:
         person = _update(person, {"name": name})
+    paused = {"paused_month": counts.month_of(counts.today())}  # also when turned on again
     if status == "disabled" and person["status"] != "disabled":
-        _update(person, {"status": "disabled"})
+        _update(person, {"status": "disabled"} | paused)
         auth.revoke_sessions(db, person["id"])
     elif status == "active" and person["status"] == "disabled":
         # Only someone who never joined can be invited again: the email of an invite can be changed.
         # A person whose deletion was cut short stays off, and can only be deleted again.
         changes = {"status": "active" if person.get("joined", True) else "invited"}
-        _update(person, changes, expect={"status": "disabled", "deleting": None})
+        _update(person, changes | paused, expect={"status": "disabled", "deleting": None})
     return person_json(_person(req))
 
 

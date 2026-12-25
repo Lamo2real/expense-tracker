@@ -6,12 +6,12 @@ Tenant isolation: every key starts with _pk(req), built from the signed-in user 
 import re
 import secrets
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from typing import Any
-from zoneinfo import ZoneInfo
 
-from app import auth, loans
+from app import auth, counts, loans
 from app.auth import _limit, me_json
+from app.counts import today
 from app.http import ApiError, Request, route
 from app.overview import overview, price_at
 from app.store import Item, db
@@ -31,10 +31,6 @@ MAX_PURCHASES = 3000  # per year
 MAX_HISTORY = 200  # price changes, or pauses, of one recurring cost
 
 
-def today() -> date:
-    return datetime.now(ZoneInfo("Europe/Stockholm")).date()
-
-
 # State
 
 
@@ -45,10 +41,11 @@ def state(req: Request) -> dict[str, Any]:
     month = f"{now:%Y-%m}"
 
     # Side by side, and only the year that is shown: the time does not grow with the years of purchases.
-    with ThreadPoolExecutor(5) as pool:
+    with ThreadPoolExecutor(6) as pool:
         allowed = pool.submit(_limit, f"state#{req.user['id']}", 120, 60)
         found = [pool.submit(db.query, _pk(req), prefix) for prefix in ("REC#", "LOAN#", f"BUY#{year}-")]
         limits = pool.submit(db.get, _pk(req), "BUDGETS")
+        pool.submit(counts.seen, req.user, now)
     allowed.result()
     costs, owned_loans, purchases = ([_public(item) for item in query.result()] for query in found)
     recurring = [_with_every(cost) for cost in costs]
@@ -328,6 +325,8 @@ def _save(req: Request, sk: str, values: Item, *, instead_of: Item | None = None
     elif not db.move(instead_of, item):
         raise ApiError(409, "conflict")  # changed or deleted on another device a moment ago
     _keep(req, sk)
+    if instead_of is None:
+        counts.started(req.user, today())
 
 
 def _keep(req: Request, sk: str) -> None:

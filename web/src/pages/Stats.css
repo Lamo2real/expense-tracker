@@ -10,18 +10,36 @@
 .stats-body { display: grid; gap: var(--s5); transition: opacity var(--mid) var(--ease); }
 .stats-body[aria-busy="true"] { opacity: 0.45; pointer-events: none; }
 
-.stats-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
+.stats-head { min-height: 48px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); }
 .stats-head h1 { font-size: var(--t-l); }
 .stats-year { display: flex; align-items: center; font-weight: 700; font-variant-numeric: tabular-nums; }
 .stats-year button { display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--r-full); }
 .stats-year [aria-disabled="true"] { opacity: 0.3; }
 
+/* The owner's two tabs */
+.stats-tabs { display: flex; flex-wrap: wrap; gap: var(--s2); } /* under each other when the text is large */
+.stats-tabs a {
+  display: flex; align-items: center; justify-content: center; gap: var(--s2);
+  flex: 1 1 0; min-width: min-content; min-height: 48px; padding: var(--s2) var(--s3);
+  border-radius: var(--r-full);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  font-weight: 600; line-height: 1.2; text-decoration: none;
+}
+.stats-tabs a[aria-current] { background: var(--surface-2); color: var(--burgundy); box-shadow: inset 0 0 0 2.5px var(--burgundy); }
+
 /* The two big numbers */
-.stats-figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
-.stats-figure {
+.stats-figures {
+  --gap: var(--s3); --pad: var(--s5);
   container-type: inline-size;
+  /* Two beside each other, or one when the text is too large for that. */
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(6.5rem, (100% - var(--gap)) / 2)), 1fr)); gap: var(--gap);
+}
+/* Heading, number and note share their rows, so both numbers stand on the same line. */
+.stats-figure {
+  display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0;
   min-width: 0;
-  padding: var(--s5);
+  padding: var(--pad);
   border-radius: var(--r-l);
   background: var(--surface-2);
 }
@@ -30,7 +48,7 @@
 /* Sized by its own length, so a long sum still fits on one line. */
 .stats-amount {
   margin-top: var(--s2);
-  font-size: min(5.5rem, calc(145cqi / var(--chars)));
+  font-size: min(5.5rem, calc(1.45 * ((100cqi - var(--gap)) / 2 - 2 * var(--pad)) / var(--chars)));
   font-weight: 800;
   font-stretch: 112%;
   font-variant-numeric: tabular-nums;
@@ -43,7 +61,7 @@
 
 /* Filters */
 .stats-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
-.stats-time { grid-column: 1 / -1; display: flex; gap: var(--s2); }
+.stats-time { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--s2); }
 .stats-time button, .stats-select select {
   width: 100%; min-width: 0; min-height: 48px;
   border-radius: var(--r-full);
@@ -51,7 +69,7 @@
   box-shadow: inset 0 0 0 1.5px var(--line);
   font-size: 1rem; font-weight: 600; line-height: 1.2;
 }
-.stats-time button { flex: 1 1 0; padding: var(--s2) var(--s3); }
+.stats-time button { flex: 1 1 0; min-width: min-content; padding: var(--s2) var(--s3); }
 .stats-time button[aria-pressed="true"] { background: var(--surface-2); color: var(--burgundy); box-shadow: inset 0 0 0 2.5px var(--burgundy); }
 .stats-select { position: relative; min-width: 0; }
 .stats-select select { padding: 0 34px 0 var(--s3); border: 0; appearance: none; text-overflow: ellipsis; cursor: pointer; }
@@ -65,7 +83,7 @@
 .stats-readout-total span::first-letter { text-transform: uppercase; }
 .stats-readout strong, .stats-readout b { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .stats-readout ul { display: grid; gap: var(--s1); color: var(--muted); font-size: var(--t-s); }
-.stats-readout li { display: flex; align-items: center; gap: var(--s2); }
+.stats-readout li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .stats-readout b { margin-left: auto; color: var(--ink); }
 .stats-key { flex: none; width: 12px; height: 12px; border-radius: 3px; }
 .stats-key-fixed { background: var(--accent-ink); }
@@ -73,7 +91,7 @@
 .stats-key-extra { background: var(--ink); }
 .stats-key-normal { height: 0; border-top: 2px dashed var(--muted); border-radius: 0; }
 
-.stats-plot { position: relative; height: 250px; margin-top: var(--s3); }
+.stats-plot { container-type: inline-size; position: relative; height: 250px; margin-top: var(--s3); }
 .stats-plot svg { position: absolute; inset: 0; }
 .stats-fixed { fill: var(--accent-ink); }
 .stats-purchases { fill: var(--accent); }
@@ -88,7 +106,7 @@
 .stats-months button { display: flex; align-items: flex-end; justify-content: center; border-radius: var(--r-s); outline-offset: -3px; }
 .stats-months button > span {
   display: grid; place-items: center;
-  width: 100%; max-width: 44px; height: 28px;
+  width: 100%; max-width: 2.75rem; height: 1.75rem;
   border-radius: var(--r-full);
   font-size: var(--t-s); font-weight: 600;
 }
@@ -108,6 +126,12 @@
 .stats-table :is(th, td):first-child { padding-left: 0; text-align: start; }
 .stats-table tr + tr, .stats-table tbody tr { border-top: 1px solid var(--line); }
 .stats-table small { display: block; color: var(--muted); font-weight: 400; }
+
+/* Whole month names when twelve of them fit beside each other */
+@container (min-width: 27rem) {
+  .stats-months button > span::before { content: none; }
+  .stats-months button > span > span { display: inline; }
+}
 
 /* Categories */
 .stats-categories { margin-top: var(--s2); }
@@ -161,8 +185,8 @@
 .stats-loan dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 @media (max-width: 639.98px) {
-  .stats-figures { gap: var(--s2); }
-  .stats-figure { padding: var(--s4) var(--s3); border-radius: var(--r-m); }
+  .stats-figures { --gap: var(--s2); --pad: var(--s3); }
+  .stats-figure { padding-block: var(--s4); border-radius: var(--r-m); }
   .stats-figure h2 { font-size: var(--t-s); }
   .stats-note { min-height: 3lh; margin-top: var(--s2); font-size: var(--t-s); }
 }
@@ -173,13 +197,12 @@
 @media (hover: hover) {
   .stats-year button:not([aria-disabled="true"]):hover,
   .stats-time button:hover,
+  .stats-tabs a:hover,
   .stats-categories button:hover { background: var(--surface-2); }
 }
 
 @media (min-width: 640px) {
   .stats-readout ul { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s5); }
-  .stats-months button > span::before { content: none; }
-  .stats-months button > span > span { display: inline; }
   .stats-blocks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s7) var(--s6); }
 }
 
@@ -187,8 +210,9 @@
   .stats { gap: var(--s5); padding: var(--s6) var(--s7) var(--s8); }
   .stats-body { gap: var(--s6); }
   .stats-head h1 { font-size: var(--t-xl); }
-  .stats-figures { gap: var(--s5); }
-  .stats-figure { padding: var(--s6); }
+  .stats-tabs { justify-self: start; }
+  .stats-tabs a { flex: none; padding-inline: var(--s5); }
+  .stats-figures { --gap: var(--s5); --pad: var(--s6); }
   .stats-figure h2 { font-size: var(--t-l); }
   .stats-note { min-height: 1lh; }
   .stats-filters { display: flex; }
@@ -200,4 +224,18 @@
 }
 @media (min-width: 1200px) {
   .stats-blocks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* High contrast takes away the backgrounds, so what is chosen gets the system's own colour for it. */
+@media (forced-colors: active) {
+  .stats-tabs a[aria-current],
+  .stats-time button[aria-pressed="true"],
+  .stats-months button[aria-pressed="true"] > span { background: Highlight; color: HighlightText; forced-color-adjust: none; }
+  .stats-key { forced-color-adjust: none; }
+  .stats-fixed { fill: CanvasText; }
+  .stats-key-fixed { background: CanvasText; }
+  .stats-extra { fill: Highlight; }
+  .stats-key-extra { background: Highlight; }
+  .stats-band { fill: none; stroke: Highlight; }
+  .stats-planned-label { fill: CanvasText; }
 }

@@ -10,7 +10,8 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from app import auth, brands
+from app import brands
+from app.auth import delete_user
 from app.main import handler
 
 ART = "https://is1-ssl.mzstatic.com/image/thumb/Purple/v4/ab/cd/icon.png/"
@@ -68,10 +69,7 @@ def signed_in(client, store):
             "status": "active",
         }
     )
-    cookie = auth.start_session("u1").split(";", 1)[0]
-    name, value = cookie.split("=", 1)
-    client.cookies[name] = value
-    return client
+    return client.sign_in_as("u1")
 
 
 def logo(number: str, ip: str = "192.0.2.1") -> dict:
@@ -111,7 +109,7 @@ def test_search_keeps_only_what_fits_and_shortens_names(signed_in, apple):
     assert "u1" not in "".join(apple.urls) and "example.com" not in "".join(apple.urls)
 
 
-def test_search_is_cached_for_everyone_also_when_empty(signed_in, apple):
+def test_a_search_is_remembered_also_when_empty(signed_in, apple):
     apple.apps["us"] = [app_row(9, "Only Abroad", 6014)]
     for _ in range(2):
         assert signed_in.get("/api/brands?q=only abroad").json["brands"][0]["category"] == "fun"
@@ -119,6 +117,42 @@ def test_search_is_cached_for_everyone_also_when_empty(signed_in, apple):
     for _ in range(2):
         assert signed_in.get("/api/brands?q=nothing here").json == {"brands": []}
     assert len(apple.urls) == 4
+
+
+def test_a_search_does_not_tell_what_others_searched_for(signed_in, new_client, apple, store):
+    store.put(store.get("U#u1", "PROFILE") | {"pk": "U#u2", "id": "u2"})
+    assert signed_in.get("/api/brands?q=secret").status == 200
+    other = new_client().sign_in_as("u2")
+    asked = len(apple.urls)
+    assert other.get("/api/brands?q=secret").status == 200
+    assert len(apple.urls) == 2 * asked  # not quicker than a word nobody searched for
+    for word in "abcd":
+        other.get(f"/api/brands?q=new {word}")
+    assert signed_in.get("/api/brands?q=later").status == 200
+    assert other.get("/api/brands?q=later").status == other.get("/api/brands?q=never").status == 429
+    assert not any("secret" in f"{pk} {sk}" or "later" in f"{pk} {sk}" for pk, sk in store._items)
+
+
+def test_searches_go_away_with_the_account(signed_in, apple, store):
+    apple.apps["se"] = [app_row(3, "Green SM")]
+    signed_in.get("/api/brands?q=green sm")
+    signed_in.get("/api/brands?q=nothing here")
+    assert len(store.query("U#u1", "BRANDQ#")) == 2
+    assert signed_in.delete("/api/me").status == 204
+    assert store.query("U#u1") == []
+    assert not any("BRANDQ" in f"{pk} {sk}" for pk, sk in store._items)
+
+
+def test_a_search_during_the_deletion_of_the_account_leaves_nothing(signed_in, apple, store, monkeypatch):
+    def fetch(url: str, limit: int) -> bytes:
+        if user := store.get("U#u1", "PROFILE"):
+            delete_user(store, user)
+        return b'{"results": []}'
+
+    monkeypatch.setattr(brands, "_fetch", fetch)
+    store.put({"pk": "EMAIL#a@example.com", "sk": "USER", "user_id": "u1"})
+    assert signed_in.get("/api/brands?q=green sm").status == 401
+    assert store.query("U#u1") == []
 
 
 def test_a_typing_mistake_still_finds_the_app(signed_in, apple):

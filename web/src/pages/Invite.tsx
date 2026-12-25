@@ -139,7 +139,7 @@ function Hello({ token, invitation, onUsed }: HelloProps) {
     setBusy(true);
     setError("");
     try {
-      await api.post<Me>("/api/invite/accept", { token, name: invitation.name });
+      await api.signIn<Me>("/api/invite/accept", { token, name: invitation.name });
       await signedIn();
       onUsed();
     } catch (cause) {

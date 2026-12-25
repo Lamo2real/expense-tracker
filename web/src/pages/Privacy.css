@@ -1,0 +1,22 @@
+.privacy-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 48px;
+  font-weight: 600;
+}
+
+.privacy-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--s4);
+  padding-block: var(--s4);
+}
+
+.privacy-list li + li {
+  border-top: 1px solid var(--line);
+}
+
+.privacy-list .icon {
+  color: var(--accent-ink);
+}

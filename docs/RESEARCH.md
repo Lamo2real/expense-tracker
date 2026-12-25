@@ -37,3 +37,34 @@ No merchant, account, tag, amount or free date filter: the data lacks some of th
 6. Biggest purchases: top five `purchases` in the chosen period.
 
 Left out: forecasts by AI, scores, comparison with other people, net worth. "Left this month" is not a headline because income is optional and the figure would often be empty; Home can lead with it when income is set.
+
+# Research: what the owner's page shows about the app
+
+Checked December 2026 from public web pages, mostly blogs by companies that sell statistics tools. Their advice is opinion, not proof. "Shown" and "Left out" are our judgement.
+
+## What owners of a software service follow
+- **Money first, when people pay.** [Paddle](https://www.paddle.com/resources/the-ultimate-saas-metrics-guide) and [Baremetrics](https://baremetrics.com/blog/saas-metrics-checklist-kpis-founders-should-track) both list monthly recurring revenue (MRR), churn, revenue per user (ARPU), lifetime value and what a new customer costs. Baremetrics adds: follow only what fits the stage you are in.
+- **People first, before that.** [Lenny's Newsletter](https://www.lennysnewsletter.com/p/the-most-important-bottom-up-saas-69d) puts retention first for a service without revenue, then invites between people, then growth and activation: the share of new people who get started, whatever that means for the product.
+- **Daily use fits only daily products.** [Andrew Chen](https://andrewchen.com/dau-mau-is-an-important-metric-but-heres-where-it-fails/) says that daily against monthly users (DAU/MAU) is the wrong measure for products used now and then, and to choose one that fits how often the product is naturally used.
+- **Small numbers can point someone out.** The [UK statistics office](https://www.ons.gov.uk/peoplepopulationandcommunity/populationandmigration/populationestimates/methodologies/comparisonofposttabularstatisticaldisclosurecontrolmethods) describes a rule that hides counts below ten and rounds the rest to the nearest five.
+
+## Shown
+| Question | Figure |
+|---|---|
+| How many are there? | People, waiting, turned off |
+| Does it grow? | New per month, closed accounts |
+| Do they get started? | Saved something in the first week |
+| Do they come back? | Opened Kolla again in a finished month |
+| Which apps are wanted? | Taps on Download per system |
+| Does it work? | Errors and mails: none, some or many |
+
+How many use Kolla, come back and get started is shown as a range, only for finished months and only with at least 20 people. Taps on Download are rounded down to 10. The limit of 20 and the width of at least 5 are our choice, not something a source says. Definitions: [CONTRACT.md](CONTRACT.md#what-the-owner-sees).
+
+## Left out, and why
+- **MRR, ARPU, lifetime value, revenue churn:** the app is free.
+- **DAU and MAU:** many costs are monthly, so daily use says little, and days expose people.
+- **Curves of who is still here, growth ratios, and stayed, returned or left:** two figures that overlap can be subtracted, and then name a person.
+- **Last seen, language or device per person:** that is watching a person, not the app.
+- **Benchmarks, percentages and forecasts:** misleading with few people.
+- **Exact numbers of errors and mails:** a level is enough to act on, and an exact count could show that somebody was there.
+- **Speed and AWS cost:** they need new rights applied by hand, and the alarms already mail about slowness.

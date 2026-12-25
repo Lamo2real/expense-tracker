@@ -95,7 +95,11 @@ it once.
 
 ### 5. Turn on email
 
-Kolla sends sign-in codes and invites from a Gmail account. Use one made for this, not your private one.
+Kolla sends sign-in codes and invites from a Gmail account. Use a separate account made only for this, that nobody reads.
+
+**Whoever can read that mailbox can probably open people's accounts:** they can ask for a sign-in code for any
+address and read it there, and an invite link works for 7 days. The mailbox can also show who signed in and when. No code in Kolla can prevent this, so do not
+add the account to a phone or a mail app, do not forward its mail, and do not share its password.
 
 1. Sign in to that account and turn on 2-Step Verification: <https://myaccount.google.com/signinoptions/two-step-verification>
 2. Open <https://myaccount.google.com/apppasswords>, write `Kolla` as the name and choose **Create**.
@@ -112,16 +116,20 @@ within five minutes, without a deploy.
 
 Now open the site and sign in with the owner's email. That creates the owner.
 
+Then check once whether Gmail keeps what Kolla sends: sign in to the sender account and look in **Sent**. If the code you just got is
+there, so is every later code and invite, for anyone who opens that mailbox. Delete them, empty the trash, and stay out of the account.
+
 If Google says app passwords are not available, 2-Step Verification is off, uses only security keys, or a company manages the account.
 Changing the Google password removes all app passwords: make a new one and run the script again.
 
-### 6. The Mac and Windows apps
+### 6. The Mac, Windows and Linux apps
 
 Nothing to do. The first deploy starts the workflow `Desktop apps`, which reads the site's address and builds it into the apps. They end
-up at `/downloads/Kolla.dmg` and `/downloads/Kolla-Setup.exe`, usually within half an hour.
+up at `/downloads/Kolla.dmg`, `/downloads/Kolla-Setup.exe` and `/downloads/Kolla.deb`, usually within half an hour. `Kolla.deb` is for
+Ubuntu 24.04 or later and Debian 13 or later, on x86_64. Other Linux systems install Kolla from the browser.
 
-They are built again when something in `desktop/` changes, when the site gets a new address, and on the next deploy if the last build
-failed. To start a build by hand: `gh workflow run desktop.yml`.
+They are built again when something in `desktop/` changes, and on the next deploy if a file is missing or was built for another address.
+If a build fails while the old files are still there, nothing starts it again. Start it by hand: `gh workflow run desktop.yml`.
 
 ## Your own domain
 
@@ -134,17 +142,41 @@ Do this before people join: passkeys and installed apps belong to one address an
 
 The second run also starts new desktop apps for the new address. People who installed the old ones must download them again.
 
+## The release with owner statistics
+
+- **Everyone signs in once more,** also the owner, because the sign-in cookies are new. Nothing else is lost. After that, only a device
+  that has not been used for a month asks again.
+- **Counting starts at the release.** The month it starts in has no figure for who came back, and ranges need at least 20 people.
+- `infra/bootstrap` does not have to be applied again.
+- **If you must revert this release,** keep the line `"dynamodb:BatchGetItem",` in `infra/app/api.tf`. Without it, every signed-in person
+  gets errors while the revert deploys, because the right goes away before the old code is live. Remove the line in a later deploy.
+- **Before you tell people,** install `Kolla.deb` on a clean Ubuntu 24.04, sign in with a code, close it and open it: you should still be
+  signed in.
+- The privacy page does not say who runs Kolla or how to reach them, because this repository is public. Decide how to add that.
+
+## Who can see what
+
+In the app, the owner never sees anyone's costs, or when someone uses Kolla. Outside the app, two places show more: the sender mailbox
+(step 5), and the AWS account, where an admin can read the table, its logs and its backups. Give as few people as possible access to them.
+
+The ranges on the owner's page need at least 20 people, but accounts are free. An owner who makes about 19 accounts of their own can find out
+whether one other person used Kolla in a finished month, got started, or tapped Download. No code in Kolla prevents this. The other limits
+are in [CONTRACT.md](CONTRACT.md#known-limits).
+
 ## When something is wrong
 
-- **A bad release:** revert the commit on `main`. That deploys the version before it.
+- **A bad release:** revert the commit on `main`. That deploys the version before it. To revert the release with owner statistics, first
+  read [its section](#the-release-with-owner-statistics): one line must stay.
 - **Test a site by hand:** `scripts/smoke.sh https://<site>`
-- **Read the API's log:** `aws logs tail /aws/lambda/kolla-api --since 1h --region eu-north-1`
+- **Read the API's log:** `aws logs tail /aws/lambda/kolla-api --since 1h --region eu-north-1`. It is kept for 7 days, because its lines hold times and routes.
 - **No code arrives:** look for `mail failed` or `invite failed` in the API's log. `ALARM_EMAIL` gets an alarm for them too.
   - `SMTPAuthenticationError`: make a new app password and run `scripts/set-secrets.sh` again.
   - `not configured`: the Gmail address is missing or wrong. Run the script.
   - `no ... mails left today`: that share of the day's mails is used up. It starts again after a day.
 - **Another owner:** change the owner's email with `scripts/set-secrets.sh`, wait five minutes, then sign out and sign in with a code. The
   previous owner becomes an ordinary user.
+- **The new owner cannot sign in:** their old account may have been half deleted. Set the address back to the previous owner with the same
+  script, wait five minutes, sign in, delete that person again under People, and then change the owner once more.
 - **`AccessDenied` in a deploy:** `infra/app` uses something new. Add that one permission in `infra/bootstrap/deploy_role.tf` and apply
   it by hand; the deploy role cannot change its own permissions.
 - **`Error acquiring the state lock`:** a deploy was stopped halfway. When no deploy is running, run `init` for `infra/app` as in step 4,

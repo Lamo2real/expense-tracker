@@ -3,6 +3,7 @@ import gzip
 import json
 
 import pytest
+from botocore.exceptions import ClientError, EndpointConnectionError
 
 from app import http
 from app.http import Response
@@ -44,3 +45,23 @@ def test_pictures_are_left_as_they_are(ask):
     answer = ask(picture, "gzip")
     assert base64.b64decode(answer["body"]) == picture
     assert "content-encoding" not in answer["headers"]
+
+
+@pytest.mark.parametrize(
+    ("error", "counted"),
+    [
+        (ValueError(), ["errors"]),
+        (http.ApiError(404, "not_found"), []),
+        (ClientError({"Error": {"Code": "X"}}, "GetItem"), []),
+        (EndpointConnectionError(endpoint_url="x"), []),
+    ],
+)
+def test_only_our_own_errors_are_counted(client, monkeypatch, error, counted):
+    def broken(*args):
+        raise error
+
+    seen = []
+    monkeypatch.setattr(http.counts, "problem", seen.append)
+    monkeypatch.setattr(http, "_dispatch", broken)
+    assert client.get("/").status == (404 if isinstance(error, http.ApiError) else 500)
+    assert seen == counted
