@@ -109,7 +109,7 @@
 /* Forced colours remove backgrounds and shadows, which are all that show the edges and the choice. */
 @media (forced-colors: active) {
   .btn, .choice-option { border: 1px solid; }
-  .choice-option:has(:checked) { background: Highlight; color: HighlightText; box-shadow: none; forced-color-adjust: none; }
+  .choice-option:has(:checked) { background: Highlight; color: HighlightText; box-shadow: none; outline-color: CanvasText; forced-color-adjust: none; }
 }
 
 /* Sheet */

@@ -149,14 +149,14 @@ export function App() {
   const unreachable = signedIn && stale.value;
   useEffect(() => {
     if (!unreachable) return;
-    let timer: ReturnType<typeof setTimeout>;
-    const later = () => { timer = setTimeout(again, TRY_AGAIN_MS); };
-    const again = async () => {
-      if (!document.hidden) await refresh();
-      if (stale.value) later();
-    };
-    later();
-    return () => clearTimeout(timer);
+    let trying = false; // a slow try must not be overtaken by the next
+    const timer = setInterval(async () => {
+      if (trying || document.hidden) return;
+      trying = true;
+      await refresh();
+      trying = false;
+    }, TRY_AGAIN_MS);
+    return () => clearInterval(timer);
   }, [unreachable]);
 
   let content;
