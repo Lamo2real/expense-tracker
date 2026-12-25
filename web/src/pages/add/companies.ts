@@ -103,9 +103,16 @@ export function groupCompanies(found: Service[]): Group[] {
 /** The company a typed name means, when it is exactly its name or another way to write it. */
 export const companyNamed = serviceNamed;
 
-/** Whether no company has the typed name, also not as a part of its own. */
-export const onlyGuesses = (name: string, found: Service[]) =>
-  !companyNamed(name) && !found.some((s) => compact(s.name).includes(compact(name)));
+/**
+ * Whether adding the typed name itself goes before the companies: when none in the catalogue has it, also not as a part of
+ * its own, and they are too many to see past. A few guesses are often a misspelled company ("netflic"), so they stay first.
+ * Live companies do not count: they come later, and the row must not move under a finger.
+ */
+export function ownGoesFirst(name: string, found: Service[]): boolean {
+  const guesses = found.filter((s) => !s.id.startsWith("app:"));
+  return (!guesses.length || guesses.length >= FEW)
+    && !companyNamed(name) && !guesses.some((s) => compact(s.name).includes(compact(name)));
+}
 
 /** What a subscription or bill can be. */
 export const recurringKinds: Category[] = [

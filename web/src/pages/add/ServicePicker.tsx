@@ -4,7 +4,7 @@ import { categoryName } from "../../lib/format";
 import { state } from "../../lib/store";
 import type { Category } from "../../lib/types";
 import { Field, Icon, ServiceLogo, TextInput } from "../../ui";
-import { companyNamed, onlyGuesses, useCompanies } from "./companies";
+import { companyNamed, ownGoesFirst, useCompanies } from "./companies";
 import { t } from "./copy";
 import { HitCount } from "./HitCount";
 import type { Picked } from "./Pickers";
@@ -28,9 +28,9 @@ export function ServicePicker({ onPick }: { onPick: (picked: Picked) => void }) 
     else onPick({ name, category: "subscriptions", service: null });
   };
 
-  // First when the companies are only guesses, or it would be out of sight below them. It stays put until the next hits are here.
+  // It stays put until the next hits are here.
   const ownFirst = useRef(false);
-  if (!waiting) ownFirst.current = name !== "" && onlyGuesses(name, found);
+  if (!waiting) ownFirst.current = name !== "" && ownGoesFirst(name, found);
   const own = (
     <li key="own">
       <button type="button" class="add-service" onClick={pickOwn}>

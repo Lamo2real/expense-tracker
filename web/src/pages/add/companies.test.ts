@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { rememberBrand, type Service } from "../../data/services";
-import { askLive, companyNamed, costNamed, groupCompanies, joinLive, nameWith, onlyGuesses, savedName, serviceFor, shouldAskLive } from "./companies";
+import { askLive, companyNamed, costNamed, groupCompanies, joinLive, nameWith, ownGoesFirst, savedName, serviceFor, shouldAskLive } from "./companies";
 
 it("fills in the company only when the whole name matches", () => {
   expect(companyNamed(" netflix ", [])?.id).toBe("netflix");
@@ -54,12 +54,19 @@ it("asks the live search when hits are few, or nobody in the catalogue has the n
   expect(ask("disney plus", 33)).toBe(false);
 });
 
-it("knows guesses from companies with the typed name", () => {
+it("puts the typed name before many guesses, but not before a company that was probably meant", () => {
   const make = (name: string): Service => ({ id: name, name, aliases: [], category: "other", rank: 0 });
-  expect(onlyGuesses("mormors kiosk", [make("Pressbyrån"), make("7-Eleven")])).toBe(true);
-  expect(onlyGuesses("press", [make("Pressbyrån")])).toBe(false);
-  expect(onlyGuesses("netflx", [make("Netflix")])).toBe(false); // a known way to write it
-  expect(onlyGuesses("zzyzx", [])).toBe(true);
+  const many = ["Pressbyrån", "7-Eleven", "Tempo", "ICA", "Coop"].map((name) => make(name));
+  expect(ownGoesFirst("mormors kiosk", many)).toBe(true);
+  expect(ownGoesFirst("press", many)).toBe(false);
+  expect(ownGoesFirst("netflx", many)).toBe(false); // a known way to write Netflix
+  expect(ownGoesFirst("netflic", [make("Netflix")])).toBe(false);
+  expect(ownGoesFirst("zzyzx", [])).toBe(true);
+});
+
+it("leaves the typed name where it is when live companies arrive", () => {
+  const live = rememberBrand({ id: "app:77", name: "Zzyzx", category: "other" });
+  expect(ownGoesFirst("zzyzx", joinLive("zzyzx", [], [live]).found)).toBe(true);
 });
 
 it("gives a cost from the welcome its company and type", () => {

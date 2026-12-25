@@ -99,7 +99,7 @@ The audience is Gen Z in Sweden, and the app is open to everyone. Search works b
 - **Catalogue**: `web/src/data/catalogue/<area>.ts`, each default-exporting `Entry[]` = `[id, name, category, domain, words]`; `words` is a comma-separated string of aliases, Swedish and English search words, common misspellings
   ("burger,hamburgare,snabbmat,fast food"). Ids are `[a-z0-9-]{1,40}`, permanent once released.
 - **Search order**: exact name, start of a name word, start of an alias, start of a meaning word, inside a name, then one-typo matches; popular first within each. "burgers" shows McDonald's, Max, Burger King, then Foodora, Uber Eats, Bolt Food.
-  In the subscription search, adding the typed name yourself comes last, but first when no company has that name or has it inside its own.
+  In the subscription search, adding the typed name yourself comes last, but first when nothing in the catalogue has that name in its own and there are no hits or five or more; fewer are often a misspelled company.
 - **Live lookup**: when the catalogue gives few or no results, `GET /api/brands?q=` (signed in, rate limited) asks the iTunes Search API (country se, then us) and returns `{brands: {id: "app:<number>", name, category}[]}`;
   only the search text leaves our servers, never anything about the user. A search is remembered per person, never shared: a quick answer would tell others that somebody had searched for that company.
   It is saved as `U#<id>`/`BRANDQ#<hash of the search>` for 90 days (1 day when nothing was found) and goes away with the account. Icons are shared by everyone (`BRAND#<number>`/`BRAND`).

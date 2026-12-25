@@ -60,7 +60,7 @@ async function openAdd() {
   try {
     (await loadAddSheet()).addOpen.value = {};
   } catch {
-    if (addFailed) location.reload(); // Safari never asks again for a file that failed
+    if (addFailed) return location.reload(); // Safari never asks again for a file that failed
     addFailed = true;
     toastFail(t("failedText"));
   }
