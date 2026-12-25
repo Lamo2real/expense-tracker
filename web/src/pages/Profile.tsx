@@ -1,6 +1,8 @@
 import { state } from "../lib/store";
 import { Access } from "./profile/Access";
 import { t } from "./profile/copy";
+import { Counting } from "./profile/Counting";
+import { Devices } from "./profile/Devices";
 import { Install } from "./profile/Install";
 import { Limits } from "./profile/Limits";
 import { You } from "./profile/You";
@@ -16,9 +18,13 @@ export default function Profile() {
         <h1>{me.name || t("title")}</h1>
         <p class="profile-muted">{me.email}</p>
       </header>
-      <Install />
+      <div class="profile-get">
+        <Install />
+        <Devices />
+      </div>
       <You me={me} />
       <Limits data={data} />
+      <Counting me={me} />
       <Access me={me} />
     </div>
   );

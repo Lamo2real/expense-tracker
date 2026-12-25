@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { api, onSignedOut } from "./api";
+import { api, newSignIn, onSignedOut } from "./api";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -39,4 +39,37 @@ test("turns failures into stable codes, and reports a 401", async () => {
 
   vi.stubGlobal("fetch", () => Promise.reject(new TypeError()));
   await expect(api.get("/api/state")).rejects.toMatchObject({ code: "offline", status: 0 });
+});
+
+test("a 401 from before the latest sign-in fails, but does not sign the new one out", async () => {
+  const signedOut = vi.fn();
+  onSignedOut(signedOut);
+  answer(401, { error: "unauthorized" });
+
+  // Also for a change, which first has to work out its hash.
+  const late = [api.get("/api/state"), api.post("/api/loans", {})];
+  newSignIn();
+  for (const call of late) await expect(call).rejects.toMatchObject({ code: "unauthorized", status: 401 });
+  expect(signedOut).not.toHaveBeenCalled();
+
+  await expect(api.get("/api/state")).rejects.toMatchObject({ status: 401 });
+  expect(signedOut).toHaveBeenCalledOnce();
+});
+
+test("signing in waits for the calls under way, so that their cookies cannot replace the new ones", async () => {
+  const sent: string[] = [];
+  let slow!: (response: Response) => void;
+  vi.stubGlobal("fetch", (path: string) => {
+    sent.push(path);
+    return path === "/api/state" ? new Promise<Response>((resolve) => (slow = resolve)) : Promise.resolve(new Response("{}"));
+  });
+  const state = api.get("/api/state");
+  const entering = api.signIn("/api/auth/verify", {});
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(sent).toEqual(["/api/state"]);
+
+  slow(new Response(JSON.stringify({ error: "unauthorized" }), { status: 401 })); // a failed one is over too
+  await expect(state).rejects.toMatchObject({ status: 401 });
+  await entering;
+  expect(sent).toEqual(["/api/state", "/api/auth/verify"]);
 });

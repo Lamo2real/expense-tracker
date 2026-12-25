@@ -6,6 +6,7 @@
     "icons": "tauri icon app-icon.png",
     "build:mac": "npm run icons && tauri build --target universal-apple-darwin --bundles dmg -- --locked",
     "build:windows": "npm run icons && tauri build --bundles nsis -- --locked",
+    "build:linux": "npm run icons && tauri build --bundles deb -- --locked",
     "test": "node --test"
   },
   "devDependencies": {

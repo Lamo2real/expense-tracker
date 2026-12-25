@@ -11,9 +11,8 @@ from datetime import UTC, datetime
 from ipaddress import ip_address, ip_network
 from typing import Any
 
-from app import config, mail
+from app import config, counts, mail
 from app.http import (
-    SESSION_SECONDS,
     ApiError,
     Request,
     Response,
@@ -31,6 +30,7 @@ CODE_ATTEMPTS = 5
 CODES_KEPT = 3  # a new code leaves the ones just sent valid
 INVITE_SECONDS = 7 * 86400
 CHALLENGE_SECONDS = 5 * 60
+NETWORK_SECONDS = 90 * 86400
 MAX_PASSKEYS = 20
 MAX_INCOME = 10**11  # öre
 
@@ -65,6 +65,7 @@ def me_json(user: Item) -> dict[str, Any]:
         "income": user.get("income"),
         "onboarded": user.get("onboarded", False),
         "has_passkey": user.get("has_passkey", False),
+        "counted": user.get("counted", True),
     }
 
 
@@ -101,10 +102,10 @@ def revoke_sessions(store: Store, user_id: str) -> None:
     store.update(f"U#{user_id}", "PROFILE", {"sessions_from": int(time.time()) + 1})
 
 
-def delete_user(store: Store, user: Item) -> None:
+def delete_user(store: Store, user: Item) -> bool:
     """Remove a user and everything they saved. The profile goes last: if something fails on the way, the
     person is still in the owner's list, switched off, and can be deleted again. `deleting` also makes a
-    save that is under way take its item back."""
+    save that is under way take its item back. False when another request removed the profile first."""
     pk = f"U#{user['id']}"
     store.update(pk, "PROFILE", {"status": "disabled", "deleting": True})
     delete_passkeys(store, user["id"])
@@ -115,7 +116,7 @@ def delete_user(store: Store, user: Item) -> None:
     link = store.get(f"EMAIL#{user['email']}", "USER")
     if link and link["user_id"] == user["id"]:  # on a second run the address can have a new account
         store.delete(link["pk"], "USER")
-    store.delete(pk, "PROFILE")
+    return store.take(pk, "PROFILE") is not None
 
 
 # Sign in with a code
@@ -142,7 +143,7 @@ def send_code(req: Request) -> Response:
         browser = secrets.token_urlsafe(32)
     code = f"{secrets.randbelow(10**6):06}"
     _add_code(email, code, browser)
-    if not user or user["status"] != "disabled":
+    if not user or user["status"] != "disabled" or email == config.owner_email():
         # The answer is the same for all, even when the mail fails or the day's mails are used up.
         with suppress(ApiError):
             if email != config.owner_email():
@@ -168,20 +169,43 @@ def verify_code(req: Request) -> Response:
         raise ApiError(400, "wrong_code")
 
     user = _user_by_email(email) or _create_user(email, _lang(req))
-    if user["status"] == "invited":
+    if user["status"] == "disabled" and email == config.owner_email():
+        user = _turn_on(user)
+    joins = user["status"] == "invited"
+    if joins:
         # The code proves the same thing as the invite link: the person can read this mailbox.
-        user = db.update(user["pk"], "PROFILE", _ACTIVE, expect={"status": "invited", "email": email})
+        user = db.update(user["pk"], "PROFILE", _active(), expect={"status": "invited", "email": email})
     # While the owner corrects an invited address, its link can point to a profile with the other address.
     if not user or user["status"] != "active" or user["email"] != email:
         raise ApiError(400, "wrong_code")
     if email == config.owner_email():
         user = _as_owner(user)
+    if joins:
+        counts.joined(user)
     response = _signed_in(req, user)
     response.cookies.append(cookie("code", "", 0))
     return response
 
 
-_ACTIVE = {"status": "active", "joined": True, "invite": None, "invite_expires": None}
+def _active() -> Item:
+    """What changes in the profile when an invited person joins."""
+    joined_on = counts.today().isoformat()
+    return {
+        "status": "active",
+        "joined": True,
+        "joined_on": joined_on,
+        "invite": None,
+        "invite_expires": None,
+    }
+
+
+def _turn_on(user: Item) -> Item:
+    """The setting can name someone who was turned off before. Nobody else could turn the new owner on."""
+    changes = {
+        "status": "active" if user.get("joined", True) else "invited",
+        "paused_month": counts.month_of(counts.today()),
+    }
+    return db.update(user["pk"], "PROFILE", changes, expect={"status": "disabled", "deleting": None}) or user
 
 
 def _as_owner(user: Item) -> Item:
@@ -266,9 +290,11 @@ def _create_user(email: str, lang: str = "sv") -> Item:
         "lang": lang,
         "status": "active",
         "created": created,
+        "joined_on": counts.today().isoformat(),
         "sessions_from": now,  # a reused id must not bring old sessions back to life
     }
     if db.put(profile, if_absent=True):
+        counts.joined(profile)
         return profile
     return db.get(profile["pk"], "PROFILE") or profile
 
@@ -279,14 +305,16 @@ def _network_key(user: Item, network: str) -> tuple[str, str]:
 
 
 def _signed_in(req: Request, user: Item) -> Response:
+    # The session this browser had ends first: a late cookie of it must not bring the other account back.
+    end_session(req)
     pk, sk = _network_key(user, _network(req.ip))
-    db.put({"pk": pk, "sk": sk, "ttl": int(time.time()) + SESSION_SECONDS})
-    return Response(me_json(user), cookies=[start_session(user["id"])])
+    db.put({"pk": pk, "sk": sk, "ttl": int(time.time()) + NETWORK_SECONDS})
+    return Response(me_json(user), cookies=start_session(user["id"]))
 
 
 @route("POST", "/api/auth/logout", auth=None)
 def logout(req: Request) -> Response:
-    return Response(status=204, cookies=[end_session(req)])
+    return Response(status=204, cookies=end_session(req))
 
 
 @route("POST", "/api/auth/logout-all")
@@ -295,7 +323,7 @@ def logout_everywhere(req: Request) -> Response:
     revoke_sessions(db, req.user["id"])
     delete_passkeys(db, req.user["id"])
     db.update(req.user["pk"], "PROFILE", {"has_passkey": False})
-    return Response(status=204, cookies=[end_session(req)])
+    return Response(status=204, cookies=end_session(req))
 
 
 # Invites
@@ -313,10 +341,11 @@ def accept_invite(req: Request) -> Response:
     invite, user = _invite(req)
     # This step works once: it needs the invite's hash in the profile, and removes it.
     expect = {"status": "invited", "invite": user["invite"], "email": invite["email"]}
-    user = db.update(user["pk"], "PROFILE", _ACTIVE | {"name": name}, expect=expect)
+    user = db.update(user["pk"], "PROFILE", _active() | {"name": name}, expect=expect)
     if not user:
         raise ApiError(400, "invite_invalid")
     db.delete(invite["pk"], "INVITE")
+    counts.joined(user)
     return _signed_in(req, user)
 
 
@@ -530,6 +559,10 @@ def change_me(req: Request) -> dict[str, Any]:
         if type(req.json["onboarded"]) is not bool:
             raise ApiError(400, "bad_onboarded")
         changes["onboarded"] = req.json["onboarded"]
+    if "counted" in req.json:
+        if type(req.json["counted"]) is not bool:
+            raise ApiError(400, "bad_counted")
+        changes["counted"] = req.json["counted"]
     if not changes:
         return me_json(req.user)
     user = db.update(req.user["pk"], "PROFILE", changes)
@@ -542,8 +575,9 @@ def change_me(req: Request) -> dict[str, Any]:
 def delete_me(req: Request) -> Response:
     if req.user["role"] == "owner":
         raise ApiError(403, "forbidden")
-    delete_user(db, req.user)
-    return Response(status=204, cookies=[end_session(req)])
+    if delete_user(db, req.user):
+        counts.closed()
+    return Response(status=204, cookies=end_session(req))
 
 
 # Input and rate limits
@@ -609,4 +643,5 @@ def _limit_mails(share: str, most: int) -> None:
         _limit(f"mails-{share}", most, 86400)
     except ApiError:
         print(f"mail failed: no {share} mails left today")  # an alarm looks for "mail failed"
+        counts.problem("mail")
         raise

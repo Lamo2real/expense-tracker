@@ -7,14 +7,16 @@ import { go, Link, path } from "./lib/router";
 import { me, refresh, session, start, state } from "./lib/store";
 import { Button, Icon, toastFail, Toasts, type IconName } from "./ui";
 
-type Page = "home" | "costs" | "stats" | "profile" | "people" | "login" | "invite";
+type Page = "home" | "costs" | "stats" | "profile" | "people" | "users" | "privacy" | "login" | "invite";
 
 const routes: Record<string, Page> = {
   "/": "home",
   "/costs": "costs",
   "/stats": "stats",
+  "/stats/app": "users",
   "/profile": "profile",
   "/people": "people",
+  "/privacy": "privacy",
   "/login": "login",
   "/invite": "invite",
 };
@@ -25,9 +27,14 @@ const loaders: Record<Page, () => Promise<{ default: ComponentType }>> = {
   stats: () => import("./pages/Stats"),
   profile: () => import("./pages/Profile"),
   people: () => import("./pages/People"),
+  users: () => import("./pages/OwnerStats"),
+  privacy: () => import("./pages/Privacy"),
   login: () => import("./pages/Login"),
   invite: () => import("./pages/Invite"),
 };
+
+/** Everyone else is sent home. The server refuses them too. */
+const ownerPages: Page[] = ["people", "users"];
 
 const loaded = signal<Partial<Record<Page, ComponentType>>>({});
 
@@ -61,19 +68,19 @@ const offline = signal(!navigator.onLine);
 
 /** Where this visitor may be: the path itself, or the page to send them to. */
 function allowed(current: string): string {
-  if (current === "/invite") return current;
+  if (current === "/invite" || current === "/privacy") return current;
   if (session.value === "out") return "/login";
   if (session.value !== "in") return current;
   const page = routes[current];
   if (me.value?.onboarded === false) return "/invite"; // the welcome
-  if (!page || page === "login" || (page === "people" && me.value?.role !== "owner")) return "/";
+  if (!page || page === "login" || (ownerPages.includes(page) && me.value?.role !== "owner")) return "/";
   return current;
 }
 
 export function App() {
   const target = allowed(path.value);
   const page = routes[target];
-  const open = target === "/invite" || target === "/login";
+  const open = target === "/invite" || target === "/login" || target === "/privacy";
   const signedIn = session.value === "in";
 
   useEffect(() => {
@@ -89,7 +96,7 @@ export function App() {
     if (!signedIn) return;
     const timer = setTimeout(() => {
       const pages: Page[] = ["home", "costs", "stats", "profile"];
-      if (me.value?.role === "owner") pages.push("people");
+      if (me.value?.role === "owner") pages.push(...ownerPages);
       void Promise.allSettled([loadAddSheet(), ...pages.map(load)]);
     }, 800);
     return () => clearTimeout(timer);
@@ -216,7 +223,7 @@ function Failed({ onRetry }: { onRetry: () => void }) {
 function Nav({ current }: { current: string }) {
   const item = (href: string, icon: IconName, label: string) => (
     <li>
-      <Link class="app-nav-item" href={href} aria-label={label} title={label} aria-current={current === href ? "page" : undefined}>
+      <Link class="app-nav-item" href={href} aria-label={label} title={label} aria-current={current === href || (href !== "/" && current.startsWith(`${href}/`)) ? "page" : undefined}>
         <Icon name={icon} size={26} />
       </Link>
     </li>

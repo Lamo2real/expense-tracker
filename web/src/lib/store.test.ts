@@ -54,6 +54,23 @@ test("signing in as someone else forgets the person before, also when the new da
   expect(session.value).toBe("failed");
 });
 
+test("a 401 from before the sign-in does not wipe the new one", async () => {
+  let reply!: (response: Response) => void;
+  vi.stubGlobal("fetch", () => new Promise<Response>((resolve) => (reply = resolve)));
+  const old = loadState();
+  vi.stubGlobal("fetch", async () => json(userState("Robin")));
+  await signedIn();
+
+  reply(json({ error: "unauthorized" }, 401));
+  await expect(old).rejects.toMatchObject({ status: 401 });
+  expect(me.value?.name).toBe("Robin");
+  expect(session.value).toBe("in");
+
+  vi.stubGlobal("fetch", async () => json({ error: "unauthorized" }, 401));
+  await expect(loadState()).rejects.toMatchObject({ status: 401 });
+  expect(session.value).toBe("out");
+});
+
 test("tabs follow each other when someone signs out or in", async () => {
   const other = new BroadcastChannel("kolla");
   const heard: unknown[] = [];
@@ -77,4 +94,57 @@ test("tabs follow each other when someone signs out or in", async () => {
   await logout().catch(() => {});
   await vi.waitFor(() => expect(heard.at(-1)).toBeNull());
   other.close();
+});
+
+test("a tab that is loading asks the server when another one says that nobody is signed in", async () => {
+  const other = new BroadcastChannel("kolla");
+  let first!: (response: Response) => void;
+  const fetch = vi.fn(() => new Promise<Response>((resolve) => (first = resolve)));
+  vi.stubGlobal("fetch", fetch);
+  void signedIn();
+
+  const again = vi.fn(async () => json(userState("Robin")));
+  vi.stubGlobal("fetch", again);
+  other.postMessage(null);
+  await vi.waitFor(() => expect(me.value?.name).toBe("Robin"));
+  expect(again).toHaveBeenCalledOnce();
+  first(json(userState("Sam"))); // overtaken
+
+  vi.stubGlobal("fetch", async () => json({ error: "unauthorized" }, 401));
+  session.value = "loading";
+  other.postMessage(null);
+  await vi.waitFor(() => expect(session.value).toBe("out"));
+  expect(state.value).toBeNull();
+  other.close();
+});
+
+/** The same store again, as another tab of the browser has it. */
+async function otherTab(): Promise<typeof import("./store")> {
+  vi.resetModules();
+  return import("./store");
+}
+
+test("a late 401 in one tab does not sign out the tab that has just signed in", async () => {
+  const other = await otherTab();
+  let late!: (response: Response) => void;
+  vi.stubGlobal("fetch", () => new Promise<Response>((resolve) => (late = resolve)));
+  const opening = other.start();
+
+  // This tab signs in, and its own answer takes longer than the 401.
+  const answers: ((response: Response) => void)[] = [];
+  vi.stubGlobal("fetch", () => new Promise<Response>((resolve) => answers.push(resolve)));
+  const entering = signedIn();
+  await vi.waitFor(() => expect(answers).toHaveLength(2)); // the other tab has heard it, and asks again too
+  late(json({ error: "unauthorized" }, 401));
+  await opening;
+  vi.stubGlobal("fetch", async () => json(userState("Robin")));
+  answers.forEach((answer) => answer(json(userState("Robin"))));
+  await entering;
+
+  await vi.waitFor(() => expect([me.value?.name, other.me.value?.name]).toEqual(["Robin", "Robin"]));
+  expect([session.value, other.session.value]).toEqual(["in", "in"]);
+
+  vi.stubGlobal("fetch", async () => new Response(null, { status: 204 }));
+  await other.logout();
+  await vi.waitFor(() => expect(session.value).toBe("out"));
 });

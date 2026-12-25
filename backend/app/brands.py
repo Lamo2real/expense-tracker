@@ -1,7 +1,8 @@
 """Companies outside the catalogue, found in the App Store: a name search and the official app icon.
 
 Only the search text or an app number leaves our server, never anything about the person who asks.
-Answers are cached in the table for everyone, so Apple is asked about the same thing once.
+A search is remembered with the person who made it, under a hash, and goes away with the account: shared, a
+quick answer would tell others that somebody here had searched for that company. Icons are shared by everyone.
 """
 
 import json
@@ -16,7 +17,8 @@ from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from app.auth import _limit, _limit_networks, _network
-from app.http import ApiError, Response, route
+from app.expenses import _keep
+from app.http import ApiError, Response, hash_token, route
 from app.http import Request as ApiRequest
 from app.store import Item, db
 
@@ -61,7 +63,8 @@ def search(req: ApiRequest) -> dict[str, Any]:
         return {"brands": []}
     _limit(f"brands#{req.user['id']}", 30, 60)
 
-    cached = db.get(f"BRANDQ#{query}", "BRANDQ")
+    key = req.user["pk"], f"BRANDQ#{hash_token(query)}"
+    cached = db.get(*key)
     if not cached:
         _limit(f"brands-new#{req.user['id']}", 5, 60)  # one person must not use up what all share
         brands: list[Item] = []
@@ -70,8 +73,9 @@ def search(req: ApiRequest) -> dict[str, Any]:
             if brands := _relevant(query, found):
                 break
         for brand in brands:
-            _save("BRAND", brand["id"].removeprefix("app:"), KEEP_ICON, icon=brand.pop("icon"))
-        cached = _save("BRANDQ", query, KEEP if brands else KEEP_EMPTY, brands=brands)
+            _save(f"BRAND#{brand['id'].removeprefix('app:')}", "BRAND", KEEP_ICON, icon=brand.pop("icon"))
+        cached = _save(*key, KEEP if brands else KEEP_EMPTY, brands=brands)
+        _keep(req, key[1])
     return {"brands": cached["brands"]}
 
 
@@ -93,8 +97,8 @@ def logo(req: ApiRequest) -> Response:
     return Response(data, headers=headers)
 
 
-def _save(kind: str, key: str, seconds: int, **values: Any) -> Item:
-    item = {"pk": f"{kind}#{key}", "sk": kind, "ttl": int(time.time()) + seconds, **values}
+def _save(pk: str, sk: str, seconds: int, **values: Any) -> Item:
+    item = {"pk": pk, "sk": sk, "ttl": int(time.time()) + seconds, **values}
     db.put(item)
     return item
 
@@ -104,8 +108,8 @@ def _look_up(req: ApiRequest, number: str) -> Item:
     for country in COUNTRIES:
         for app in _ask("lookup", id=number, country=country):
             if str(app.get("trackId")) == number and (icon := _icon(app)):
-                return _save("BRAND", number, KEEP_ICON, icon=icon)
-    return _save("BRAND", number, KEEP_EMPTY, icon=None)
+                return _save(f"BRAND#{number}", "BRAND", KEEP_ICON, icon=icon)
+    return _save(f"BRAND#{number}", "BRAND", KEEP_EMPTY, icon=None)
 
 
 def _ask(what: str, **params: str) -> list[dict[str, Any]]:
@@ -120,11 +124,11 @@ def _ask(what: str, **params: str) -> list[dict[str, Any]]:
         return [app for app in results if app.get("wrapperType") == "software"]
     except HTTPError as error:
         if error.code in (403, 429):
-            _save("RATE", f"itunes-pause-{what}", 60)
+            _save(f"RATE#itunes-pause-{what}", "RATE", 60)
         raise ApiError(503, "try_later") from None
     except (OSError, HTTPException, ValueError, KeyError, TypeError, AttributeError) as error:
         if isinstance(getattr(error, "reason", error), TimeoutError):
-            _save("RATE", f"itunes-pause-{what}", 15)
+            _save(f"RATE#itunes-pause-{what}", "RATE", 15)
         raise ApiError(503, "try_later") from None
 
 

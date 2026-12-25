@@ -1,8 +1,9 @@
+import { signal } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api, ApiFail } from "../lib/api";
 import { defineCopy, lang, setLang } from "../lib/i18n";
 import { signInWithPasskey } from "../lib/passkey";
-import { go } from "../lib/router";
+import { go, Link, path } from "../lib/router";
 import { signedIn } from "../lib/store";
 import type { Me } from "../lib/types";
 import { Button, Field, SendButton, TextInput, toast } from "../ui";
@@ -32,6 +33,8 @@ const t = defineCopy({
     resent: "En ny kod är på väg.",
     help: "Kom det inget mejl? Titta i skräpposten.",
     change: "Byt e-post",
+    stay: "Du är inloggad här tills du har varit borta i 1 månad. Det sparas i en kaka.",
+    privacy: "Så skyddar vi dig",
     back: "Tillbaka",
   },
   en: {
@@ -53,6 +56,8 @@ const t = defineCopy({
     resent: "A new code is on its way.",
     help: "No email? Look in your spam folder.",
     change: "Change email",
+    stay: "You stay signed in here until you have been away for 1 month. A cookie remembers it.",
+    privacy: "How we protect you",
     back: "Back",
   },
 });
@@ -68,19 +73,29 @@ function enter(user: Me) {
   go(user.onboarded ? "/" : "/invite", { replace: true });
 }
 
+// Kept while the person reads the privacy page, so that the code they were sent still has its place to go.
+const step = signal<"start" | "email" | "code">("start");
+const email = signal("");
+
 export default function Login() {
-  const [step, setStep] = useState<"start" | "email" | "code">("start");
-  const [email, setEmail] = useState("");
   const able = canUsePasskey.value;
 
+  useEffect(() => () => {
+    if (path.value === "/privacy") return;
+    step.value = "start";
+    email.value = "";
+  }, []);
+
   if (able === null) return null; // The browser answers within a few milliseconds.
-  if (step === "code") return <CodeStep key="code" email={email} onChange={() => setStep("email")} />;
-  if (step === "start" && able) return <StartStep key="start" onEmail={() => setStep("email")} />;
+  if (step.value === "code") return <CodeStep key="code" email={email.value} onChange={() => (step.value = "email")} />;
+  if (step.value === "start" && able) return <StartStep key="start" onEmail={() => (step.value = "email")} />;
   return (
-    <EmailStep key="email" email={email} onEmail={setEmail} onSent={() => setStep("code")}
-      onBack={able ? () => setStep("start") : undefined} />
+    <EmailStep key="email" email={email.value} onEmail={(text) => (email.value = text)} onSent={() => (step.value = "code")}
+      onBack={able ? () => (step.value = "start") : undefined} />
   );
 }
+
+const Privacy = () => <Link class="auth-link login-privacy" href="/privacy">{t("privacy")}</Link>;
 
 function Language() {
   const other = lang.value === "sv" ? "en" : "sv";
@@ -164,6 +179,7 @@ function EmailStep({ email, onEmail, onSent, onBack }: EmailStepProps) {
         <SendButton label={t("send")} sentLabel={t("sent")} onSend={send} ownError />
         {onBack && <Button full disabled={locked} onClick={onBack}>{t("back")}</Button>}
       </form>
+      <Privacy />
     </Frame>
   );
 }
@@ -183,7 +199,7 @@ function CodeStep({ email, onChange }: { email: string; onChange: () => void }) 
     setBusy(true);
     setError("");
     try {
-      enter(await api.post<Me>("/api/auth/verify", { email: email.trim(), code: digits, lang: lang.value }));
+      enter(await api.signIn<Me>("/api/auth/verify", { email: email.trim(), code: digits, lang: lang.value }));
     } catch (cause) {
       // Keep the digits when the code itself was not the problem, so one tap tries again.
       if (cause instanceof ApiFail && cause.code === "wrong_code") setCode("");
@@ -228,6 +244,7 @@ function CodeStep({ email, onChange }: { email: string; onChange: () => void }) 
           <TextInput ref={input} class="input login-code" name="code" inputMode="numeric" autocomplete="one-time-code"
             enterkeyhint="go" value={code} readOnly={busy} onInput={type} />
         </Field>
+        <p class="login-help">{t("stay")}</p>
         <Button variant="cta" type="submit" full busy={busy} disabled={code.length < 6}>{t("signIn")}</Button>
         <Button full busy={resending} disabled={seconds > 0 || busy} onClick={resend}>
           {seconds > 0 ? t("wait", { seconds }) : t("resend")}
@@ -236,6 +253,7 @@ function CodeStep({ email, onChange }: { email: string; onChange: () => void }) 
       <div>
         <p class="login-help">{t("help")}</p>
         <button type="button" class="auth-link" disabled={busy} onClick={onChange}>{t("change")}</button>
+        <Privacy />
       </div>
     </Frame>
   );

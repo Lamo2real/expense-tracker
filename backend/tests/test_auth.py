@@ -11,7 +11,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
 from webauthn.helpers import base64url_to_bytes, bytes_to_base64url
 
-from app import auth, config, mail
+from app import auth, config, counts, mail
 from app.http import ApiError, hash_token
 from app.store import USERS
 
@@ -180,6 +180,7 @@ def test_strangers_cannot_use_up_the_mails_of_people_at_home(client, outbox, sto
     assert "mail failed" not in capsys.readouterr().out
     assert ask_from(client, 2, "bo@example.com") == 204
     assert "mail failed: no away mails left today" in capsys.readouterr().out
+    assert [month["mail"] for month in store.query("STATS", "MONTH#")] == [1]
     ask_code(client, outbox)
     assert [message["To"] for message in outbox] == ["bo@example.com", ANNA]
 
@@ -245,7 +246,7 @@ def test_odd_invite_tokens(client, token):
 
 def test_joining_wins_over_a_new_invite_at_the_same_moment(store):
     person = add_user(store, "invited")
-    store.update("U#anna", "PROFILE", auth._ACTIVE)
+    store.update("U#anna", "PROFILE", auth._active())
     with pytest.raises(ApiError, match="not_invited"):
         auth.new_invite(store, person)
     assert not store.get("U#anna", "PROFILE").get("invite")
@@ -329,6 +330,24 @@ def test_disabled_user_gets_no_code_or_session(client, outbox, store):
     assert outbox == []
 
 
+@pytest.mark.parametrize("joined", [True, False])
+def test_a_new_owner_who_was_turned_off_can_sign_in(client, outbox, store, joined):
+    add_user(store, "disabled")
+    store.update("U#anna", "PROFILE", {"joined": joined})
+    config.use(owner_email=ANNA, gmail_user="sender@example.com", gmail_password="x")
+    assert sign_in(client, outbox).json["role"] == "owner"
+    assert client.get("/api/people").status == 200
+    assert store.get("U#anna", "PROFILE")["joined"] is True
+
+
+def test_a_new_owner_whose_deletion_was_cut_short_stays_off(client, outbox, store):
+    add_user(store, "disabled")
+    store.update("U#anna", "PROFILE", {"deleting": True})
+    config.use(owner_email=ANNA, gmail_user="sender@example.com", gmail_password="x")
+    code = ask_code(client, outbox)
+    assert client.post("/api/auth/verify", {"email": ANNA, "code": code}).status == 400
+
+
 def test_invite_works_once(client, new_client, store):
     person = add_user(store, "invited")
     old = auth.new_invite(store, person)
@@ -386,6 +405,35 @@ def test_me_changes_only_allowed_fields(client, outbox, store):
         {"onboarded": 1},
     ):
         assert client.put("/api/me", bad).status == 400
+
+
+def test_a_person_can_choose_not_to_be_counted(client, outbox, store):
+    add_user(store)
+    assert sign_in(client, outbox).json["counted"] is True
+    assert client.put("/api/me", {"counted": False}).json["counted"] is False
+    for bad in (0, None, "no"):
+        assert client.put("/api/me", {"counted": bad}).json == {"error": "bad_counted"}
+    assert store.get("U#anna", "PROFILE")["counted"] is False
+
+
+def test_the_day_someone_joins_is_kept_but_never_shown(client, new_client, outbox, store):
+    today = counts.today().isoformat()
+    new = sign_in(client, outbox, "bo@example.com").json
+    add_user(store, "invited")
+    invited = sign_in(new_client(), outbox).json
+    token = auth.new_invite(store, add_user(store, "invited", "eve", "eve@example.com"))
+    eve = new_client().post("/api/invite/accept", {"token": token, "name": "Eve"}).json
+    for answer in (new, invited, eve):
+        assert store.get(f"U#{answer['id']}", "PROFILE")["joined_on"] == today
+        assert "joined_on" not in answer
+    assert sum(month.get("joined", 0) for month in store.query("STATS", "MONTH#")) == 3
+
+
+def test_networks_are_remembered_for_ninety_days(client, outbox, store):
+    add_user(store)
+    sign_in(client, outbox)
+    (network,) = store.query("U#anna", "NET#")
+    assert abs(network["ttl"] - time.time() - 90 * 86400) < 5
 
 
 class Authenticator:

@@ -75,7 +75,7 @@ export async function signInWithPasskey(): Promise<Me> {
     }),
   );
   const response = credential.response as AuthenticatorAssertionResponse;
-  return api.post<Me>("/api/auth/passkey/verify", {
+  return api.signIn<Me>("/api/auth/passkey/verify", {
     id: credential.id,
     rawId: credential.id,
     type: credential.type,

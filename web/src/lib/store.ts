@@ -1,5 +1,5 @@
 import { computed, signal } from "@preact/signals";
-import { api, ApiFail, onSignedOut } from "./api";
+import { api, ApiFail, newSignIn, onSignedOut } from "./api";
 import { setLang } from "./i18n";
 import type { State } from "./types";
 
@@ -53,11 +53,14 @@ function forget(next: "loading" | "out") {
 
 // Every tab and window shares one sign-in. They tell each other who it is, null for nobody, so that none keeps showing someone else.
 const tabs = new BroadcastChannel("kolla");
-let shared: string | null | undefined; // the last thing said or heard, so that nobody repeats it
+const NEW = "new"; // someone has just signed in, and their id is not known yet
+let shared: string | null | undefined; // the last id or null said or heard, so that nobody repeats it
 tabs.onmessage = ({ data: user }: MessageEvent<string | null>) => {
+  if (user === NEW) return void renew();
   shared = user;
-  if (user === null) void forget("out");
-  else if (user !== me.value?.id) void signedIn();
+  // A 401 for the sign-in before can reach another tab just after a new one. While this tab is loading, it asks the server itself.
+  if (user === null && session.value !== "loading") void forget("out");
+  else if (user !== me.value?.id) void renew();
 };
 
 function tell(user: string | null) {
@@ -102,10 +105,17 @@ export async function start(): Promise<void> {
   await settle(fresh, load);
 }
 
-/** Someone has just signed in. Whoever was here before is forgotten first, also when the new person's data cannot be loaded. */
-export function signedIn(): Promise<void> {
+/** Whoever was here before is forgotten first, also when the new person's data cannot be loaded. */
+function renew(): Promise<void> {
+  newSignIn();
   void forget("loading");
   return settle(refresh(), latest);
+}
+
+/** Someone has just signed in. The other tabs hear it at once, so that their late 401s do not count either. */
+export function signedIn(): Promise<void> {
+  tabs.postMessage(NEW);
+  return renew();
 }
 
 /** Runs a change, then refreshes. A failed refresh is not a failed change, so it must not invite a second try. */

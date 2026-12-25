@@ -10,7 +10,7 @@ from email.utils import localtime, make_msgid
 from pathlib import Path
 from string import Template
 
-from app import config
+from app import config, counts
 from app.http import ApiError
 
 _HOST = "smtp.gmail.com"
@@ -140,6 +140,7 @@ def _sender() -> Address:
         return Address("Kolla", addr_spec=config.gmail_user().strip())
     except (ValueError, MessageError):  # still "unset", or not an address
         print("mail failed: not configured")
+        counts.problem("mail")
         raise ApiError(502, "mail_failed") from None
 
 
@@ -160,4 +161,5 @@ def _send(message: EmailMessage) -> None:
             smtp.send_message(message)
     except (smtplib.SMTPException, OSError, ValueError) as error:  # ValueError: letters no password has
         print(f"mail failed: {type(error).__name__}")  # the error text can hold the address
+        counts.problem("mail")
         raise ApiError(502, "mail_failed") from None

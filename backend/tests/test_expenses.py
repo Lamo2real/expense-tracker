@@ -2,8 +2,7 @@ from datetime import UTC, date, datetime
 
 import pytest
 
-from app import auth, expenses
-from app.http import start_session
+from app import auth, counts, expenses
 
 RENT = {
     "name": "Hyra",
@@ -44,8 +43,7 @@ def sign_in(store, new_client):
         profile = {"id": user_id, "email": f"{user_id}@example.com", "name": user_id, "role": "user"}
         store.put({"pk": f"U#{user_id}", "sk": "PROFILE", "lang": "sv", "status": "active"} | profile)
         browser = new_client()
-        name, value = start_session(user_id).split(";")[0].split("=", 1)
-        browser.cookies[name] = value
+        browser.sign_in_as(user_id)
         return browser
 
     return sign_in
@@ -62,7 +60,7 @@ def test_other_tenants_can_never_read_change_or_delete(anna, sign_in, store):
     shoes = anna.post("/api/purchases", SHOES).json["id"]
     anna.put("/api/budgets", {"food": 500_000})
     before = store.query("U#anna")
-    assert len(before) == 5
+    assert len(before) == 6  # the profile, the session and four things saved
 
     bo = sign_in("bo")
     as_anna = {"user_id": "anna", "id": "anna", "pk": "U#anna"}
@@ -310,9 +308,11 @@ def test_loan_shows_in_state_and_overview(anna):
     ],
 )
 def test_bad_input_is_refused_and_not_stored(anna, store, path, body, error):
+    before = store.query("U#anna")
+    assert len(before) == 2  # only the profile and the session
     answer = anna.post(f"/api/{path}", body)
     assert (answer.status, answer.json) == (400, {"error": error})
-    assert len(store.query("U#anna")) == 1  # only the profile
+    assert store.query("U#anna") == before
 
 
 def test_budgets_change_one_by_one_and_are_checked(anna):
@@ -337,5 +337,5 @@ def test_today_is_swedish(monkeypatch):
         def now(cls, tz=None):
             return datetime(2026, 12, 31, 23, 30, tzinfo=UTC).astimezone(tz)
 
-    monkeypatch.setattr(expenses, "datetime", Clock)
+    monkeypatch.setattr(counts, "datetime", Clock)
     assert expenses.today() == date(2027, 1, 1)

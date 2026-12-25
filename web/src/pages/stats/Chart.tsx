@@ -1,32 +1,13 @@
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import { money, month as monthName } from "../../lib/format";
 import { t } from "./copy";
 import type { Bar, Kind } from "./logic";
+import { barAfterKey, column, useSize } from "./plot";
 
-const LABELS = 36; // room for the month names under the bars
-const TOP = 28; // room for the word "planned" above them
+const LABELS = 2.25; // rem, room for the month names under the bars
+const TOP = 1.75; // rem, room for the word "planned" above them
 const GAP = 2;
 const LOWEST = 2; // a small amount is still seen
-
-/** A bar with a round top and a flat foot. */
-function column(x: number, y: number, width: number, height: number): string {
-  const r = Math.min(4, height, width / 2);
-  return `M${x} ${y + height}V${y + r}q0 ${-r} ${r} ${-r}h${width - 2 * r}q${r} 0 ${r} ${r}V${y + height}z`;
-}
-
-function useSize() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ width: 0, height: 0 });
-  useLayoutEffect(() => {
-    const el = ref.current!;
-    const measure = () => setSize({ width: el.clientWidth, height: el.clientHeight });
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-  return { ref, ...size };
-}
 
 function describe(b: Bar): string {
   const name = b.planned ? `${monthName(b.month)}, ${t("planned").toLowerCase()}` : monthName(b.month);
@@ -45,7 +26,7 @@ interface ChartProps {
 }
 
 export function Chart({ bars, kind, normal, selected, onSelect, period }: ChartProps) {
-  const { ref, width, height } = useSize();
+  const { ref, width, height, rem } = useSize();
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const [pointed, setPointed] = useState<string | null>(null);
 
@@ -54,8 +35,9 @@ export function Chart({ bars, kind, normal, selected, onSelect, period }: ChartP
 
   const slot = width / bars.length;
   const thick = Math.min(28, slot * 0.62);
-  const foot = height - LABELS;
-  const scale = Math.max(0, foot - TOP) / Math.max(1, normal ?? 0, ...bars.map((b) => b.total));
+  const top = TOP * rem;
+  const foot = height - LABELS * rem;
+  const scale = Math.max(0, foot - top) / Math.max(1, normal ?? 0, ...bars.map((b) => b.total));
   const size = (amount: number) => (amount > 0 ? Math.max(LOWEST, amount * scale) : 0);
   const withExtra = bars.some((b) => b.extra > 0);
   const firstPlanned = bars.findIndex((b) => b.planned);
@@ -63,8 +45,7 @@ export function Chart({ bars, kind, normal, selected, onSelect, period }: ChartP
   const stop = Math.max(0, bars.findIndex((b) => b.month === selected));
 
   const move = (event: KeyboardEvent, index: number) => {
-    const last = bars.length - 1;
-    const next = { ArrowLeft: Math.max(0, index - 1), ArrowRight: Math.min(last, index + 1), Home: 0, End: last }[event.key];
+    const next = barAfterKey(event.key, index, bars.length - 1);
     if (next === undefined) return;
     event.preventDefault();
     buttons.current[next]?.focus();
@@ -93,7 +74,7 @@ export function Chart({ bars, kind, normal, selected, onSelect, period }: ChartP
               return (
                 <g key={b.month} class={b.planned ? "stats-planned" : undefined}>
                   {b.month === (pointed ?? selected) && (
-                    <rect class="stats-band" x={i * slot} y={TOP - 8} width={slot} height={Math.max(0, foot - TOP + 8)} rx={6} />
+                    <rect class="stats-band" x={i * slot} y={top - 8} width={slot} height={Math.max(0, foot - top + 8)} rx={6} />
                   )}
                   {parts.map((part, level) => {
                     const height = size(b[part]);
@@ -108,7 +89,7 @@ export function Chart({ bars, kind, normal, selected, onSelect, period }: ChartP
             })}
             <line class="stats-foot" x1={0} x2={width} y1={foot} y2={foot} />
             {normal !== null && <line class="stats-normal" x1={0} x2={width} y1={foot - normal * scale} y2={foot - normal * scale} />}
-            {firstPlanned >= 0 && <text class="stats-planned-label" x={width - 2} y={12} text-anchor="end">{t("planned")}</text>}
+            {firstPlanned >= 0 && <text class="stats-planned-label" x={width - 2} y={0.75 * rem} text-anchor="end">{t("planned")}</text>}
           </svg>
         )}
         <div class="stats-months" role="group" aria-label={t("chartHelp")}>

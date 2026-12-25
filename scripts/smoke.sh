@@ -21,8 +21,10 @@ get --fail --output "$work/route.html" "$url/costs"
 cmp -s "$work/index.html" "$work/route.html" || fail "/costs does not open the app"
 
 # Signed out, the API must answer 401 itself. A 403 would come from AWS: CloudFront may not call the function.
-status=$(get --output /dev/null --write-out '%{http_code}' "$url/api/state")
-[[ $status == 401 ]] || fail "/api/state answered $status, expected 401"
+for path in /api/state /api/owner/stats; do
+  status=$(get --output /dev/null --write-out '%{http_code}' "$url$path")
+  [[ $status == 401 ]] || fail "$path answered $status, expected 401"
+done
 
 # Writes are signed with a hash of the body, so they can fail alone. This address does not exist, so nothing is stored.
 body='{}'

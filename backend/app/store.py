@@ -16,9 +16,18 @@ Item = dict[str, Any]
 GSI = "gsi1"
 USERS = "USERS"  # gsi1pk of every user profile
 
+# What the user list holds: who someone is and when they joined, never anything about their money.
+_USER_FIELDS = (
+    "pk", "sk", "gsi1pk", "gsi1sk", "id", "email", "name", "role", "status", "created", "invite",
+    "invite_expires", "joined", "joined_on", "paused_month", "deleting", "ttl",
+)  # fmt: skip
+
 
 class Store(Protocol):
     def get(self, pk: str, sk: str) -> Item | None: ...
+
+    def get_many(self, keys: list[tuple[str, str]]) -> list[Item | None]:
+        """Strongly consistent, in the same order. Raises when DynamoDB does not answer for every key."""
 
     def put(self, item: Item, *, if_absent: bool = False) -> bool:
         """Write the whole item. With if_absent: False, and no write, when it already exists."""
@@ -29,7 +38,7 @@ class Store(Protocol):
         """All items of pk whose sk starts with prefix, sorted by sk."""
 
     def query_users(self) -> list[Item]:
-        """All items with gsi1pk == USERS, sorted by gsi1sk."""
+        """All items with gsi1pk == USERS, sorted by gsi1sk, with only the fields in _USER_FIELDS."""
 
     def update(self, pk: str, sk: str, changes: Item, *, expect: Item | None = None) -> Item | None:
         """Set attributes on an existing item and return it whole. None, and no write, when the item is
@@ -40,6 +49,10 @@ class Store(Protocol):
 
     def increment(self, pk: str, sk: str, field: str, *, below: int) -> bool:
         """Add 1 in one atomic step. False, and no write, when the item is missing or has reached `below`."""
+
+    def add(self, pk: str, sk: str, field: str) -> None:
+        """Add 1 to a number. Creates the item and the field when missing. A lost answer can rarely count
+        twice."""
 
     def move(self, old: Item, new: Item) -> bool:
         """Delete `old` and write `new` in one step. False, and no write, when `old` is gone already."""
@@ -121,6 +134,23 @@ class DynamoStore:
     def get(self, pk: str, sk: str) -> Item | None:
         return _load(self._client.get_item(**self._where(pk, sk), ConsistentRead=True).get("Item"))
 
+    def get_many(self, keys: list[tuple[str, str]]) -> list[Item | None]:
+        asked = [self._where(*key)["Key"] for key in keys]
+        found: dict[tuple[str, str], dict[str, Any]] = {}
+        for attempt in range(6):
+            if attempt:
+                time.sleep(0.05 * 2 ** (attempt - 1))
+            answer = self._client.batch_get_item(
+                RequestItems={self._table: {"Keys": asked, "ConsistentRead": True}}
+            )
+            for raw in answer["Responses"].get(self._table, []):
+                found[raw["pk"]["S"], raw["sk"]["S"]] = raw
+            left = answer["UnprocessedKeys"].get(self._table)
+            if not left:
+                return [_load(found.get(key)) for key in keys]
+            asked = left["Keys"]
+        raise RuntimeError("get_many did not finish")  # never None: that would sign people out
+
     def put(self, item: Item, *, if_absent: bool = False) -> bool:
         args: dict[str, Any] = {"TableName": self._table, "Item": _encode(item)["M"]}
         if if_absent:
@@ -142,10 +172,13 @@ class DynamoStore:
         return _load_all(self._query(pk, prefix))
 
     def query_users(self) -> list[Item]:
+        names = {f"#f{i}": field for i, field in enumerate(_USER_FIELDS)}
         return _load_all(
             self._pages(
                 IndexName=GSI,
                 KeyConditionExpression="gsi1pk = :pk",
+                ProjectionExpression=", ".join(names),
+                ExpressionAttributeNames=names,
                 ExpressionAttributeValues={":pk": {"S": USERS}},
             )
         )
@@ -194,6 +227,14 @@ class DynamoStore:
         except self._conflict:
             return False
         return True
+
+    def add(self, pk: str, sk: str, field: str) -> None:
+        self._client.update_item(
+            **self._where(pk, sk),
+            UpdateExpression="ADD #f :one",
+            ExpressionAttributeNames={"#f": field},
+            ExpressionAttributeValues={":one": _encode(1)},
+        )
 
     def move(self, old: Item, new: Item) -> bool:
         delete = self._where(old["pk"], old["sk"]) | {"ConditionExpression": "attribute_exists(pk)"}
@@ -253,6 +294,10 @@ class MemoryStore:
     def get(self, pk: str, sk: str) -> Item | None:
         return _load(self._items.get((pk, sk)))
 
+    def get_many(self, keys: list[tuple[str, str]]) -> list[Item | None]:
+        with self._lock:
+            return [self.get(*key) for key in keys]
+
     def put(self, item: Item, *, if_absent: bool = False) -> bool:
         key = (item["pk"], item["sk"])
         with self._lock:
@@ -278,7 +323,8 @@ class MemoryStore:
     def query_users(self) -> list[Item]:
         with self._lock:
             items = _load_all(list(self._items.values()))
-        return sorted((i for i in items if i.get("gsi1pk") == USERS), key=lambda i: i["gsi1sk"])
+        users = sorted((i for i in items if i.get("gsi1pk") == USERS), key=lambda i: i["gsi1sk"])
+        return [{field: user[field] for field in _USER_FIELDS if field in user} for user in users]
 
     def update(self, pk: str, sk: str, changes: Item, *, expect: Item | None = None) -> Item | None:
         with self._lock:
@@ -298,6 +344,11 @@ class MemoryStore:
             if item is None or item[field] >= below:
                 return False
             return self.put(item | {field: item[field] + 1})
+
+    def add(self, pk: str, sk: str, field: str) -> None:
+        with self._lock:
+            item = self.get(pk, sk) or {"pk": pk, "sk": sk}
+            self.put(item | {field: item.get(field, 0) + 1})
 
     def move(self, old: Item, new: Item) -> bool:
         with self._lock:

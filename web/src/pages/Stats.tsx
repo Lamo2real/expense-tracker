@@ -11,6 +11,7 @@ import { Chart } from "./stats/Chart";
 import { t } from "./stats/copy";
 import { bars, change, type Filter, joinYears, type Kind, normalMonth, periodTotal, ranked } from "./stats/logic";
 import { More } from "./stats/More";
+import { StatsTabs } from "./stats/Tabs";
 import "./Stats.css";
 
 const FIRST_YEAR = 2000;
@@ -231,6 +232,7 @@ function Page({ now }: { now: State }) {
             onClick={() => year < thisYear && setYear(year + 1)}><Icon name="chevron-right" /></button>
         </div>
       </header>
+      <StatsTabs />
       <div class="stats-body" aria-busy={waiting}>{content}</div>
     </div>
   );

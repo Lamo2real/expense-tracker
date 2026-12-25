@@ -104,6 +104,21 @@ def test_a_password_with_odd_letters_is_a_clean_error(monkeypatch, capsys):
     assert "mail failed: UnicodeEncodeError" in capsys.readouterr().out
 
 
+def test_failures_are_counted(monkeypatch):
+    seen = []
+    monkeypatch.setattr(mail.counts, "problem", seen.append)
+
+    def refuse(*_, **__):
+        raise OSError
+
+    monkeypatch.setattr(smtplib, "SMTP_SSL", refuse)
+    for user in ("sender@example.com", "unset"):
+        config.use(gmail_user=user, gmail_password="x")
+        with pytest.raises(ApiError, match="mail_failed"):
+            mail.send_code("a@example.com", "123456", "sv")
+    assert seen == ["mail", "mail"]
+
+
 def test_failure_is_a_clean_error_without_the_address(monkeypatch, capsys):
     def refuse(*_, **__):
         raise smtplib.SMTPRecipientsRefused({"a@example.com": (550, b"no")})

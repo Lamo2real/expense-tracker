@@ -13,7 +13,7 @@ competes with it. Sage is for data and positive states (never as small text on p
 Type: Archivo Variable, using weight and width axes for confident, large numerals (tabular). Generous space, one clear action per screen.
 No gradients, glow, emoji, uppercase tracked labels, or card-in-card. Touch targets >= 48px, inputs >= 16px font, visible focus, WCAG AA, prefers-reduced-motion,
 safe-area insets, no horizontal overflow at 320px. Motion is subtle (transform/opacity only).
-Phone (<900px): bottom nav bar. Computer: left sidebar. Nav is icons only, with aria-label and title. Nav: Home, Costs, Add (centre, burgundy), Statistics, Profile; owner also sees People.
+Phone (<900px): bottom nav bar. Computer: left sidebar. Nav is icons only, with aria-label and title. Nav: Home, Costs, Add (centre, burgundy), Statistics, Profile; owner also sees People. The owner's statistics about the app are a tab inside Statistics, not a seventh icon.
 
 ## Frontend: Preact + signals + Vite, `web/src`
 - `ui/index.ts` exports:
@@ -24,34 +24,36 @@ Phone (<900px): bottom nav bar. Computer: left sidebar. Nav is icons only, with 
   `MoneyInput({value: number|null, onInput: (ore: number|null)=>void, autofocus?, id?})`, `Choice<T>({options: {value:T,label:string,icon?:Category,service?:string}[], value, onChange, label, error?})`,
   `Icon({name: IconName, size?})` (hand-tuned inline SVG set incl. one per Category), `Empty({icon,title,text,action?})`, `Skeleton`, `toast(message, {undo?: () => void})`, `Toasts`,
   `ConfirmSheet({open,onClose,onConfirm,title,text,confirmLabel})`, `ServiceLogo({service: string|null, name, category, size?})`.
-- `lib/api.ts`: `api.get/post/put/del<T>(path, body?)`; sends `x-amz-content-sha256` (hex SHA-256 of the exact body, also for empty body) on non-GET; throws `ApiFail{code,status}`.
-- `lib/store.ts`: signals `state: Signal<State|null>`, `me` (computed), `loadState()`, `mutate(fn)` (runs the call, then refreshes state), `signedIn()` (after every sign-in: forgets the person before, then loads), `logout(everywhere?)`. Last state is cached in IndexedDB for instant start, wiped on logout or 401.
+- `lib/api.ts`: `api.get/post/put/del<T>(path, body?)`, and `api.signIn(path, body)` for a post that signs someone in: it waits for the calls already under way, whose late answers could carry the cookies of whoever was here before. Sends `x-amz-content-sha256` (hex SHA-256 of the exact body, also for empty body) on non-GET; throws `ApiFail{code,status}`.
+- `lib/store.ts`: signals `state: Signal<State|null>`, `me` (computed), `loadState()`, `mutate(fn)` (runs the call, then refreshes state), `signedIn()` (after every sign-in: calls `newSignIn()` in `api.ts`, forgets the person before, then loads, and tells the other tabs to do the same), `logout(everywhere?)`. Last state is cached in IndexedDB for instant start, wiped on logout or 401. A 401 from a request that started before the latest sign-in signs nobody out. Tabs tell each other who is signed in; one that is still loading when it hears "nobody" asks the server itself.
 - `lib/i18n.ts`: `lang` signal, `t(key, vars?)`; `defineCopy({sv:{...}, en:{...}})` returns a typed local `t`, so every page keeps its copy in its own file.
 - `lib/format.ts`: `money(ore, {decimals?})`, `month(ym, "short"|"long")`, `percent(bp)`, `categoryName(c)`.
-- `lib/router.ts`: `path` signal, `go(path)`, `<Link>`; routes `/`, `/costs`, `/stats`, `/profile`, `/people`, `/login`, `/invite#<token>`. Pages lazy load, prefetched on idle.
-- `lib/install.ts`: `installState` signal: `{installed: boolean, canPrompt: boolean, platform: "ios"|"android"|"mac"|"windows"|"other"}`, `promptInstall()`. Desktop shell sets `window.__DESKTOP__ = true`, which means installed.
+- `lib/router.ts`: `path` signal, `go(path)`, `<Link>`; routes `/`, `/costs`, `/stats`, `/stats/app` (owner), `/profile`, `/people` (owner), `/login`, `/invite#<token>`, `/privacy` (everyone, also signed out). Pages lazy load, prefetched on idle.
+- `lib/install.ts`: `installState` signal: `{installed: boolean, canPrompt: boolean, platform: "ios"|"android"|"mac"|"windows"|"linux"|"other"}`, `promptInstall()`. The platform comes from `platformOf()` in `lib/platform.ts`. Desktop shell sets `window.__DESKTOP__ = true`, which means installed.
 - `lib/passkey.ts`: `createPasskey()`, `signInWithPasskey()`.
 - `data/services.ts`: `Service{id,name,aliases,category,rank}`, `findServices(q, kinds?)` (async, in a worker: for what a person types), `searchServices(q, kinds?): Service[]` (sync, only quick for an empty search), `serviceById(id)`; see the amendments on logos and search below.
-- Pages default-export a component: `pages/Home.tsx, Costs.tsx, Stats.tsx, Profile.tsx, People.tsx, Login.tsx, Invite.tsx`. `pages/AddSheet.tsx` exports `addOpen: Signal<null | {kind?: "subscription"|"bill"|"loan"|"purchase", edit?: Recurring|Loan|Purchase}>` and `AddSheet` (mounted once in the shell).
+- `lib/sound.ts`: click sounds. `startSounds()` listens to the whole page once, so controls need no sound code. A failure message uses `toastFail`; other failures call `failed()`, unless they show as `role=alert` or `aria-invalid`, which are heard by themselves. The mute switch is in Profile and is kept on the device.
+- `styles/pointer.css` is the only file that may set `cursor`: the mouse pointer is always the normal arrow.
+- Pages default-export a component: `pages/Home.tsx, Costs.tsx, Stats.tsx, Profile.tsx, People.tsx, Login.tsx, Invite.tsx, OwnerStats.tsx, Privacy.tsx`. `pages/AddSheet.tsx` exports `addOpen: Signal<null | {kind?: "subscription"|"bill"|"loan"|"purchase", edit?: Recurring|Loan|Purchase}>` and `AddSheet` (mounted once in the shell).
 - Strict CSP: no inline script or inline `<style>`; styles set through the DOM by Preact are fine. Each page has its own `.css` next to it; class names prefixed by page.
 
 ## Backend: Python 3.13, arm64 Lambda, `backend/app`
 One function behind CloudFront `/api/*` (Lambda Function URL, AWS_IAM + OAC). Entry `app.main.handler`. Payload format 2.0. boto3 from runtime; only extra dependency `webauthn` (lazy import).
-- `http.py` router, JSON, errors, cookies; `store.py` `Store` protocol + `DynamoStore` + `MemoryStore`; `auth.py`, `people.py`, `mail.py`, `mail_templates/`, `expenses.py`, `loans.py` (pure), `overview.py` (pure), `config.py`, `dev.py` (local server on :8000, MemoryStore, mail printed to console).
-- `store.py`: `get(pk, sk)`, `put(item, *, if_absent=False)`, `delete(pk, sk)`, `query(pk, prefix="")`, `query_users()` (GSI1), `update(pk, sk, changes, *, expect=None)`, `take(pk, sk)` (atomic delete returning the item, for one-time tokens),
-  `increment(pk, sk, field, *, below)` (atomic counter), `move(old, new)` (delete and write in one step), `delete_all(pk, *, keep=None)`.
+- `http.py` router, JSON, errors, cookies; `store.py` `Store` protocol + `DynamoStore` + `MemoryStore`; `auth.py`, `people.py`, `mail.py`, `mail_templates/`, `expenses.py`, `loans.py` (pure), `overview.py` (pure), `counts.py` (counting, never raises), `stats.py` (owner statistics), `config.py`, `dev.py` (local server on :8000, MemoryStore, mail printed to console).
+- `store.py`: `get(pk, sk)`, `put(item, *, if_absent=False)`, `delete(pk, sk)`, `query(pk, prefix="")`, `query_users()` (GSI1, only the fields the owner's pages need, never `income`), `update(pk, sk, changes, *, expect=None)`, `take(pk, sk)` (atomic delete returning the item, for one-time tokens),
+  `increment(pk, sk, field, *, below)` (atomic counter), `move(old, new)` (delete and write in one step), `delete_all(pk, *, keep=None)`, `get_many(keys)` and `add(pk, sk, field)` (see the amendment on statistics and sign-in).
 - JSON answers of 1 KB or more are gzipped when the browser accepts it.
 - Router: `@route("POST", "/api/loans", auth="user"|"owner"|None)` on `def f(req) -> dict | Response`; `req.user` (dict: id,email,name,role,lang...), `req.json`, `req.params`, `req.query`, `req.host`, `req.ip`; `raise ApiError(status, code)`.
-- Table env `TABLE`; keys `pk`,`sk`,`gsi1pk`,`gsi1sk`, TTL `ttl`. Items: `U#<id>`/`PROFILE|REC#<id>|LOAN#<id>|BUY#<yyyy-mm-dd>#<id>|BUDGETS|KEY#<credid>|NET#<hash>` (networks the person has signed in from, hashed, 90 days); `EMAIL#<email>`/`USER`; `CRED#<credid>`/`USER`; `S#<sha256>`/`SESSION`; `INVITE#<sha256>`/`INVITE`; `CODE#<email>`/`<hash of the browser cookie>`; `CHAL#<id>`/`CHAL`; `RATE#<hash of the key>`/`RATE`.
+- Table env `TABLE`; keys `pk`,`sk`,`gsi1pk`,`gsi1sk`, TTL `ttl`. Items: `U#<id>`/`PROFILE|REC#<id>|LOAN#<id>|BUY#<yyyy-mm-dd>#<id>|BUDGETS|KEY#<credid>|NET#<hash>|S#<session id>|SEEN#<yyyy-mm>|STARTED|BRANDQ#<hash of the search>` (`NET#`: networks the person has signed in from, hashed, 90 days; `BRANDQ#`: see live lookup below; `S#`, `SEEN#` and `STARTED`: see the amendment on statistics and sign-in); `EMAIL#<email>`/`USER`; `CRED#<credid>`/`USER`; `STATS`/`START|MONTH#<yyyy-mm>|SHOWN#<yyyy-mm>`; `INVITE#<sha256>`/`INVITE`; `CODE#<email>`/`<hash of the browser cookie>`; `CHAL#<id>`/`CHAL`; `RATE#<hash of the key>`/`RATE`.
 - Env: `TABLE`, `OWNER_EMAIL_PARAM`, `GMAIL_USER_PARAM`, `GMAIL_PASSWORD_PARAM` (SSM SecureString names). Public host is header `x-app-host`, set by a CloudFront Function, never trusted from elsewhere.
 - **Tenant isolation**: every financial key is built from `req.user["id"]` only. No endpoint accepts a user id for financial data. Owner endpoints return `Person` only and `people.py` never reads financial items (deleting a person uses `delete_all`).
 
 ### Endpoints (JSON)
 Auth: `POST /api/auth/code {email, lang?}` -> 204 always (sends 6-digit code, 10 min, rate limited, no account enumeration; sets the cookie `__Host-code`, 10 min, and the code works only in the browser that asked for it); `POST /api/auth/verify {email, code, lang?}` -> Me, sets cookie;
 `POST /api/auth/passkey/options {}` / `/verify` (discoverable login); `POST /api/passkey/options {}` / `/verify` (add, signed in); `POST /api/auth/logout`; `POST /api/auth/logout-all` (ends every session, deletes every passkey). Adding a passkey sends a short mail.
-Cookie `__Host-session`, HttpOnly, Secure, SameSite=Strict, 90 days sliding. The configured owner email decides who the owner is at each sign-in with a code; whoever was the owner before becomes a user. Unknown emails get no account.
+Cookies `__Host-access` (15 minutes) and `__Host-refresh` (30 days, again at every rotation), both HttpOnly, Secure, SameSite=Strict; see the amendment on statistics and sign-in. Wherever an endpoint "sets cookie", it sets both. The configured owner email decides who the owner is at each sign-in with a code; whoever was the owner before becomes a user. Unknown emails get no account.
 Invite: `POST /api/invite/peek {token}` -> {name, email, lang}; `POST /api/invite/accept {token, name}` -> Me + cookie (single use, 7 days).
-Me: `PUT /api/me {name?, lang?, income?, onboarded?}` -> Me; `DELETE /api/me` (not owner).
+Me: `PUT /api/me {name?, lang?, income?, onboarded?, counted?}` -> Me; `DELETE /api/me` (not owner).
 Data: `GET /api/state?year=`; `POST /api/recurring`, `PUT /api/recurring/:id {name?,category?,service?,start?,every?, amount?, from?}` (amount and/or every, from a month, appends/replaces a price; every without from counts from this month;
 start moves the first price along and must come before the second price, the first pause and the end, else `bad_start`), `POST /api/recurring/:id/stop {month}` (not before the start) / `/resume`, `DELETE`;
 `POST/PUT/DELETE /api/loans[/:id]`, `POST /api/loans/preview LoanInput` -> LoanSummary, `GET /api/loans/:id/schedule` -> {rows: LoanRow[]}; `POST/PUT/DELETE /api/purchases[/:id]` ; `PUT /api/budgets {[category]: amount | null}` -> Budgets (changes only what is sent, null removes).
@@ -59,19 +61,20 @@ The three `POST`s that add something take `id`, 16 hex characters made once per 
 `Recurring.prices[]` holds amount and interval from a month on, and a new interval counts its payments from that month; the top-level `every` is the one in force now. `pauses` are the unpaid months between a stop and a resume.
 Limits per person: 300 recurring costs, 50 loans, 3,000 purchases a year, 200 price changes or pauses per cost (409 `too_many_items`); 300 new items an hour, 120 state calls a minute (429).
 Owner: `GET /api/people` -> {people: Person[]}; `POST /api/people {email, name, lang}` (creates and emails the invite), `PUT /api/people/:id {name?, email?, status?}` (email only while invited, else 409 `already_joined`), `POST /api/people/:id/invite` (resend), `DELETE /api/people/:id`. Disabling or deleting kills sessions at once.
+`Person.created` is a date without a time. `GET /api/owner/stats` -> OwnerStats. For everyone: `POST /api/downloads {system}` -> 204.
 Loan payments count as category `loans` in the overview, and `fixed` includes them. `extra` is the part of `fixed` that is extra repayments; Statistics shows it apart and leaves it out of the normal month.
 A loan's balance counts a payment from the day after its pay day. Statistics shows whole kronor, so parts can differ from their total by 1 kr. A 0-payment loan that never amortises (payment <= interest) is error `payment_too_low`.
 
 ## Infra: Terraform, eu-north-1, project prefix `kolla`
 `infra/bootstrap` (state bucket, GitHub OIDC provider, deploy role; applied once by hand) and `infra/app` (everything else; applied by CI). S3 native state locking.
 CloudFront (HTTP/3, brotli, OAC to private S3, security headers, CSP), Lambda arm64 with SnapStart on an alias, DynamoDB on-demand with PITR, SSM parameters (values set by hand, ignored by Terraform), log retention, alarms.
-Assets under `/assets/*` immutable; `index.html`, `sw.js`, manifest no-cache; `/downloads/Kolla.dmg`, `/downloads/Kolla-Setup.exe`.
+Assets under `/assets/*` immutable; `index.html`, `sw.js`, manifest no-cache; `/downloads/Kolla.dmg`, `/downloads/Kolla-Setup.exe`, `/downloads/Kolla.deb`.
 
-## Desktop: Tauri 2 in `desktop/`, opens the CloudFront URL in a window, built on GitHub macOS (universal) and Windows runners.
+## Desktop: Tauri 2 in `desktop/`, opens the CloudFront URL in a window, built on GitHub macOS (universal), Windows and Ubuntu 24.04 (x86_64) runners.
 
 ## Amendment (binding, overrides anything above): open sign-up
 The app is free and anyone may join; invites stay as the owner's way to bring people in.
-- `POST /api/auth/verify`: a correct code for an unknown email creates an active `user` (name empty, onboarded false) atomically. An invited email that signs in with a code is activated the same way, and its invite is consumed. Disabled people still get no session.
+- `POST /api/auth/verify`: a correct code for an unknown email creates an active `user` (name empty, onboarded false) atomically. An invited email that signs in with a code is activated the same way, and its invite is consumed. Disabled people still get no session, with one exception: a correct code for the configured owner address turns its account on again, unless its deletion was cut short. Nobody else could turn a new owner on.
 - `POST /api/auth/code` sends a code to any valid address, answers the same for all, with limits per email and network, per network (30 a day) and per day: 120 mails for new addresses, 240 for existing accounts
   (at most 180 of them to people asking from a network new to them) and 40 notes about new passkeys (Gmail allows about 500; the rest is for the owner's sign-in and invites).
 - Login page: one flow for both ("Sign in or create a free account"). A person who is not onboarded gets the same welcome steps as an invited one, starting with their name.
@@ -94,8 +97,107 @@ The audience is Gen Z in Sweden, and the app is open to everyone. Search works b
   ("burger,hamburgare,snabbmat,fast food"). Ids are `[a-z0-9-]{1,40}`, permanent once released.
 - **Search order**: exact name, start of a name word, start of an alias, start of a meaning word, inside a name, then one-typo matches; popular first within each. "burgers" shows McDonald's, Max, Burger King, then Foodora, Uber Eats, Bolt Food.
 - **Live lookup**: when the catalogue gives few or no results, `GET /api/brands?q=` (signed in, rate limited) asks the iTunes Search API (country se, then us) and returns `{brands: {id: "app:<number>", name, category}[]}`;
-  only the search text leaves our servers, never anything about the user. Results are cached in DynamoDB (`BRANDQ#<q>`/`BRANDQ`, `BRAND#<number>`/`BRAND`).
+  only the search text leaves our servers, never anything about the user. A search is remembered per person, never shared: a quick answer would tell others that somebody had searched for that company.
+  It is saved as `U#<id>`/`BRANDQ#<hash of the search>` for 90 days (1 day when nothing was found) and goes away with the account. Icons are shared by everyone (`BRAND#<number>`/`BRAND`).
+  So the same word from two people asks Apple twice, and all share 14 searches a minute; above that, live search gives nothing for a moment.
 - **Live logo**: `GET /brand/<number>` returns the official app icon as an image. The backend looks the number up itself, fetches only from `https://*.mzstatic.com`, limits size and type; CloudFront caches it for a year. No sign-in, no cookies, no query strings.
 - `service` anywhere is null, a catalogue id, or `app:<number>`; the backend validates it with `^([a-z0-9-]{1,40}|app:[0-9]{1,12})$`.
 - `ServiceLogo` needs no catalogue: id -> `/logos/<id>.webp`, `app:<n>` -> `/brand/<n>`, null or failed image -> category icon.
 - **Infra**: CloudFront behaviour `/brand/*` to the Lambda origin (GET only, cached, no cookies or query, x-app-host function) and `/logos/*` from S3 (not hashed: cache 30 days; `deploy.yml` sets the header). Backend routes only `/api/*` and `/brand/*`.
+
+## Amendment (binding, overrides anything above): owner statistics, sign-in and Linux
+**The promise:** in the app, the owner never sees anyone's costs, or when someone uses Kolla. Always write "in the app": whoever runs the AWS account or reads the sender mailbox could technically see more (known limits below).
+
+### Sign-in: two cookies
+Both are random and checked by the server. No JWT and no refresh endpoint: renewal happens inside the normal request.
+
+| Cookie | Max-Age | Flags |
+|---|---|---|
+| `__Host-access` | 900 (15 minutes) | `Path=/; HttpOnly; Secure; SameSite=Strict` |
+| `__Host-refresh` | 2592000 (30 days), again at every rotation | the same |
+
+- In dev the names are `access` and `refresh`, without Secure. Never add `Expires`. The value is `<user id>.<session id>.<secret>`, with its own secret per cookie, and its shape is checked before any read.
+- Item `U#<id>`/`S#<session id>`: `access`, `refresh`, `previous` (SHA-256 of the secrets; `previous` starts as null), `access_expires`, `rotated_at`, `created`, `ttl` = 30 days after sign-in or the last rotation. Past its `ttl` it is dead, even if DynamoDB has not removed it yet.
+- The refresh cookie decides the user and the session; without a well-formed one, the access cookie does. An access cookie that names another user or session is ignored. Neither: 401 without a database read.
+- The person and the session are read together. 401 when either is missing, the person is disabled, or the session is older than `sessions_from`.
+- An access secret that matches and has not expired: go on, no cookies. Otherwise the refresh secret decides:
+
+| It equals | Do |
+|---|---|
+| `previous`, rotated at most 60 s ago | Serve, send no cookies: a parallel request already carries them |
+| `refresh`, or `previous` from longer ago (the answer was lost) | Rotate: new `access` and `refresh`, `previous` = the hash shown, `ttl` = now + 30 days. Always with `expect` on the `refresh` just read |
+| nothing | Delete the session, log it without any id, 401 |
+
+- An update that loses the race starts again from the read, at most 3 times in all, then 500, never 401. Rotation never changes `created`. A wrong `Origin` rotates nothing.
+- Every answer carries renewed cookies, also 4xx and 5xx. Sign-out and account deletion set their own, which win. A 401 never clears cookies. `/brand/*` never gets a cookie.
+- Signing in first ends the session the browser had.
+- Old `__Host-session` cookies are ignored: everyone signs in once after the release.
+- **Limits:** someone who copies both cookies can use them until sign-out everywhere, or until 30 days without use. A copied refresh token is noticed only when both sides use it. Never promise that theft is always detected.
+
+### Data
+| pk / sk | Fields | Life |
+|---|---|---|
+| `STATS` / `START` | `date`: when counting began | permanent |
+| `STATS` / `MONTH#<yyyy-mm>` | `joined`, `returning`, `started`, `closed`, `mac`, `windows`, `linux`, `errors`, `mail`; missing = 0 | permanent, about nobody |
+| `STATS` / `SHOWN#<yyyy-mm>` | `band`: `{low, high, of}` or null | permanent |
+| `U#<id>` / `SEEN#<yyyy-mm>` | only `ttl` | 2 days after the month ends |
+| `U#<id>` / `STARTED` | only `ttl` | 8 days |
+
+- `PROFILE` gains `joined_on` (the date the account became active; missing on accounts from before the release, which count as joined earlier), `paused_month` (set on pause and on resume) and `counted` (missing = true). `joined_on` and `paused_month` are never in any answer.
+- `get_many(keys)`: one strongly consistent `BatchGetItem`, answers in the same order, expired = None. It raises when DynamoDB does not answer for every key; that must never look like "missing", which would sign people out.
+- `add(pk, sk, field)`: adds 1, creating the item and the field. A lost answer can rarely count twice.
+- `counts.py` never raises. On failure it prints only the error type, and the missed count is accepted. A person counts once through a marker that expires; no last-active date is stored.
+
+### Endpoints and types
+| Endpoint | Auth | Answer |
+|---|---|---|
+| `GET /api/owner/stats` | `owner` | `OwnerStats`. 30 a minute, then 429 `too_many` |
+| `POST /api/downloads {system: "mac"\|"windows"\|"linux"}` | `user` | 204. Another value: 400 `bad_system`. Counts a person once per system and 30 days, never the owner or someone who turned counting off |
+| `PUT /api/me {counted?: boolean}` | `user` | `Me`, which gains `counted`. Not a bool: 400 `bad_counted` |
+
+**Every `owner` endpoint**, also `/api/people`, requires the role and that the email is the configured owner's, else 403 `forbidden`: an earlier owner must not keep access.
+
+`Band`, `Level`, `DesktopSystem`, `OwnerMonth` and `OwnerStats` are in `web/src/lib/types.ts`. The answer holds no id, email, name or amount. It is not saved on the device.
+
+### What the owner sees
+Days and months are Europe/Stockholm. The owner is never counted.
+
+| KPI | Definition | Shown as |
+|---|---|---|
+| People | Active users now; next to it, invited and turned off | Exact |
+| New | Accounts that became active in the month | Exact |
+| Using Kolla | `joined + returning` of a finished month. Using = the app loaded the person's data at least once that month | Range |
+| Came back | `returning` of the last finished month, of the people who joined before it | Range |
+| Got started | Saved a first cost, loan or purchase on day 0 to 6 after joining | Range, per group of at least 20 joiners |
+| Closed accounts | People who deleted their own account. Removals by the owner are not counted | Exact |
+| Downloads | Different people per system who tapped Download, all finished months together | Rounded down to 10; below 10 null |
+| Is it working | Unexpected server errors, and mails that failed or were stopped by the daily share, this month | 0 `none`, 1 to 19 `some`, 20 or more `many` |
+
+- **Range rule** (`stats.band`): nothing below 20 people. From 20, `0..of` is split into fixed parts that never overlap and hold at least 5 values each, and only the part is shown, as `{low, high, of}`. So any four people could all be in the figure, or all be outside it. No random rounding.
+- `of` for "came back": active users who joined before the month and were not paused or resumed in it or later. People who turned counting off stay in `of`, and the page says that some may have chosen not to be counted.
+- **Frozen once:** the first time the owner opens the page after a month ended, its range is saved with `if_absent` and read back. Pausing, deleting or reopening never changes it.
+- `returning` is `partial` for the month counting began in (unless it began on the 1st), also while it is the current month, because it never gets a range. Otherwise it is `later` for the current month, and `few` below 20 people.
+- "Got started" groups are made of finished months, oldest first, each ready from the 8th of the month after. A group is complete at 20 joiners; groups never overlap, and the newest complete one is shown.
+- "Closed accounts" shows this month, and under it only the earlier months in which someone closed their account.
+- Never compare two ranges as "more" or "less". Never show 0 where a figure is hidden: show the reason.
+- **`stats.py` may read only `query_users()` and `STATS`, and write only `STATS`.** Never `REC#`, `LOAN#`, `BUY#`, `BUDGETS`, `S#`, `SEEN#`, `STARTED` or `income`.
+- `/privacy` says what is saved and sent. A change to either changes that page in the same release.
+
+### Linux and other systems
+- One file, `/downloads/Kolla.deb`, for Ubuntu 24.04 or later and Debian 13 or later, x86_64. No AppImage: other Linux systems use the browser's own install. The Mac and Linux apps have no passkeys; the email code works there.
+- `platformOf({ua, touchPoints, finePointer})` in `lib/platform.ts` tells the systems apart: iPads that call themselves Mac are `ios`, large Android tablets that call themselves Linux are `android`, Linux on ARM and Chromebooks are `other`. Chrome says x86_64 on every Linux computer, so `install.ts` also asks it for the processor. The system stays on the device, except for the tap on Download.
+- A download button shows only when its file exists. "Another device?" in Profile is always there. On a phone it has no files: it says to open Kolla on the computer.
+- `desktop.yml` uploads `Kolla.deb` before the `.exe`. `deploy.yml` checks every file, and starts a new build when one is missing or has another address.
+
+### Known limits
+1. **The sender mailbox can open accounts.** Whoever reads it can probably find sign-in codes and invite links in Sent, and see who signed in when. Code cannot fix this; see [DEPLOY.md](DEPLOY.md#5-turn-on-email).
+2. Whoever runs the AWS account can read the table, its logs and its backups.
+3. **Fake accounts get around the 20.** An owner who makes about 19 accounts of their own can find out whether one other person used Kolla in a finished month, got started, or tapped Download. So the app never promises that nobody can be singled out.
+4. "Came back" and "Got started" stay locked until at least 20 people qualify. People, new, closed and "is it working" work from the first day.
+5. Everyone signs in again once at the release, and after that only on a device not used for a month.
+6. The privacy page does not name who runs Kolla or give a contact address, because the repository is public. The owner decides how to add them.
+7. The Linux app has no passkeys.
+8. **Ranges are approximate.** `returning` also counts people who later left or were turned off, `of` does not. Lowering the count when somebody is turned off would let the owner watch one person's effect on it.
+9. The limits on sign-in codes can answer 429 for one address. That can hint that someone recently asked for a code for it, or has signed in from the same network. A silent 204 would leave people waiting for a mail that never comes.
+10. `/brand/<number>` remembers icons for everyone. A stranger who tries app numbers can get a weak hint that an app has been looked up or found in somebody's search, never by whom. Unknown numbers are limited to 10 an hour per network.
+11. Renewal has no lock between tabs. If one tab renews an old session at the same moment as someone else signs in in another tab, the old cookies can win. Signing in again fixes it.

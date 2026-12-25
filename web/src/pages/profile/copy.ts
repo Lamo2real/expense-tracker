@@ -31,6 +31,10 @@ export const t = defineCopy({
     limitSaved: "Budgeten är sparad",
     limitRemoved: "Borttaget från budgeten",
 
+    privacy: "Dina uppgifter",
+    countMe: "Räkna med mig i statistiken",
+    privacyLink: "Så skyddar vi dig",
+
     signIn: "Logga in och ut",
     keyText: "Logga in snabbt, utan kod i mejlen.",
     keyOn: "Snabb inloggning är på",
@@ -60,9 +64,19 @@ export const t = defineCopy({
     downloadAgain: "Ladda ner Kolla till datorn igen",
     downloadMac: "Ladda ner för Mac",
     downloadWindows: "Ladda ner för Windows",
+    downloadLinux: "Ladda ner för Linux",
+    downloadMissing: "Går inte att hämta just nu.",
     warnMac:
       "Första gången stoppar Macen appen, eftersom den inte är signerad. Öppna Systeminställningar, Integritet och säkerhet och välj Öppna ändå.",
     warnWindows: "Första gången varnar Windows, eftersom appen inte är signerad. Välj Mer information och sedan Kör ändå.",
+    noteLinux:
+      "Öppna filen, välj Installera och skriv datorns lösenord. För Ubuntu och Debian. Annan Linux: installera från Chrome.",
+    installBrowser: "Lägg till från webbläsaren",
+    otherDevice: "Annan enhet?",
+    computers: "Mac, Windows och Linux",
+    computersText: "Öppna Kolla på datorn och gå till Profil.",
+    phones: "Mobil",
+    phonesText: "Öppna Kolla i mobilen och gå till Profil.",
     iosStep1: "Tryck på Dela",
     iosStep1Text: "Ser du inte knappen i Safari? Tryck först på de tre prickarna.",
     iosStep2: "Välj Lägg till på hemskärmen",
@@ -100,6 +114,10 @@ export const t = defineCopy({
     limitSaved: "Your budget is saved",
     limitRemoved: "Removed from your budget",
 
+    privacy: "Your information",
+    countMe: "Count me in the statistics",
+    privacyLink: "How we protect you",
+
     signIn: "Sign in and out",
     keyText: "Sign in fast, without a code by email.",
     keyOn: "Fast sign-in is on",
@@ -129,9 +147,19 @@ export const t = defineCopy({
     downloadAgain: "Download Kolla for your computer again",
     downloadMac: "Download for Mac",
     downloadWindows: "Download for Windows",
+    downloadLinux: "Download for Linux",
+    downloadMissing: "Not available right now.",
     warnMac:
       "The first time, your Mac stops the app because it is not signed. Open System Settings, Privacy & Security, and choose Open Anyway.",
     warnWindows: "The first time, Windows warns you because the app is not signed. Choose More info, then Run anyway.",
+    noteLinux:
+      "Open the file, choose Install and type your computer password. For Ubuntu and Debian. Other Linux: install from Chrome.",
+    installBrowser: "Add it from the browser",
+    otherDevice: "Another device?",
+    computers: "Mac, Windows and Linux",
+    computersText: "Open Kolla on the computer and go to Profile.",
+    phones: "Phone",
+    phonesText: "Open Kolla on the phone and go to Profile.",
     iosStep1: "Tap Share",
     iosStep1Text: "No such button in Safari? Tap the three dots first.",
     iosStep2: "Choose Add to Home Screen",

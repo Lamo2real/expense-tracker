@@ -131,7 +131,8 @@ function LimitForm({ category, current, hint, onDone }: LimitFormProps) {
       onDone();
     } catch {
       setFailed(true);
-      setBusy(null);
+    } finally {
+      setBusy(null); // also when saved: the form is used again if the sheet is opened before it has slid away
     }
   };
 

@@ -1,0 +1,58 @@
+.owner-privacy { display: flex; gap: var(--s3); max-width: 60ch; font-weight: 560; }
+.owner-privacy .icon { color: var(--accent-ink); }
+
+/* The first box is also the way to the people behind the number. */
+.owner-people { text-decoration: none; }
+.owner-people h2 { align-self: start; display: flex; align-items: center; justify-content: space-between; gap: var(--s1); }
+.owner-people h2 .icon { margin-block: -4px; } /* the arrow does not make the heading taller */
+/* These notes stay the same when another month is chosen, so they keep no room for longer ones. */
+.owner-people .stats-note, .owner-people + .stats-figure .stats-note { min-height: 0; }
+
+@media (min-width: 900px) {
+  .owner-filters { gap: var(--s5); } /* two questions, not one */
+}
+
+/* As many columns as there are months. */
+.owner-chart .stats-months { touch-action: pan-y pinch-zoom; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.owner-chart .stats-table :is(th, td):not(:first-child) { padding-left: var(--s3); }
+.owner-readout b { white-space: normal; }
+.owner-readout { align-content: start; min-height: 5.5rem; } /* the chart stays still when a month has less to say */
+.owner-locked { display: flex; gap: var(--s2); color: var(--muted); }
+
+.owner-new { fill: var(--accent-ink); }
+.owner-back, .owner-maybe { fill: var(--accent); }
+.owner-maybe, .owner-now .owner-new { opacity: 0.35; }
+.owner-lock, .owner-chart .owner-reason { color: var(--muted); }
+
+@container (min-width: 13rem) {
+  .owner-names .stats-months button > span::before { content: none; }
+  .owner-names .stats-months button > span > span { display: inline; }
+}
+/* Two years: only every third month has room for its letter, or for its name on a wide screen. */
+.owner-many .stats-months button > span::before { content: attr(data-initial); }
+.owner-many .stats-months button > span > span { display: none; }
+.owner-many .stats-months button:not(:nth-last-child(3n + 1), [aria-pressed="true"]) > span::before { content: none; }
+/* The mark of the chosen month is wider than its bar, so the letters beside it step aside. */
+.owner-many .stats-months button[aria-pressed="true"] > span { flex: none; min-width: 1.5rem; }
+.owner-many .stats-months :is(button[aria-pressed="true"] + button, button:has(+ [aria-pressed="true"])) > span::before { content: none; }
+@container (max-width: 13rem) { /* large text on a phone */
+  .owner-many .stats-months :is([aria-pressed="true"] + button + button, button:has(+ button + [aria-pressed="true"])) > span::before { content: none; }
+}
+@container (min-width: 27rem) {
+  .owner-many .stats-months button > span::before { content: none; }
+  .owner-many .stats-months button:is(:nth-last-child(3n + 1), [aria-pressed="true"]) > span > span { display: inline; }
+  .owner-many .stats-months :is(button[aria-pressed="true"] + button, button:has(+ [aria-pressed="true"])) > span > span { display: none; }
+  .owner-many .stats-months button[aria-pressed="true"] > span { width: auto; padding-inline: var(--s1); }
+}
+
+.owner-details { display: grid; gap: var(--s5); align-content: start; }
+.owner-detail { display: flex; gap: var(--s2); margin-top: var(--s2); }
+.owner-detail .icon { color: var(--accent-ink); }
+
+.owner-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 48px; }
+.owner-row strong { font-weight: 700; font-variant-numeric: tabular-nums; text-align: end; }
+
+@media (forced-colors: active) {
+  .owner-new { fill: CanvasText; }
+  .owner-lock, .owner-privacy .icon, .owner-detail .icon { color: CanvasText; }
+}

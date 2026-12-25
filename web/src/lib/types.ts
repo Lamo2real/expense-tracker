@@ -9,6 +9,7 @@ export interface Me {
   id: string; email: string; name: string; role: "owner" | "user"; lang: Lang;
   income: number | null; // per month, optional
   onboarded: boolean; has_passkey: boolean;
+  counted: boolean; // false: left out of the owner's statistics
 }
 
 export type Every = 1 | 2 | 3 | 6 | 12;
@@ -67,6 +68,26 @@ export interface State {
 /** Owner only. Never contains any financial field. */
 export interface Person {
   id: string; email: string; name: string; role: "owner" | "user";
-  status: "invited" | "active" | "disabled"; created: string; invite_expires: string | null;
+  status: "invited" | "active" | "disabled"; created: string; invite_expires: string | null; // created is a date, without a time
 }
+
+/** Owner only. Never a person, never money. `low` to `high` of `of` people. */
+export interface Band { low: number; high: number; of: number }
+export type Level = "none" | "some" | "many";
+export type DesktopSystem = "mac" | "windows" | "linux";
+export interface OwnerMonth {
+  month: string; joined: number; closed: number;
+  /** few: under 20 people. later: the month is not over. partial: counting began during it. */
+  returning: Band | "few" | "later" | "partial";
+}
+/** GET /api/owner/stats */
+export interface OwnerStats {
+  since: string; // the date counting began
+  people: number; waiting: number; paused: number;
+  months: OwnerMonth[]; // oldest first, from the month of `since`, at most 24; the last is this month
+  started: (Band & { from: string; to: string }) | null; // the newest full group; from and to are months
+  downloads: Record<DesktopSystem, number | null>; // null: fewer than 10
+  health: { errors: Level; mail: Level }; // this month
+}
+
 export interface ApiError { error: string } // stable machine code
