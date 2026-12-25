@@ -67,6 +67,7 @@ def me_json(user: Item) -> dict[str, Any]:
         "onboarded": user.get("onboarded", False),
         "has_passkey": user.get("has_passkey", False),
         "counted": user.get("counted", True),
+        "summary": user.get("summary", True),
     }
 
 
@@ -575,6 +576,10 @@ def change_me(req: Request) -> dict[str, Any]:
         if type(req.json["counted"]) is not bool:
             raise ApiError(400, "bad_counted")
         changes["counted"] = req.json["counted"]
+    if "summary" in req.json:
+        if type(req.json["summary"]) is not bool:
+            raise ApiError(400, "bad_summary")
+        changes["summary"] = req.json["summary"]
     if not changes:
         return me_json(req.user)
     user = db.update(req.user["pk"], "PROFILE", changes)

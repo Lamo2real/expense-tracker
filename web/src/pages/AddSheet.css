@@ -11,6 +11,12 @@
 }
 
 /* Tiles: the four kinds, and the bills */
+.add-group { display: grid; gap: var(--s2); }
+.add-group h3 { margin: 0; font-size: var(--t-l); }
+.add-group p { margin: 0; color: var(--muted); font-size: var(--t-s); }
+.add-group .add-kind { min-height: 144px; }
+.add-group li:only-child, .add-group li:nth-child(3) { grid-column: 1 / -1; }
+.add-group li:only-child .add-kind, .add-group li:nth-child(3) .add-kind { min-height: 112px; }
 .add-kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
 .add-bills { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
 .add-kinds li, .add-bills li { display: grid; }
@@ -134,6 +140,10 @@
   .sheet:has(.add-loan) { max-width: min(1040px, calc(100vw - 2 * var(--s6))); }
   .add-kinds { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .add-kind { min-height: 220px; }
+  .add-group .add-kinds { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .add-group li:nth-child(3) { grid-column: auto; }
+  .add-group .add-kind, .add-group li:nth-child(3) .add-kind { min-height: 160px; }
+  .add-group li:only-child .add-kind { min-height: 112px; }
   .add-bills { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s3); }
   .add-bill { min-height: 116px; font-size: var(--t-m); }
   .add-services { grid-template-columns: repeat(3, minmax(0, 1fr)); }

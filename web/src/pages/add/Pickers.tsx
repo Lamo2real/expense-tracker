@@ -15,22 +15,34 @@ const KINDS: { kind: AddKind; icon: IconName }[] = [
   { kind: "purchase", icon: "costs" },
 ];
 
+// What comes back every month, apart from what is paid once.
+const GROUPS = [
+  { title: "everyMonth", hint: "everyMonthText", kinds: ["subscription", "bill", "loan"] },
+  { title: "once", hint: "onceText", kinds: ["purchase"] },
+] as const;
+
 export function KindPicker({ onPick }: { onPick: (kind: AddKind) => void }) {
   const { platform, installed } = installState.value;
   const canShare = platform === "android" && installed && phoneBrowser(platform, navigator.userAgent, screen) !== "android-firefox";
   return (
     <>
-      <ul class="add-kinds">
-        {KINDS.map(({ kind, icon }) => (
-          <li key={kind}>
-            <button type="button" class="add-kind" onClick={() => onPick(kind)}>
-              <Icon name={icon} size={36} />
-              <span class="add-kind-name">{t(kind)}</span>
-              <span class="add-kind-text">{t(`${kind}Text`)}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      {GROUPS.map(({ title, hint, kinds }) => (
+        <section key={title} class="add-group">
+          <h3>{t(title)}</h3>
+          <p>{t(hint)}</p>
+          <ul class="add-kinds">
+            {KINDS.filter(({ kind }) => (kinds as readonly AddKind[]).includes(kind)).map(({ kind, icon }) => (
+              <li key={kind}>
+                <button type="button" class="add-kind" onClick={() => onPick(kind)}>
+                  <Icon name={icon} size={36} />
+                  <span class="add-kind-name">{t(kind)}</span>
+                  <span class="add-kind-text">{t(`${kind}Text`)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
       {canShare && <p class="add-note">{t("shareTip")}</p>}
     </>
   );

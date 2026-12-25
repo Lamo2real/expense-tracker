@@ -1,5 +1,6 @@
 """Drives the real Lambda handler with payload 2.0 events, on the memory store, with mail captured."""
 
+import imaplib
 import json
 import smtplib
 from email.message import EmailMessage
@@ -85,6 +86,10 @@ def store():
     return db
 
 
+removed: list[str] = []  # the Message-ID of every mail taken out of the sender's mailbox
+bounces: list[EmailMessage] = []  # reports in it that a mail did not arrive
+
+
 @pytest.fixture(autouse=True)
 def outbox(monkeypatch) -> list[EmailMessage]:
     """Every mail the app sends. Nothing leaves the machine."""
@@ -109,6 +114,52 @@ def outbox(monkeypatch) -> list[EmailMessage]:
 
         def close(self) -> None: ...
 
+    class FakeImap:
+        """Gmail's mailbox over IMAP. A sent mail is in All Mail until it is moved to Trash."""
+
+        def __init__(self, *args, **kwargs) -> None:
+            self.folder = ""
+
+        def login(self, *args) -> None: ...
+
+        def logout(self) -> None: ...
+
+        def list(self):
+            uses = ("All", "Junk", "Trash")
+            return "OK", [f'(\\HasNoChildren \\{use}) "/" "[Gmail]/{use}"'.encode() for use in uses]
+
+        def select(self, folder: str):
+            self.folder = folder.strip('"').split("/")[1]
+            return "OK", [b""]
+
+        def uid(self, command: str, *args):
+            mails = [*sent, *bounces]
+            here = [
+                n for n in range(len(mails))
+                if n not in removed_uids and (self.folder == "Trash") == (n in trashed)
+            ]  # fmt: skip
+            if command == "SEARCH":
+                if args[0] == "HEADER":
+                    wanted = args[-1].strip('"')
+                    found = [n for n in here if mails[n]["Message-ID"] == wanted]
+                else:  # what a mail system sent
+                    found = [n for n in here if n >= len(sent) and "mailer-daemon" in mails[n]["From"]]
+                return "OK", [" ".join(map(str, found)).encode()]
+            if command == "FETCH":
+                return "OK", [(b"", bytes(mails[int(args[0])])), b")"]
+            for number in map(int, args[0].split(b",")):
+                if command == "MOVE":
+                    trashed.add(number)
+                if command == "EXPUNGE":
+                    removed_uids.add(number)
+                    removed.append(mails[number]["Message-ID"])
+            return "OK", [b""]
+
+    trashed: set[int] = set()
+    removed_uids: set[int] = set()
+    bounces.clear()
+    removed.clear()
+    monkeypatch.setattr(imaplib, "IMAP4_SSL", FakeImap)
     monkeypatch.setattr(smtplib, "SMTP", FakeSmtp)
     monkeypatch.setattr(smtplib, "SMTP_SSL", FakeSmtp)
     return sent
