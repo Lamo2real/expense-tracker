@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Checks that a deployed site works. Usage: smoke.sh https://<site>
+set -euo pipefail
+url=${1%/}
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+fail() { echo "FAILED: $1" >&2; exit 1; }
+get() { curl --silent --show-error --max-time 20 --retry 5 --retry-delay 3 --retry-all-errors "$@"; }
+
+get --fail --dump-header "$work/headers" --output "$work/index.html" "$url/"
+grep -qi '^content-type: text/html' "$work/headers" || fail "the front page is not HTML"
+grep -qi '^content-security-policy:' "$work/headers" || fail "security headers are missing"
+
+script=$(grep -o '/assets/[^"]*\.js' "$work/index.html" | head -n 1) || fail "the front page has no script"
+get --fail --dump-header "$work/headers" --output /dev/null "$url$script"
+grep -qi '^content-type: text/javascript' "$work/headers" || fail "$script has the wrong type"
+grep -qi '^cache-control:.*immutable' "$work/headers" || fail "$script is not cached for good"
+
+get --fail --output "$work/route.html" "$url/costs"
+cmp -s "$work/index.html" "$work/route.html" || fail "/costs does not open the app"
+
+# Signed out, the API must answer 401 itself. A 403 would come from AWS: CloudFront may not call the function.
+status=$(get --output /dev/null --write-out '%{http_code}' "$url/api/state")
+[[ $status == 401 ]] || fail "/api/state answered $status, expected 401"
+
+echo "OK: $url"

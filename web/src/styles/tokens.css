@@ -1,0 +1,29 @@
+/* The only file in web/ that may contain raw colours. Palette from the owner. */
+:root {
+  --sage: #9faa8d;
+  --beige: #f4e6cf;
+  --burgundy: #6a302d;
+  --paper: #faf6f1;
+
+  --bg: var(--paper);
+  --surface: #fffdfa;
+  --surface-2: var(--beige);
+  --ink: #2b1d1a;
+  --muted: #6b5b54;
+  --line: #e6dac8;
+  --cta: var(--burgundy);
+  --cta-hover: #572523;
+  --on-cta: #fffaf3;
+  --accent: var(--sage);
+  --accent-soft: #e3e8da;
+  --accent-ink: #3f4a30;
+  --danger: #a3271f;
+
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 72px;
+  --r-s: 10px; --r-m: 16px; --r-l: 24px; --r-full: 999px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --fast: 140ms; --mid: 260ms;
+  --font: "Archivo Variable", system-ui, sans-serif;
+  --t-s: 0.875rem; --t-m: 1rem; --t-l: 1.25rem; --t-xl: 1.75rem; --t-num: clamp(2rem, 6vw, 3rem);
+  --nav-h: 68px; --side-w: 84px;
+}

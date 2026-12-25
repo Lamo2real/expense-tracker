@@ -1,0 +1,32 @@
+/* Sized by its own length, so a long sum still fits on one line. */
+.welcome-sum {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.welcome-number {
+  color: var(--ink);
+  font-size: min(4.5rem, calc(145cqi / var(--chars)));
+  font-weight: 800;
+  font-stretch: 108%;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.welcome-caption {
+  margin-top: var(--s2);
+  color: var(--muted);
+  font-size: var(--t-l);
+  overflow-wrap: anywhere;
+}
+
+.welcome-form {
+  display: grid;
+  gap: var(--s5);
+}
+
+.welcome-form .choice-tiles {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}

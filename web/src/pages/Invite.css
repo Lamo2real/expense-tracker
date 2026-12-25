@@ -1,0 +1,17 @@
+.invite-loading {
+  display: grid;
+  gap: var(--s4);
+  padding: var(--s8) var(--s5);
+}
+
+.invite-email {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 900px) {
+  .invite-loading {
+    max-width: 640px;
+    padding: var(--s8) var(--s7);
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "kolla-desktop",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "icons": "tauri icon app-icon.png",
+    "build:mac": "npm run icons && tauri build --target universal-apple-darwin --bundles dmg",
+    "build:windows": "npm run icons && tauri build --bundles nsis"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1"
+  }
+}

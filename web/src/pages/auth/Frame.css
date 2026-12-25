@@ -1,0 +1,142 @@
+.auth {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+
+.auth-top {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s6);
+  padding: var(--s4) var(--s5) var(--s6);
+}
+
+.auth-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  min-height: 48px;
+}
+
+.auth-brand {
+  font-size: var(--t-l);
+  font-weight: 800;
+  font-stretch: 120%;
+}
+
+.auth-step {
+  color: var(--muted);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.auth-title {
+  font-size: clamp(2.25rem, 11vw, 4.5rem);
+  font-weight: 800;
+  font-stretch: 116%;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+/* Long names keep their words whole. */
+.auth-title-long {
+  font-size: clamp(1.75rem, 8vw, 3.5rem);
+}
+
+.auth-title:focus {
+  outline: none;
+}
+
+.auth-text {
+  max-width: 34ch;
+  margin-top: var(--s4);
+  color: var(--muted);
+  font-size: var(--t-l);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.auth-body {
+  display: grid;
+  align-content: start;
+  gap: var(--s5);
+  padding: 0 var(--s5) var(--s6);
+}
+
+.auth-actions {
+  display: grid;
+  gap: var(--s3);
+}
+
+.auth-error {
+  color: var(--danger);
+  font-weight: 560;
+}
+
+.auth-link {
+  min-height: 48px;
+  margin: 0 calc(-1 * var(--s2));
+  padding: 0 var(--s2);
+  border: 0;
+  border-radius: var(--r-s);
+  background: none;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+@media (max-width: 899.98px) {
+  /* Without anything to type, the buttons sit where the thumb is. */
+  .auth-low .auth-top {
+    flex: 1;
+  }
+
+  .auth-low .auth-heading {
+    margin: auto 0;
+  }
+}
+
+@media (max-width: 359.98px) {
+  .auth-top,
+  .auth-body {
+    padding-inline: var(--s4);
+  }
+}
+
+@media (min-width: 900px) {
+  .auth {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+
+  .auth-top {
+    padding: var(--s6) var(--s7) var(--s8);
+    background: var(--surface-2);
+  }
+
+  .auth-heading {
+    margin-top: auto;
+  }
+
+  .auth-title {
+    max-width: 11ch;
+    font-size: clamp(4rem, 7vw, 7rem);
+    line-height: 0.95;
+  }
+
+  .auth-title-long {
+    max-width: none;
+    font-size: clamp(2.5rem, 4.5vw, 4.5rem);
+  }
+
+  .auth-body {
+    align-content: center;
+    width: 100%;
+    max-width: 520px;
+    margin: 0 auto;
+    padding: var(--s7) var(--s6);
+  }
+}

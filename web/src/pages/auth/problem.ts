@@ -1,0 +1,31 @@
+import { ApiFail } from "../../lib/api";
+import { defineCopy } from "../../lib/i18n";
+
+const t = defineCopy({
+  sv: {
+    offline: "Inget internet. Försök igen när du är uppkopplad.",
+    too_many: "Det blev för många försök. Vänta en stund och försök igen.",
+    wrong_code: "Koden är fel eller för gammal. Kolla mejlet eller skicka en ny kod.",
+    bad_email: "Kolla att e-postadressen är rätt skriven.",
+    cancelled: "Det avbröts. Försök igen eller välj det andra sättet.",
+    passkey_failed: "Det gick inte den här gången. Försök igen eller välj det andra sättet.",
+    unknown: "Något gick fel hos oss. Försök igen om en stund.",
+  },
+  en: {
+    offline: "No internet. Try again when you are connected.",
+    too_many: "Too many tries. Wait a little and try again.",
+    wrong_code: "The code is wrong or too old. Check the email or send a new code.",
+    bad_email: "Check that the email address is spelled right.",
+    cancelled: "It was cancelled. Try again or choose the other way.",
+    passkey_failed: "It did not work this time. Try again or choose the other way.",
+    unknown: "Something went wrong on our side. Try again in a while.",
+  },
+});
+
+const known = ["offline", "too_many", "wrong_code", "bad_email", "cancelled", "passkey_failed"] as const;
+
+/** A failure in plain words. */
+export function problem(error: unknown): string {
+  const code = error instanceof ApiFail ? error.code : "";
+  return t(known.find((item) => item === code) ?? "unknown");
+}

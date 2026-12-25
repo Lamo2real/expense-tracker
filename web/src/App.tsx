@@ -1,0 +1,227 @@
+import { signal } from "@preact/signals";
+import type { ComponentType } from "preact";
+import { useEffect, useErrorBoundary, useRef, useState } from "preact/hooks";
+import { dayString, today } from "./lib/date";
+import { lang, t } from "./lib/i18n";
+import { go, Link, path } from "./lib/router";
+import { me, refresh, session, start } from "./lib/store";
+import { Button, Icon, toast, Toasts, type IconName } from "./ui";
+
+type Page = "home" | "costs" | "stats" | "profile" | "people" | "login" | "invite";
+
+const routes: Record<string, Page> = {
+  "/": "home",
+  "/costs": "costs",
+  "/stats": "stats",
+  "/profile": "profile",
+  "/people": "people",
+  "/login": "login",
+  "/invite": "invite",
+};
+
+const loaders: Record<Page, () => Promise<{ default: ComponentType }>> = {
+  home: () => import("./pages/Home"),
+  costs: () => import("./pages/Costs"),
+  stats: () => import("./pages/Stats"),
+  profile: () => import("./pages/Profile"),
+  people: () => import("./pages/People"),
+  login: () => import("./pages/Login"),
+  invite: () => import("./pages/Invite"),
+};
+
+const loaded = signal<Partial<Record<Page, ComponentType>>>({});
+
+async function load(page: Page) {
+  if (loaded.value[page]) return;
+  const { default: Component } = await loaders[page]();
+  loaded.value = { ...loaded.value, [page]: Component };
+}
+
+const addSheet = signal<ComponentType | null>(null);
+
+async function loadAddSheet() {
+  const sheet = await import("./pages/AddSheet");
+  addSheet.value = sheet.AddSheet;
+  return sheet;
+}
+
+async function openAdd() {
+  try {
+    (await loadAddSheet()).addOpen.value = {};
+  } catch {
+    toast(t("failedText"));
+  }
+}
+
+const offline = signal(!navigator.onLine);
+
+/** Where this visitor may be: the path itself, or the page to send them to. */
+function allowed(current: string): string {
+  if (current === "/invite") return current;
+  if (session.value === "out") return "/login";
+  if (session.value !== "in") return current;
+  const page = routes[current];
+  if (me.value?.onboarded === false) return "/invite"; // the welcome
+  if (!page || page === "login" || (page === "people" && me.value?.role !== "owner")) return "/";
+  return current;
+}
+
+export function App() {
+  const target = allowed(path.value);
+  const page = routes[target];
+  const open = target === "/invite" || target === "/login";
+  const signedIn = session.value === "in";
+
+  useEffect(() => {
+    if (target !== path.value) go(target, { replace: true });
+  }, [target, path.value]);
+
+  useEffect(() => {
+    document.documentElement.lang = lang.value;
+  }, [lang.value]);
+
+  // Fetch the other pages while nothing else happens, so that every tap answers at once.
+  useEffect(() => {
+    if (!signedIn) return;
+    const timer = setTimeout(() => {
+      const pages: Page[] = ["home", "costs", "stats", "profile"];
+      if (me.value?.role === "owner") pages.push("people");
+      void Promise.allSettled([loadAddSheet(), ...pages.map(load)]);
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [signedIn]);
+
+  useEffect(() => {
+    let hiddenAt = Date.now();
+    const update = () => {
+      offline.value = !navigator.onLine;
+      if (navigator.onLine && session.value === "in") void refresh();
+      if (navigator.onLine && session.value === "failed") void start();
+    };
+    // A window can stay open past midnight, and a computer that sleeps misses a long timer.
+    const newDay = () => {
+      if (today.value === dayString()) return false;
+      today.value = dayString();
+      if (session.value === "in") void refresh();
+      return true;
+    };
+    const clock = setInterval(newDay, 60_000);
+    const visible = () => {
+      if (document.hidden) hiddenAt = Date.now();
+      else if (newDay()) return;
+      else if (Date.now() - hiddenAt > 60_000 && session.value === "in") void refresh();
+    };
+    addEventListener("online", update);
+    addEventListener("offline", update);
+    document.addEventListener("visibilitychange", visible);
+    addEventListener("focus", newDay);
+    return () => {
+      clearInterval(clock);
+      removeEventListener("focus", newDay);
+      removeEventListener("online", update);
+      removeEventListener("offline", update);
+      document.removeEventListener("visibilitychange", visible);
+    };
+  }, []);
+
+  let content;
+  if (page && (open || signedIn)) content = <Screen key={page} page={page} />;
+  else if (session.value === "failed") content = <Failed onRetry={start} />;
+  else content = <Loading />;
+
+  const AddSheet = addSheet.value;
+  const nav = signedIn && !open;
+  return (
+    <div class={nav ? "app app-with-nav" : "app"}>
+      {nav && <Nav current={target} />}
+      <div class="app-body">
+        {offline.value && (
+          <p class="app-offline" role="status">
+            {t("offline")}
+          </p>
+        )}
+        {content}
+      </div>
+      {nav && AddSheet && <AddSheet />}
+      <Toasts />
+    </div>
+  );
+}
+
+let firstScreen = true;
+
+function Screen({ page }: { page: Page }) {
+  const [failed, setFailed] = useState(false);
+  const [error] = useErrorBoundary((cause) => console.error(cause));
+  const main = useRef<HTMLElement>(null);
+  const Component = loaded.value[page];
+
+  useEffect(() => {
+    load(page).catch(() => setFailed(true));
+  }, [page]);
+
+  // Move screen readers and the keyboard to the new page, but leave a page's own focus alone.
+  useEffect(() => {
+    if (!Component) return;
+    if (!firstScreen && !main.current?.contains(document.activeElement)) main.current?.focus({ preventScroll: true });
+    firstScreen = false;
+  }, [Component]);
+
+  const title = page === "login" || page === "invite" ? "Kolla" : `${t(page)} - Kolla`;
+  useEffect(() => {
+    document.title = title;
+  }, [title]);
+
+  // Reloading also fetches the newest version, when an old file is gone after an update.
+  if (error || failed) return <Failed onRetry={() => location.reload()} />;
+  if (!Component) return <Loading />;
+  return (
+    <main class="app-main" ref={main} tabIndex={-1}>
+      <Component />
+    </main>
+  );
+}
+
+function Loading() {
+  return (
+    <div class="app-loading" role="status">
+      <span class="app-loading-text">{t("loading")}</span>
+    </div>
+  );
+}
+
+function Failed({ onRetry }: { onRetry: () => void }) {
+  return (
+    <main class="app-failed">
+      <h1>{t("failedTitle")}</h1>
+      <p>{t("failedText")}</p>
+      <Button variant="cta" onClick={onRetry}>{t("retry")}</Button>
+    </main>
+  );
+}
+
+function Nav({ current }: { current: string }) {
+  const item = (href: string, icon: IconName, label: string) => (
+    <li>
+      <Link class="app-nav-item" href={href} aria-label={label} title={label} aria-current={current === href ? "page" : undefined}>
+        <Icon name={icon} size={26} />
+      </Link>
+    </li>
+  );
+  return (
+    <nav class="app-nav" aria-label={t("menu")}>
+      <ul class="app-nav-side">
+        {item("/", "home", t("home"))}
+        {item("/costs", "costs", t("costs"))}
+      </ul>
+      <button class="app-nav-add" type="button" aria-label={t("add")} title={t("add")} onClick={openAdd}>
+        <Icon name="plus" size={28} />
+      </button>
+      <ul class="app-nav-side">
+        {item("/stats", "chart", t("stats"))}
+        {me.value?.role === "owner" && item("/people", "people", t("people"))}
+        {item("/profile", "person", t("profile"))}
+      </ul>
+    </nav>
+  );
+}
