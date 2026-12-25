@@ -43,6 +43,7 @@ export function PhonePayments({ phone = "off" }: { phone: State["phone"] }) {
   const turnOff = () => run("off", async () => {
     await api.del("/api/waiting/key");
     show("off");
+    document.querySelector("main")?.focus({ preventScroll: true }); // the button that had the focus is gone
   });
 
   return (

@@ -64,7 +64,7 @@ export function More({ now, data, filter, month }: MoreProps) {
       <div class="stats-blocks">
         {left !== null && (
           <Block title={t(left < 0 ? "over" : "left")} figure={money(Math.abs(left))}>
-            <p class="stats-quiet">{t("leftNote")}</p>
+            <p class="stats-quiet">{t(left < 0 ? "overNote" : "leftNote")}</p>
           </Block>
         )}
         {limits.length > 0 && (

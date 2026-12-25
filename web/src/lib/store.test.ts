@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { ApiFail } from "./api";
 import { finishWelcome, loadState, logout, me, mutate, refresh, session, signedIn, stale, start, state } from "./store";
 
 const userState = (name: string) => ({ me: { id: name, name, lang: "sv" } });
@@ -35,6 +36,19 @@ test("a saved change succeeds even when the refresh after it fails", async () =>
   vi.stubGlobal("fetch", () => Promise.reject(new TypeError()));
   await expect(mutate(async () => "saved")).resolves.toBe("saved");
   expect(stale.value).toBe(true); // and the person is told that the list is old
+});
+
+test("a change to something that another device removed or changed fails, and loads what is there now", async () => {
+  vi.stubGlobal("fetch", async () => json(userState("Sam")));
+  await loadState();
+  const load = vi.fn(async () => json(userState("Sam")));
+  vi.stubGlobal("fetch", load);
+  for (const status of [404, 409]) {
+    await expect(mutate(() => Promise.reject(new ApiFail("x", status)))).rejects.toMatchObject({ status });
+  }
+  expect(load).toHaveBeenCalledTimes(2);
+  await expect(mutate(() => Promise.reject(new ApiFail("offline", 0)))).rejects.toMatchObject({ code: "offline" });
+  expect(load).toHaveBeenCalledTimes(2);
 });
 
 test("what is shown counts as old from the newest failed load until one works", async () => {

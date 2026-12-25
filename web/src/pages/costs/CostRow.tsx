@@ -1,7 +1,7 @@
 import { categoryName, day, exactMoney, money, month } from "../../lib/format";
 import { ServiceLogo } from "../../ui";
 import { t } from "./copy";
-import { isOver, monthlyShare, priceAt, type Cost } from "./logic";
+import { isOver, monthlyShare, priceMonth, termsAt, type Cost } from "./logic";
 
 /** What the row says: a line under the name, the amount, and a line under the amount. */
 function describe(cost: Cost, now: string): { note: string; amount: number | null; aside: string | null } {
@@ -21,13 +21,14 @@ function describe(cost: Cost, now: string): { note: string; amount: number | nul
   }
   const r = cost.item;
   const end = r.end?.slice(0, 7);
+  const { amount, every } = termsAt(r, priceMonth(r, now));
   const ending = end && t(isOver(cost, now) ? "stoppedAt" : "lastMonth", { month: month(end, "long") });
   return {
     note: ending || upcoming || kind,
-    amount: priceAt(r, now),
-    aside: r.every === 1 ? null
-      : ending || upcoming ? t(`every${r.every}`)
-      : `${t(`every${r.every}`)} · ${t("perMonth", { amount: money(monthlyShare(cost, now)) })}`,
+    amount,
+    aside: every === 1 ? null
+      : ending || upcoming ? t(`every${every}`)
+      : `${t(`every${every}`)} · ${t("perMonth", { amount: money(monthlyShare(cost, now)) })}`,
   };
 }
 

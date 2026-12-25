@@ -23,6 +23,12 @@ export const termsAt = (r: Recurring, month: string) => r.prices.findLast((p) =>
 
 export const priceAt = (r: Recurring, month: string): number => termsAt(r, month).amount;
 
+/** The month whose price is shown: this one, or the last one when the cost has ended, because a later price was never paid. */
+export function priceMonth(r: Recurring, now: string): string {
+  const end = r.end?.slice(0, 7);
+  return end && end < now ? end : now;
+}
+
 /** Whether a payment falls in the month. The same rule as `due` in the backend's overview.py. */
 export function isDue(r: Recurring, month: string): boolean {
   if (month < r.start.slice(0, 7) || (r.end !== null && month > r.end)) return false;

@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
-import type { Purchase, Waiting } from "../../lib/types";
-import { alreadyThere } from "./logic";
+import type { Purchase, Recurring, Waiting } from "../../lib/types";
+import { alreadyCounted, alreadyThere } from "./logic";
 import { sharedRequest } from "./shared";
 
 const coffee: Waiting = { id: "a", from: "tap", title: "Espresso House", text: "25,00 kr", date: "2026-12-05", at: 100_000 };
@@ -34,4 +34,17 @@ test("shared text opens the form also when the companies cannot be loaded", asyn
     name: "Espresso House", service: null, category: null, amount: 2500, shared: true,
   });
   vi.doUnmock("./match");
+});
+
+test("the payment of a subscription or bill that is saved already is counted already", () => {
+  const netflix = {
+    id: "r", name: "Netflix", category: "subscriptions", service: "netflix", every: 1, start: "2026-01-12", end: null, pauses: [],
+    prices: [{ from: "2026-01", amount: 14900, every: 1 }],
+  } as unknown as Recurring;
+  const paid = { name: "Netflix", service: "netflix" };
+  expect(alreadyCounted(paid, 14900, "2026-12-14", [netflix])).toBe(true);
+  expect(alreadyCounted({ name: "NETFLIX", service: null }, 14900, "2026-12-14", [netflix])).toBe(true);
+  expect(alreadyCounted(paid, 9900, "2026-12-14", [netflix])).toBe(false); // a gift card, for example
+  expect(alreadyCounted({ name: "Spotify", service: "spotify" }, 14900, "2026-12-14", [netflix])).toBe(false);
+  expect(alreadyCounted(paid, 14900, "2026-12-14", [{ ...netflix, end: "2026-11" }])).toBe(false);
 });

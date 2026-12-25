@@ -157,7 +157,8 @@ function Loaded({ data }: { data: State }) {
   const monthName = month(now, "long");
   const withPurchases = filter === "all" || filter === "purchase";
   const waiting = loading && withPurchases;
-  const canShowOlder = withPurchases && !more && !waiting;
+  // Someone without any costs has nothing older either. The button stays when it is the way to try again.
+  const canShowOlder = withPurchases && !more && !waiting && (!none || asked || status === "failed");
   const add = () => { addOpen.value = filter === "all" ? {} : { kind: filter }; };
 
   return (

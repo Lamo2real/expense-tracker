@@ -3,7 +3,7 @@ import type { Entry } from "../services";
 /** Games: consoles, passes, stores, top mobile and PC games, servers, skins, gear, trading cards, board games and licensed betting. Most used first. */
 const games: Entry[] = [
   ["robloxpremium", "Roblox", "fun", "roblox.com", "robux,roblox premium,roblox plus,robloks,roblocks,rblx,game,games,spel,gaming,mobilspel,mobile game"],
-  ["steam", "Steam", "fun", "steampowered.com", "valve,steam deck,steam machine,steam frame,steam wallet,steam gift card,stem,game store,spelbutik,game,games,spel,gaming,tv-spel,datorspel,pc game,console game"],
+  ["steam", "Steam", "fun", "steampowered.com", "valve,steamgames,steam deck,steam machine,steam frame,steam wallet,steam gift card,stem,game store,spelbutik,game,games,spel,gaming,tv-spel,datorspel,pc game,console game"],
   ["playstationplus", "PlayStation Plus", "subscriptions", "playstation.com", "ps plus,psplus,ps5,ps4,psn,playstation network,play station,sony,game subscription,spelabonnemang,gaming,games,spel"],
   ["discordnitro", "Discord Nitro", "subscriptions", "discord.com", "discord,nitro,diskord,server boost,voice chat,chatt,röstchatt,gaming,nitro basic,boost,dischord,gaming chat,community,sociala medier"],
   ["fortnitecrew", "Fortnite", "fun", "fortnite.com", "fortnite crew,vbucks,v-bucks,v bucks,fortnight,fornite,battle royale,battle pass,skins,epic games,lego fortnite,game,games,spel,gaming,tv-spel,datorspel,pc game,console game"],

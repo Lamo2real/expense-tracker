@@ -169,7 +169,14 @@ export function signedIn(): Promise<void> {
 
 /** Runs a change, then refreshes. A failed refresh is not a failed change, so it must not invite a second try. */
 export async function mutate<T>(change: () => Promise<T>): Promise<T> {
-  const result = await change();
+  let result: T;
+  try {
+    result = await change();
+  } catch (error) {
+    // Changed or removed on another device, so what is on screen is old.
+    if (error instanceof ApiFail && (error.status === 404 || error.status === 409)) await refresh();
+    throw error;
+  }
   await refresh();
   return result;
 }

@@ -60,7 +60,7 @@ export const t = defineCopy({
     needRates: "Skriv räntan med siffror. Varje ändring behöver en egen månad efter starten.",
     needExtras: "Skriv ett belopp. Månaden får inte vara före starten.",
     tooLow: "Summan räcker inte till räntan. Betala mer varje månad, annars tar lånet aldrig slut.",
-    full: "Det finns redan för många. Ta bort någon först.", conflict: "Den ändrades på en annan enhet. Kolla och spara igen.",
+    full: "Det finns redan för många. Ta bort någon först.", conflict: "Den ändrades på en annan enhet. Kolla och spara igen.", gone: "Den togs bort på en annan enhet.",
     offline: "Inget internet. Försök igen om en stund.", failed: "Det gick inte. Försök igen.",
   },
   en: {
@@ -122,7 +122,7 @@ export const t = defineCopy({
     needRates: "Type the interest as a number. Each change needs its own month after the start.",
     needExtras: "Type an amount. The month cannot be before the start.",
     tooLow: "This does not cover the interest. Pay more each month, or the loan never ends.",
-    full: "There are too many already. Remove one first.", conflict: "It was changed on another device. Check it and save again.",
+    full: "There are too many already. Remove one first.", conflict: "It was changed on another device. Check it and save again.", gone: "It was deleted on another device.",
     offline: "No internet. Try again in a moment.", failed: "That did not work. Try again.",
   },
 });
@@ -131,5 +131,6 @@ export function errorText(code: string): string {
   if (code === "payment_too_low") return t("tooLow");
   if (code === "too_many_items") return t("full");
   if (code === "conflict") return t("conflict");
+  if (code === "not_found") return t("gone");
   return t(code === "offline" ? "offline" : "failed");
 }

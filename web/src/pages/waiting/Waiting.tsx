@@ -11,7 +11,7 @@ import { errorText } from "../add/copy";
 import { toastAdded } from "../add/form";
 import { addOpen } from "../add/open";
 import { t } from "./copy";
-import { alreadyThere, cardChanged, isDoubleTap } from "./logic";
+import { alreadyCounted, alreadyThere, cardChanged, isDoubleTap } from "./logic";
 import type { Match } from "./match";
 import { putBack, removed, setRemoved } from "./removed";
 import "./Waiting.css";
@@ -144,6 +144,18 @@ function Card({ item, others, purchases }: { item: Item; others: Item[]; purchas
       draft: { waiting: item, name, service, category, amount, date: item.date, note: amount === null ? inKronor : undefined },
     };
   };
+  if (amount !== null && alreadyCounted(found.match, amount, item.date, state.value?.recurring ?? [])) {
+    return (
+      <>
+        <Row name={name} match={found.match} amount={amount} detail={dayOf(item.date)} />
+        <p>{t("counted", { name })}</p>
+        <div class="waiting-actions">
+          <Button variant="cta" full onClick={() => remove(item)}>{t("remove")}</Button>
+          <Button full onClick={open}>{t("anyway")}</Button>
+        </div>
+      </>
+    );
+  }
   const addNow = async () => {
     setBusy(true);
     await add(item, { name: name || categoryName(category!), service, category, amount });
