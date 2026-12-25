@@ -230,11 +230,20 @@ def test_first_dots_and_plus_are_fine(client, outbox):
 
 
 @pytest.mark.parametrize("password", ["unset", "l\u00f6senord"])
-def test_before_mail_is_set_up_the_answer_is_the_same(client, monkeypatch, capsys, password):
+def test_before_mail_is_set_up_everyone_is_told_the_same(client, store, capsys, password):
+    add_user(store)
+    add_user(store, "disabled", "bo", "bo@example.com")
     for user in ("unset", "sender", ""):
         config.use(owner_email=OWNER, gmail_user=user, gmail_password=password)
-        assert client.post("/api/auth/code", {"email": ANNA}).status == 204
-        assert "mail failed: not configured" in capsys.readouterr().out
+        for email in (ANNA, "bo@example.com", "nobody@example.com"):
+            answer = client.post("/api/auth/code", {"email": email})
+            assert (answer.status, answer.json) == (502, {"error": "mail_failed"})
+            assert "mail failed: not configured" in capsys.readouterr().out
+
+
+def test_a_missing_mail_password_is_told_too(client):
+    config.use(owner_email=OWNER, gmail_user="sender@example.com", gmail_password="unset")
+    assert client.post("/api/auth/code", {"email": ANNA}).status == 502
 
 
 @pytest.mark.parametrize("token", ["\ud800", "x" * 42, "x" * 43, {}, None])

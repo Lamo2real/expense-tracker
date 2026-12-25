@@ -38,3 +38,19 @@ echo "Press Enter to keep the current value. The password is hidden while you ty
 ask /kolla/owner-email "Owner's email (the person who manages people)" "$email" "That is not an email address." -e
 ask /kolla/gmail-user "Gmail address that sends the mail" "$email" "That is not an email address." -e
 ask /kolla/gmail-password "Gmail app password (16 letters)" "$password" "An app password is exactly 16 letters." -s
+
+# Logs in to Gmail with what is stored now, so a wrong password shows here and not as a code that never comes.
+read_secret() { aws ssm get-parameter --region eu-north-1 --name "$1" --with-decryption --query Parameter.Value --output text; }
+user=$(read_secret /kolla/gmail-user)
+pass=$(read_secret /kolla/gmail-password)
+if [[ $user == unset || $pass == unset ]]; then
+  echo "NOT READY: the Gmail address or the app password is still missing. Run this again." >&2
+  exit 1
+fi
+status=0
+printf 'user = "%s:%s"\n' "$user" "$pass" | curl -sS --max-time 20 -o /dev/null -X NOOP -K - smtps://smtp.gmail.com:465 2>/dev/null || status=$?
+case $status in
+  67) echo "NOT READY: Gmail said no to this address and app password. Make a new app password and run this again." >&2; exit 1 ;;
+  0) echo "READY: Gmail accepted the login. Kolla uses it within 5 minutes." ;;
+  *) echo "Saved, but Gmail could not be reached to test it (curl $status)." >&2; exit 1 ;;
+esac

@@ -132,6 +132,7 @@ def send_code(req: Request) -> Response:
     _limit_networks("code-ip-day", req.ip, 30, 86400)
     _limit(f"code#{email}#{network}", 5, 15 * 60)
     _limit(f"code-day#{email}#{network}", 10, 86400)
+    mail.check_ready()
     user = _user_by_email(email)
     # Against mail bombing from many networks. It must not lock people out where they have signed in before.
     at_home = user is not None and db.get(*_network_key(user, network)) is not None
