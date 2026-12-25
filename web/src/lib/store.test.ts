@@ -148,3 +148,24 @@ test("a late 401 in one tab does not sign out the tab that has just signed in", 
   await other.logout();
   await vi.waitFor(() => expect(session.value).toBe("out"));
 });
+
+test("the app on an iPhone's home screen asks once for a sign-in of its own", async () => {
+  const saved = new Map<string, string>();
+  vi.stubGlobal("localStorage", { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => saved.set(k, v) });
+  vi.stubGlobal("navigator", { standalone: true, language: "sv" });
+  vi.resetModules();
+  const calls: string[] = [];
+  let works = false;
+  vi.stubGlobal("fetch", async (path: string) => {
+    calls.push(path);
+    if (path === "/api/state") return json(userState("Sam"));
+    return works ? new Response(null, { status: 204 }) : json({ error: "server_error" }, 500);
+  });
+  const app = await import("./store");
+  await app.start();
+  expect(app.session.value).toBe("in");
+  works = true;
+  await app.start();
+  await app.start();
+  expect(calls.filter((path) => path === "/api/auth/separate")).toHaveLength(2); // the failed one, and the one that worked
+});

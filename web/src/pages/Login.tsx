@@ -8,6 +8,7 @@ import { signedIn } from "../lib/store";
 import type { Me } from "../lib/types";
 import { Button, Field, SendButton, TextInput, toast } from "../ui";
 import { codeDigits, looksLikeEmail } from "./auth/code";
+import { PhoneInstall } from "./install/PhoneInstall";
 import { canUsePasskey, offerPasskey, passkeyIcon, passkeyName } from "./auth/device";
 import { Frame } from "./auth/Frame";
 import { problem } from "./auth/problem";
@@ -120,6 +121,7 @@ export default function Login() {
     <Frame key="start" title={t("title")} text={t(joining.value ? "joinText" : "signInText")} corner={<Language />}>
       <Modes />
       {joining.value ? <EmailForm key="join" join /> : canUsePasskey.value ? <PasskeyButtons /> : <EmailForm key="email" />}
+      <PhoneInstall calm />
       <Privacy />
     </Frame>
   );

@@ -21,6 +21,7 @@ from app.http import (
     end_session,
     hash_token,
     route,
+    separate_session,
     start_session,
 )
 from app.store import USERS, DynamoStore, Item, Store, db
@@ -315,6 +316,14 @@ def _signed_in(req: Request, user: Item) -> Response:
 @route("POST", "/api/auth/logout", auth=None)
 def logout(req: Request) -> Response:
     return Response(status=204, cookies=end_session(req))
+
+
+@route("POST", "/api/auth/separate")
+def separate(req: Request) -> Response:
+    """iPhones copy the cookies to the app on the home screen. Renewing one copy would end the other,
+    so the app gets its own."""
+    _limit(f"separate#{req.user['id']}", 10, 86400)
+    return Response(status=204, cookies=separate_session(req))
 
 
 @route("POST", "/api/auth/logout-all")

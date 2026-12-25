@@ -24,26 +24,7 @@
 .profile-install-action { display: grid; gap: var(--s3); }
 .profile-install-again a { font-weight: inherit; }
 .profile-install-again { font-size: var(--t-s); color: var(--muted); }
-.profile-install-menu { font-weight: 620; }
 .profile-install-note { max-width: 68ch; font-size: var(--t-s); }
-
-.profile-steps { display: grid; gap: var(--s6); }
-.profile-steps h3 { display: flex; align-items: baseline; gap: var(--s3); margin: var(--s4) 0 var(--s1); font-size: var(--t-l); }
-.profile-steps h3 .num { font-size: var(--t-xl); }
-.profile-shot {
-  min-height: 112px; padding: var(--s4); border-radius: var(--r-m);
-  background: var(--accent-soft); color: var(--accent-ink);
-}
-.profile-shot-bar { display: flex; align-items: center; justify-content: space-around; }
-.profile-shot-bar .profile-shot-mark { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; }
-.profile-shot-dots { display: grid; place-items: center; width: 40px; height: 40px; border: 1.5px solid currentColor; border-radius: 50%; }
-.profile-shot-menu { display: grid; align-content: center; gap: var(--s2); font-weight: 600; }
-.profile-shot-menu > span {
-  display: flex; align-items: center; justify-content: space-between; gap: var(--s3);
-  min-height: 48px; padding: var(--s2) var(--s4); border-radius: var(--r-s);
-}
-.profile-shot .profile-shot-mark { background: var(--accent); color: var(--ink); }
-.profile-shot-plus { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid currentColor; border-radius: 7px; }
 
 /* Sections */
 .profile-you, .profile-limits { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--s5); }
