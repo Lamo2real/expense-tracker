@@ -40,6 +40,23 @@ def test_nothing_is_paid_in_a_pause():
     assert paid_in(2026, cost) == ["2026-01", "2026-02", "2026-03", "2026-12"]
 
 
+def test_a_missed_payment_moves_the_rhythm_to_the_new_start():
+    yearly = RENT | {"start": "2025-01-10", "prices": [{"from": "2025-01", "amount": 3000, "every": 12}]}
+    missed = yearly | {"pauses": [{"from": "2025-12", "to": "2026-01"}]}
+    assert (paid_in(2025, missed), paid_in(2026, missed)) == (["2025-01"], ["2026-02"])
+    assert paid_in(2027, missed) == ["2027-02"]
+
+    already_paid = yearly | {"pauses": [{"from": "2025-03", "to": "2025-06"}]}
+    assert (paid_in(2025, already_paid), paid_in(2026, already_paid)) == (["2025-01"], ["2026-01"])
+
+    # The second pause misses the payment that the first one moved to February.
+    twice = missed | {"pauses": [*missed["pauses"], {"from": "2027-02", "to": "2027-04"}]}
+    assert (paid_in(2026, twice), paid_in(2027, twice)) == (["2026-02"], ["2027-05"])
+
+    prices = [*missed["prices"], {"from": "2026-04", "amount": 900, "every": 3}]
+    assert paid_in(2026, missed | {"prices": prices}) == ["2026-02", "2026-04", "2026-07", "2026-10"]
+
+
 def test_extra_repayments_are_told_apart():
     loan = {"principal": 1000, "start": "2026-01-01", "method": "straight", "months": 10, "payment": None}
     loan |= {"rates": [{"from": "2026-01", "bp": 0}], "extras": [{"month": "2026-02", "amount": 300}]}

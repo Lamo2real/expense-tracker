@@ -9,15 +9,17 @@
 .costs h1 { margin: 0; font-size: var(--t-l); font-weight: 700; }
 
 .costs-side { display: grid; gap: var(--s4); }
-.costs-total { display: grid; gap: var(--s1); margin-bottom: var(--s2); }
+.costs-total { container-type: inline-size; display: grid; gap: var(--s1); margin-bottom: var(--s2); }
+/* A very long sum is sized by its own length, so it still fits on one line. */
 .costs-total strong {
-  font-size: clamp(2.5rem, 13vw, 4rem);
+  --most: clamp(2.5rem, 13vw, 4rem);
+  font-size: min(var(--most), calc(150cqi / var(--chars)));
   font-weight: 800;
   font-stretch: 112%;
   line-height: 1;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 .costs-total span { font-size: var(--t-m); font-weight: 600; }
 .costs-total small { font-size: var(--t-s); color: var(--muted); }
@@ -95,7 +97,7 @@
   .costs { grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); gap: var(--s8); padding: var(--s7) var(--s6); }
   .costs-side { position: sticky; top: var(--s7); align-self: start; gap: var(--s5); }
   .costs h1 { font-size: var(--t-xl); }
-  .costs-total strong { font-size: 3.5rem; }
+  .costs-total strong { --most: 3.5rem; }
 }
 @media (min-width: 1280px) {
   .costs-groups:has(> :nth-child(2)) { grid-template-columns: 1fr 1fr; gap: var(--s7); }

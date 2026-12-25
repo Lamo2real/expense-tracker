@@ -3,10 +3,9 @@ import type { Service } from "../../data/services";
 import { categoryName } from "../../lib/format";
 import { state } from "../../lib/store";
 import type { Category } from "../../lib/types";
-import { Field, Icon, ServiceLogo, TextInput } from "../../ui";
+import { Field, HitCount, Icon, ServiceLogo, TextInput } from "../../ui";
 import { companyNamed, ownGoesFirst, useCompanies } from "./companies";
 import { t } from "./copy";
-import { HitCount } from "./HitCount";
 import type { Picked } from "./Pickers";
 
 const POPULAR = 12;

@@ -101,6 +101,7 @@ def summary(loan: Loan, today: str) -> dict[str, Any]:
     until then the app lists it as still to pay."""
     rows = schedule(loan)
     this_month = today[:7]
+    by_month = {row["month"]: row for row in rows}
     left = [row["balance"] for row in rows if _pay_day(loan, row["month"]) < today]
     balance = left[-1] if left else loan["principal"]
     year = int(this_month[:4])
@@ -111,7 +112,8 @@ def summary(loan: Loan, today: str) -> dict[str, Any]:
     return {
         "balance": balance,
         "paid_off": loan["principal"] - balance,
-        "this_month": next((row for row in rows if row["month"] == this_month), None),
+        "this_month": by_month.get(this_month),
+        "next_month": by_month.get(_next(this_month)),
         "total_interest": sum(row["interest"] for row in rows),
         "payoff_month": rows[-1]["month"],
         "this_year_interest": interest_in(year),

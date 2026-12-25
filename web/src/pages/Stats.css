@@ -159,12 +159,12 @@
 .stats-more > summary svg { transition: transform var(--mid) var(--ease); }
 .stats-more[open] > summary svg { transform: rotate(180deg); }
 .stats-blocks { display: grid; gap: var(--s6); padding-top: var(--s3); }
-.stats-block { min-width: 0; }
+.stats-block { container-type: inline-size; min-width: 0; }
 .stats-block h3 { font-size: var(--t-m); }
 .stats-block-figure {
   margin-top: var(--s1);
-  font-size: var(--t-num); font-weight: 780; font-stretch: 112%; font-variant-numeric: tabular-nums;
-  line-height: 1.1; letter-spacing: -0.03em; overflow-wrap: anywhere;
+  font-size: min(var(--t-num), calc(150cqi / var(--chars, 1))); font-weight: 780; font-stretch: 112%; font-variant-numeric: tabular-nums;
+  line-height: 1.1; letter-spacing: -0.03em; white-space: nowrap;
 }
 .stats-block ul { margin-top: var(--s2); }
 .stats-block li + li { border-top: 1px solid var(--line); }

@@ -5,13 +5,13 @@ import { categoryName, exactMoney, money, month } from "../lib/format";
 import { lang } from "../lib/i18n";
 import { state } from "../lib/store";
 import type { Purchase, State } from "../lib/types";
-import { Button, Empty, Icon } from "../ui";
+import { Button, Empty, HitCount, Icon } from "../ui";
 import { addOpen } from "./add/open";
 import { t } from "./costs/copy";
 import { CostRow } from "./costs/CostRow";
 import { DetailSheet } from "./costs/DetailSheet";
 import {
-  costKey, dueIn, firstOf, isOver, matches, monthlyShare, purchasesByMonth, recurringCost,
+  companiesFor, costKey, dueIn, firstOf, isOver, matches, monthlyShare, purchasesByMonth, recurringCost,
   type Cost, type Filter, type FixedCost, type Group,
 } from "./costs/logic";
 import "./Costs.css";
@@ -51,19 +51,18 @@ function useOlderPurchases(data: State, newestYear: number) {
   return { older, oldestYear, status, showMore };
 }
 
-/** The company catalogue is large, so it is only fetched when someone searches. Until then names and categories match. */
-function useCompanyIds(search: string): Set<string> {
-  const [ids, setIds] = useState(new Set<string>());
+const NO_COMPANIES = { search: "", ids: new Set<string>() };
+
+/** The companies found last, and the search they answer. Until they come, only names and categories match. */
+function useCompanies(search: string): typeof NO_COMPANIES {
+  const [companies, setCompanies] = useState(NO_COMPANIES);
   useEffect(() => {
-    if (!search) return setIds(new Set());
+    if (!search) return setCompanies(NO_COMPANIES);
     let current = true;
-    import("../data/services").then((m) => m.findServices(search)).then(
-      ({ found }) => { if (current) setIds(new Set(found.map((s) => s.id))); },
-      () => {},
-    );
+    companiesFor(search).catch(() => NO_COMPANIES.ids).then((ids) => { if (current) setCompanies({ search, ids }); });
     return () => { current = false; };
   }, [search]);
-  return ids;
+  return companies;
 }
 
 /** A year can hold thousands of purchases, so more are drawn as the end of the list comes near. */
@@ -115,7 +114,7 @@ function Loaded({ data }: { data: State }) {
   const none = costs.length === 0;
   const filter = none ? "all" : chosenFilter;
   const search = none ? "" : query.trim();
-  const companies = useCompanyIds(search);
+  const companies = useCompanies(search);
   const searchField = useRef<HTMLInputElement>(null);
   const setSearchField = (el: HTMLInputElement | null) => {
     searchField.current = el;
@@ -131,7 +130,7 @@ function Loaded({ data }: { data: State }) {
     return ofKind.filter((c) => {
       const category = categoryName(c.kind === "loan" ? "loans" : c.item.category);
       return matches(search, `${c.item.name} ${category}`)
-        || (c.item.service !== null && companies.has(c.item.service));
+        || (c.item.service !== null && companies.ids.has(c.item.service));
     });
   }, [ofKind, search, companies, lang.value]);
 
@@ -162,7 +161,7 @@ function Loaded({ data }: { data: State }) {
         {!none && (
           <>
             <div class="costs-total" aria-live="polite">
-              <strong>{money(total)}</strong>
+              <strong style={{ "--chars": money(total).length }}>{money(total)}</strong>
               <span>
                 {filter === "purchase" ? t("boughtIn", { month: monthName })
                   : filter === "all" ? t("totalIn", { month: monthName })
@@ -187,6 +186,7 @@ function Loaded({ data }: { data: State }) {
                 <button type="button" aria-label={t("clear")} title={t("clear")} onClick={clearSearch}><Icon name="close" /></button>
               )}
             </div>
+            <HitCount count={search && companies.search === search ? shown.length : null} />
             <div class="costs-chips" role="group" aria-label={t("show")}>
               {FILTERS.map((f) => (
                 <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>{t(f)}</button>

@@ -1,15 +1,15 @@
 /* One cost, opened from Costs or Home */
 .costs-detail { display: grid; gap: var(--s5); min-width: 0; }
 .costs-detail > * { min-width: 0; }
-.costs-figure { display: grid; gap: var(--s2); }
+.costs-figure { container-type: inline-size; display: grid; gap: var(--s2); }
 .costs-figure strong {
-  font-size: clamp(2.25rem, 11vw, 3.25rem);
+  font-size: min(clamp(2.25rem, 11vw, 3.25rem), calc(150cqi / var(--chars)));
   font-weight: 800;
   font-stretch: 112%;
   line-height: 1;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 .costs-figure span { color: var(--muted); }
 .costs-facts { margin: 0; }
@@ -31,6 +31,9 @@
 .costs-prices small { margin-right: var(--s3); font-size: var(--t-s); }
 .costs-prices-now { font-weight: 700; }
 .costs-prices .costs-prices-now { color: var(--ink); }
+
+.costs-last { display: grid; gap: var(--s3); justify-items: start; }
+.costs-last > [role="group"] { width: 100%; }
 
 .costs-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: var(--s3); }
 .costs-actions > :first-child { grid-column: 1 / -1; }

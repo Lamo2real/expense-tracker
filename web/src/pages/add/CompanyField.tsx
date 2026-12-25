@@ -3,9 +3,8 @@ import { rememberBrand, searchServices, serviceById, type Service } from "../../
 import { categoryName } from "../../lib/format";
 import { defineCopy } from "../../lib/i18n";
 import type { Category } from "../../lib/types";
-import { Field, ServiceLogo, TextInput } from "../../ui";
+import { Field, HitCount, ServiceLogo, TextInput } from "../../ui";
 import { groupCompanies, nameWith, serviceFor, useCompanies } from "./companies";
-import { HitCount } from "./HitCount";
 import "./companies.css";
 
 const POPULAR = 12; // before anything is typed

@@ -1,11 +1,11 @@
 import { useId, useState } from "preact/hooks";
 import { dayString, shiftMonth } from "../../lib/date";
 import type { Loan, LoanMethod } from "../../lib/types";
-import { Button, Field, Icon, MoneyInput, TextInput } from "../../ui";
+import { Button, Field, Icon, MoneyInput, MonthSelect, TextInput } from "../../ui";
 import { savedName } from "./companies";
 import { CompanyField } from "./CompanyField";
 import { t } from "./copy";
-import { Form, MonthSelect, useSave } from "./form";
+import { Form, useSave } from "./form";
 import { LoanPreview } from "./LoanPreview";
 import { buildLoan, draftFromLoan, later, loanChanges, type LoanDraft, type LoanField } from "./logic";
 
