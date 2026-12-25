@@ -1,6 +1,6 @@
 # Kolla
 
-Kolla (Swedish for "take a look") shows what your home costs: bills, subscriptions, loans and purchases, in one simple place.
+Kolla (Swedish for "take a look") shows what everything costs: bills, subscriptions, loans and purchases, in one simple place.
 It works in the browser, as an app on the phone, and on Mac, Windows and Linux. In Swedish and English.
 
 ## How it is built

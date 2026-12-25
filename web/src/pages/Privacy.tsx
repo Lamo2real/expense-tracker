@@ -14,9 +14,11 @@ const t = defineCopy({
     counting:
       "Vi räknar hur många som använder Kolla. Vi sparar att du är räknad den här månaden, och första veckan att du har kommit igång. Det tas bort strax efter. Vi räknar också tryck på Ladda ner. Du kan stänga av det i Profil.",
     cookies:
-      "Kakor håller dig inloggad tills du har varit borta i 1 månad. För det sparar vi när inloggningen senast förnyades. Inga kakor för reklam.",
+      "Kakor håller dig inloggad tills du har varit borta i 1 månad. För det sparar vi när inloggningen senast förnyades. Vi minns i 90 dagar vilka nätverk du loggat in från, men inte själva adressen. Inga kakor för reklam.",
+    device:
+      "Dina kostnader sparas också på din enhet tills du loggar ut. Medan du väntar på en kod minns enheten namnet och mejladressen du skrev, i högst 10 minuter.",
     others:
-      "Koder och inbjudningar skickas med Gmail. Söker du efter ett företag vi inte känner till skickas sökordet till Apple, men inget om dig. Kolla minns dina sökningar i upp till 90 dagar.",
+      "Koder och inbjudningar skickas med Gmail. När du söker eller skriver namnet på en kostnad letar vi efter företagets logga. Är vi osäkra skickas det du skrev till Apple, men inte vem du är. Kolla minns det i upp till 90 dagar.",
     deleting: "Raderar du kontot försvinner allt. Säkerhetskopior finns kvar i upp till 35 dagar.",
   },
   en: {
@@ -27,9 +29,11 @@ const t = defineCopy({
     counting:
       "We count how many people use Kolla. We save that you are counted this month, and in your first week that you got started. It is removed soon after. We also count taps on Download. You can turn it off in Profile.",
     cookies:
-      "Cookies keep you signed in until you have been away for 1 month. For that we save when your sign-in was last renewed. No cookies for ads.",
+      "Cookies keep you signed in until you have been away for 1 month. For that we save when your sign-in was last renewed. For 90 days we remember which networks you signed in from, but not the address itself. No cookies for ads.",
+    device:
+      "Your costs are also saved on your device until you sign out. While you wait for a code, the device remembers the name and email you typed, for 10 minutes at most.",
     others:
-      "Codes and invites are sent with Gmail. If you search for a company we do not know, the search word goes to Apple, but nothing about you. Kolla remembers your searches for up to 90 days.",
+      "Codes and invites are sent with Gmail. When you search or name a cost, we look for the company's logo. If we are not sure, what you typed goes to Apple, but not who you are. Kolla remembers it for up to 90 days.",
     deleting: "If you delete your account, everything goes. Backups stay for up to 35 days.",
   },
 });
@@ -39,6 +43,7 @@ const blocks = [
   ["people", "account"],
   ["chart", "counting"],
   ["globe", "cookies"],
+  ["computer", "device"],
   ["mail", "others"],
   ["trash", "deleting"],
 ] as const satisfies [IconName, string][];
