@@ -10,7 +10,7 @@ function Block({ title, figure, children }: { title: string; figure?: string; ch
   return (
     <section class="stats-block">
       <h3>{title}</h3>
-      {figure && <p class="stats-block-figure">{figure}</p>}
+      {figure && <p class="stats-block-figure" style={{ "--chars": figure.length }}>{figure}</p>}
       {children}
     </section>
   );
