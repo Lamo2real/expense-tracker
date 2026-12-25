@@ -24,7 +24,7 @@ const fail = (error: unknown, undo?: () => void) => toastFail(errorText(error in
 const DOUBLE_TAP_MS = 600;
 let removedAt = 0;
 
-function remove(item: Item) {
+export function remove(item: Item) {
   if (Date.now() - removedAt < DOUBLE_TAP_MS) return; // the second tap would take the next card, and the undo of this one
   removedAt = Date.now();
   setRemoved(item.id, true);
