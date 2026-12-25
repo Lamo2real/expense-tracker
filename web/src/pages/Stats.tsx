@@ -246,6 +246,11 @@ function Page({ now }: { now: State }) {
   // Early in the year nothing may be saved yet. The year before tells whether this is the first time.
   const before = useYear(now, hasCosts(now) ? thisYear : thisYear - 1);
 
+  const backToNow = () => {
+    setYear(thisYear);
+    document.querySelector("main")?.focus({ preventScroll: true }); // the button goes away
+  };
+
   let content: ComponentChildren;
   const empty = !hasCosts(data);
   const unsure = empty && data.overview.year === thisYear; // only then does the year before matter
@@ -259,7 +264,7 @@ function Page({ now }: { now: State }) {
   } else if (!unsure) {
     content = (
       <Empty icon="chart" title={t("emptyYearTitle", { year: data.overview.year })} text={t("emptyYearText")}
-        action={<Button onClick={() => setYear(thisYear)}>{t("backToNow", { year: thisYear })}</Button>} />
+        action={<Button onClick={backToNow}>{t("backToNow", { year: thisYear })}</Button>} />
     );
   } else if (before.waiting) {
     content = <Skeleton height="172px" />;
