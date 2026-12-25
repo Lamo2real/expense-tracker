@@ -241,7 +241,7 @@ function Loaded({ data }: { data: State }) {
             <div>
               {drawn.map((g) => (
                 <section key={g.key} class="costs-group">
-                  <h2><span>{month(g.key, "long")}</span><strong>{exactMoney(g.total)}</strong></h2>
+                  <h2><span>{t("once")} · {month(g.key, "long")}</span><strong>{exactMoney(g.total)}</strong></h2>
                   <ul>{g.items.map((item) => row({ kind: "purchase", item }))}</ul>
                 </section>
               ))}

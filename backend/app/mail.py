@@ -1,9 +1,14 @@
-"""The emails Kolla sends: an invite, a sign-in code and a note about a new passkey. Sent through Gmail."""
+"""The emails Kolla sends: an invite, a sign-in code, a note about a new passkey and the month's summary.
+Sent through Gmail."""
 
 import html
+import imaplib
 import smtplib
 import ssl
 import time
+from collections.abc import Sequence
+from datetime import date, timedelta
+from email import message_from_bytes
 from email.errors import MessageError
 from email.headerregistry import Address
 from email.message import EmailMessage
@@ -16,6 +21,7 @@ from app.http import ApiError
 from app.store import db
 
 _HOST = "smtp.gmail.com"
+_IMAP_HOST = "imap.gmail.com"
 _TIMEOUT = 8  # seconds per network step
 _REFUSED = "RATE#mail-login"  # there while Google does not accept the password
 _REFUSED_SECONDS = 300
@@ -125,18 +131,143 @@ def _message(template: str, copy: dict, to: str, lang: str, values: dict[str, st
     safe = {key: html.escape(value) for key, value in text.items()}
     content = _TEMPLATES[f"{template}.html"].substitute(safe, bars=_BARS)
 
+    page = _TEMPLATES["layout.html"].substitute(safe, lang=lang, content=content)
+    return _envelope(to, text["subject"], _TEMPLATES[f"{template}.txt"].substitute(text), page)
+
+
+def _envelope(to: str, subject: str, text: str, page: str) -> EmailMessage:
     sender = _sender()
     message = EmailMessage()
-    message["Subject"] = text["subject"]
+    message["Subject"] = subject
     message["From"] = sender
     message["To"] = Address(addr_spec=to)  # raises on anything but one plain address
     message["Date"] = localtime()
     message["Message-ID"] = make_msgid(domain=sender.domain)
     message["Auto-Submitted"] = "auto-generated"
-    message.set_content(_TEMPLATES[f"{template}.txt"].substitute(text))
-    page = _TEMPLATES["layout.html"].substitute(safe, lang=lang, content=content)
+    message.set_content(text)
     message.add_alternative(page, subtype="html")
     return message
+
+
+def summary_message(to: str, subject: str, lang: str, text: str, values: dict[str, str]) -> EmailMessage:
+    """`values` are safe to put in the page as they are: the caller escaped them."""
+    content = _TEMPLATES["summary.html"].substitute(values)
+    page = _TEMPLATES["layout.html"].substitute(values, lang=lang, content=content)
+    return _envelope(to, subject, text, page)
+
+
+class Outbox:
+    """One sign-in to Gmail for many mails, and a second one that removes the sender's copies."""
+
+    def __enter__(self) -> "Outbox":
+        self._smtp = self._imap = None
+        self.can_remove = True
+        if config.DEV:
+            return self
+        user, password = config.gmail_user().strip(), "".join(config.gmail_password().split())
+        try:
+            self._smtp = smtplib.SMTP_SSL(_HOST, timeout=_TIMEOUT, context=ssl.create_default_context())
+            self._smtp.login(user, password)
+        except (smtplib.SMTPException, OSError, ValueError) as error:
+            _failed(error)
+            raise ApiError(502, "mail_failed") from None
+        try:
+            context = ssl.create_default_context()
+            self._imap = imaplib.IMAP4_SSL(_IMAP_HOST, ssl_context=context, timeout=_TIMEOUT)
+            self._imap.login(user, password)
+            folders = [line.decode() for line in self._imap.list()[1]]
+            # Their names follow the account's language, so they are found by what they are for.
+            self._all, self._spam, self._trash = (
+                next(line.split(' "/" ')[1] for line in folders if use in line)
+                for use in ("\\All", "\\Junk", "\\Trash")
+            )
+        except (imaplib.IMAP4.error, OSError, ValueError, StopIteration) as error:
+            print(f"sent copies cannot be removed: {type(error).__name__}")
+            counts.problem("mail")
+            self.can_remove = False
+        return self
+
+    def send(self, message: EmailMessage) -> None:
+        if self._smtp is None:
+            _send(message)
+        else:
+            self._smtp.send_message(message)
+
+    def remove(self, copies: list[str], reported: Sequence[str] = ()) -> set[str]:
+        """Delete for good the sender's copies of the mails in `copies`, and every report from a mail system
+        that names one of them or one of `reported` (it holds the mail). Returns the ids in `copies` that
+        were found and deleted. Nothing else is touched."""
+        if config.DEV:
+            return set(copies)
+        if not self.can_remove or not (copies or reported):
+            return set()
+        removed: set[str] = set()
+        try:
+            for folder in (self._all, self._spam):
+                self._select(folder)
+                found = [uid for i in copies for uid in self._copy(i)]
+                if reported:
+                    found += self._reports([*copies, *reported])
+                if found:
+                    self._imap_ok("MOVE", b",".join(found), self._trash)
+            self._select(self._trash)
+            found = []
+            for message_id in copies:
+                if uids := self._copy(message_id):
+                    removed.add(message_id)
+                    found += uids
+            if reported:
+                found += self._reports([*copies, *reported])
+            if found:
+                self._imap_ok("STORE", b",".join(found), "+FLAGS", "\\Deleted")
+                self._imap_ok("EXPUNGE", b",".join(found))
+        except (imaplib.IMAP4.error, OSError, ValueError) as error:
+            print(f"sent copy not removed: {type(error).__name__}")
+            counts.problem("mail")
+            self.can_remove = False
+            return set()
+        return removed
+
+    def _copy(self, message_id: str) -> list[bytes]:
+        return self._imap_ok("SEARCH", "HEADER", "Message-ID", f'"{message_id}"')[0].split()
+
+    def _reports(self, message_ids: list[str]) -> list[bytes]:
+        """Only mail systems' reports are read: a person's reply also names the mail, and stays."""
+        since = date.today() - timedelta(days=15)
+        month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][
+            since.month - 1
+        ]
+        senders = ("OR", "FROM", '"mailer-daemon"', "FROM", '"postmaster"')
+        uids = self._imap_ok("SEARCH", "SINCE", f"{since.day}-{month}-{since.year}", *senders)[0].split()
+        named = [i.encode() for i in message_ids]
+        found = []
+        for uid in uids[-50:]:
+            data = self._imap_ok("FETCH", uid, "(BODY.PEEK[])")
+            raw = b"".join(part[1] for part in data if isinstance(part, tuple))
+            # Also inside the parts as they read, since a report may carry the mail encoded.
+            parts = message_from_bytes(raw).walk()
+            text = raw + b"".join(part.get_payload(decode=True) or b"" for part in parts)
+            if any(name in text for name in named):
+                found.append(uid)
+        return found
+
+    def _select(self, folder: str) -> None:
+        if self._imap.select(folder)[0] != "OK":
+            raise imaplib.IMAP4.error("select")
+
+    def _imap_ok(self, *command: str | bytes) -> list:
+        status, data = self._imap.uid(*command)
+        if status != "OK":  # imaplib does not raise for a refusal
+            raise imaplib.IMAP4.error("refused")
+        return data
+
+    def __exit__(self, *failure: object) -> None:
+        for close in (self._smtp and self._smtp.quit, self._imap and self._imap.logout):
+            try:
+                if close:
+                    close()
+            except (smtplib.SMTPException, imaplib.IMAP4.error, OSError):
+                pass
 
 
 def check_ready() -> None:
@@ -174,9 +305,13 @@ def _send(message: EmailMessage) -> None:
             smtp.login(config.gmail_user().strip(), "".join(config.gmail_password().split()))
             smtp.send_message(message)
     except (smtplib.SMTPException, OSError, ValueError) as error:  # ValueError: letters no password has
-        print(f"mail failed: {type(error).__name__}")  # the error text can hold the address
-        counts.problem("mail")
-        # The password is wrong or removed, so no mail can go to anyone. A 4xx passes by itself.
-        if isinstance(error, smtplib.SMTPAuthenticationError) and error.smtp_code in (534, 535):
-            db.put({"pk": _REFUSED, "sk": "RATE", "ttl": int(time.time()) + _REFUSED_SECONDS})
+        _failed(error)
         raise ApiError(502, "mail_failed") from None
+
+
+def _failed(error: Exception) -> None:
+    print(f"mail failed: {type(error).__name__}")  # the error text can hold the address
+    counts.problem("mail")
+    # The password is wrong or removed, so no mail can go to anyone. A 4xx passes by itself.
+    if isinstance(error, smtplib.SMTPAuthenticationError) and error.smtp_code in (534, 535):
+        db.put({"pk": _REFUSED, "sk": "RATE", "ttl": int(time.time()) + _REFUSED_SECONDS})

@@ -29,7 +29,7 @@
 
 /* Sections */
 .profile-you, .profile-limits { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--s5); }
-.profile-access, .profile-counting, .profile-phone { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--s3); }
+.profile-access, .profile-counting, .profile-summary, .profile-phone { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--s3); }
 .profile-limits > header, .profile-add { display: grid; gap: var(--s3); }
 .profile-form { display: grid; gap: var(--s4); }
 .profile-on { display: flex; align-items: center; gap: var(--s2); color: var(--accent-ink); font-weight: 620; }
@@ -98,7 +98,7 @@ a.profile-link { display: flex; align-items: center; }
 /* Computer: you on the left, limits get the wide side. */
 @media (min-width: 900px) {
   .profile {
-    grid-template: "head head" auto "install install" auto "phone phone" auto "you limits" auto "counting limits" auto "access limits" 1fr / minmax(300px, 5fr) minmax(0, 7fr);
+    grid-template: "head head" auto "install install" auto "phone phone" auto "you limits" auto "summary limits" auto "counting limits" auto "access limits" 1fr / minmax(300px, 5fr) minmax(0, 7fr);
     gap: var(--s7) clamp(var(--s7), 7vw, 112px);
     max-width: 1200px;
     padding: var(--s7);
@@ -111,5 +111,6 @@ a.profile-link { display: flex; align-items: center; }
   .profile-you { grid-area: you; }
   .profile-limits { grid-area: limits; }
   .profile-counting { grid-area: counting; }
+  .profile-summary { grid-area: summary; }
   .profile-access { grid-area: access; }
 }

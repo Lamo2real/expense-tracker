@@ -1,0 +1,38 @@
+name: Monthly summary
+
+# Asks Kolla to email everyone last month. The 2nd to the 5th only send what did not go through. The other
+# days only delete the sender's copies of reports that a mail did not arrive.
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write # only to keep this timer on: GitHub stops timers in a repository that is quiet for 60 days
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Send what is due
+        env:
+          SITE: https://d322eu0coc8p8y.cloudfront.net
+        run: |
+          failed=0
+          for turn in $(seq 1 100); do
+            # CloudFront signs the request to Lambda, and needs the hash of the (empty) body.
+            answer=$(curl -sS --fail --max-time 30 --retry 3 -X POST -H "origin: $SITE" \
+              -H "x-amz-content-sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" \
+              "$SITE/api/summaries")
+            echo "$answer"
+            failed=$(jq .failed <<< "$answer")
+            [[ $(jq .left <<< "$answer") == 0 ]] && break
+            sleep 5
+          done
+          [[ $failed == 0 && $(jq .left <<< "$answer") == 0 ]]
+      - name: Keep the timer on
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/monthly-summary.yml/enable"

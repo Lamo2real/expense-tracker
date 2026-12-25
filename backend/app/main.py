@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from app import auth, brands, expenses, people, stats, waiting  # noqa: F401  (importing registers the routes)
+from app import auth, brands, expenses, people, stats, summary, waiting  # noqa: F401  (importing registers the routes)
 from app.http import handle
 from app.store import DynamoStore, db
 

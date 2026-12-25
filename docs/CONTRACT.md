@@ -269,3 +269,9 @@ A payment with the company and sum of a subscription or bill that is due the sam
 1. A text from a bank is saved as it was sent, apart from the codes and balances we recognise. Whoever runs the AWS account can read it, and backups keep it for up to 35 days after it is removed.
 2. Whoever gets hold of a key can add up to 50 false payments that wait, and sees nothing. Turning it off ends that.
 3. A tap where the phone gives neither shop nor amount looks like a try and is lost. So is a payment made without internet.
+
+## The monthly email
+
+- `POST /api/summaries` (no sign-in, `Origin` required) sends last month to everyone who is due, once. It answers `{sent, failed, left}`; call again while `left` is above 0. Only the 1st to the 5th. `.github/workflows/monthly-summary.yml` calls it.
+- A mail goes only to the person it is about. Gmail's copy in the sender's mailbox is removed over IMAP (never the owner's own), and while that does not work, nothing is sent to others.
+- `PUT /api/me {summary: false}` turns it off.

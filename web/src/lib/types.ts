@@ -10,6 +10,7 @@ export interface Me {
   income: number | null; // per month, optional
   onboarded: boolean; has_passkey: boolean;
   counted: boolean; // false: left out of the owner's statistics
+  summary: boolean; // false: no email on the 1st
 }
 
 export type Every = 1 | 2 | 3 | 6 | 12;

@@ -2,6 +2,7 @@ import { defineCopy } from "../../lib/i18n";
 
 export const t = defineCopy({
   sv: {
+    summaryTitle: "Månadsbrevet", summaryMe: "Mejla mig förra månaden", summaryText: "Den 1:a får du summan och allt du betalade till din e-post.",
     title: "Profil",
     saved: "Sparat",
     saving: "Sparar",
@@ -101,6 +102,7 @@ export const t = defineCopy({
     phonesText: "Öppna Kolla i mobilen och gå till Profil.",
   },
   en: {
+    summaryTitle: "Monthly email", summaryMe: "Email me last month", summaryText: "On the 1st you get the total and everything you paid by email.",
     title: "Profile",
     saved: "Saved",
     saving: "Saving",

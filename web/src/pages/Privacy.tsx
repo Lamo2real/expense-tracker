@@ -21,7 +21,7 @@ const t = defineCopy({
     device:
       "Det du lägger in sparas också på din enhet tills du loggar ut. Medan du väntar på en kod minns enheten namnet och mejladressen du skrev, i högst 10 minuter. Text du delar till Kolla från en annan app finns på enheten tills Kolla har läst den.",
     others:
-      "Koder och inbjudningar skickas med Gmail. När du söker eller skriver namnet på en kostnad letar vi efter företagets logga. Då kan det du skrev skickas till Apple, men inte vem du är. Kolla minns det i upp till 90 dagar.",
+      "Koder och inbjudningar skickas med Gmail. Den 1:a skickar vi förra månadens kostnader till din e-post, och tar bort avsändarens kopia direkt. Du kan stänga av det i Profil. När du söker eller skriver namnet på en kostnad letar vi efter företagets logga. Då kan det du skrev skickas till Apple, men inte vem du är. Kolla minns det i upp till 90 dagar.",
     deleting: "Raderar du kontot försvinner allt. Säkerhetskopior finns kvar i upp till 35 dagar.",
   },
   en: {
@@ -38,7 +38,7 @@ const t = defineCopy({
     device:
       "What you add is also saved on your device until you sign out. While you wait for a code, the device remembers the name and email you typed, for 10 minutes at most. Text you share to Kolla from another app stays on the device until Kolla has read it.",
     others:
-      "Codes and invites are sent with Gmail. When you search or name a cost, we look for the company's logo. What you typed can then go to Apple, but not who you are. Kolla remembers it for up to 90 days.",
+      "Codes and invites are sent with Gmail. On the 1st we email you last month's costs, and remove the sender's copy right away. You can turn it off in Profile. When you search or name a cost, we look for the company's logo. What you typed can then go to Apple, but not who you are. Kolla remembers it for up to 90 days.",
     deleting: "If you delete your account, everything goes. Backups stay for up to 35 days.",
   },
 });
