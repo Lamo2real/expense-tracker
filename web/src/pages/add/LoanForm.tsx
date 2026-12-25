@@ -27,11 +27,12 @@ export function LoanForm({ edit }: { edit?: Loan }) {
   // An unfinished extra row must not take the preview away.
   const preview = input ?? buildLoan({ ...draft, rates: [], extras: [] }, t("loan")).input;
   const need = (field: LoanField, text: string) => (tried && missing.includes(field) ? text : null);
+  const rates = <Rates draft={draft} set={set} error={need("rates", t("needRates"))} />;
 
   const submit = () => {
     setTried(true);
     if (!input) {
-      if (missing.some((field) => FOLDED.includes(field))) setMore(true);
+      if (missing.some((field) => FOLDED.includes(field) && !(edit && field === "rates"))) setMore(true);
       return false;
     }
     const name = savedName(input.name, input.service);
@@ -46,11 +47,12 @@ export function LoanForm({ edit }: { edit?: Loan }) {
       <Field label={t(begun ? "owedAt" : "owed")} hint={begun ? t("owedAtHint") : undefined} error={need("principal", t("needAmount"))}>
         <MoneyInput value={draft.principal} onInput={(principal) => set({ principal })} autofocus={!edit} />
       </Field>
-      <PercentField label={t("interest")} value={draft.percent} onInput={(percent) => set({ percent })}
+      <PercentField label={t(edit ? "interestAt" : "interest")} hint={edit && t("interestAtHint")} value={draft.percent} onInput={(percent) => set({ percent })}
         error={need("percent", t("needPercent"))} />
+      {edit && rates}
       <MethodPicker value={draft.method} onChange={(method) => set({ method })} />
       {draft.method === "fixed" ? (
-        <Field label={t("payment")} error={need("payment", t("needAmount"))}>
+        <Field label={t("payment")} hint={edit && t("paymentHint")} error={need("payment", t("needAmount"))}>
           <MoneyInput value={draft.payment} onInput={(payment) => set({ payment })} />
         </Field>
       ) : (
@@ -62,7 +64,7 @@ export function LoanForm({ edit }: { edit?: Loan }) {
         <summary>
           <span>
             <span class="field-label">{t("more")}</span>
-            <span class="add-note">{t("moreText")}</span>
+            <span class="add-note">{t(edit ? "moreTextEdit" : "moreText")}</span>
           </span>
           <Icon name="chevron-down" />
         </summary>
@@ -71,18 +73,18 @@ export function LoanForm({ edit }: { edit?: Loan }) {
             <TextInput type="date" value={draft.start} onInput={(start) => set({ start })} />
           </Field>
           <Extras draft={draft} set={set} error={need("extras", t("needExtras"))} />
-          <Rates draft={draft} set={set} error={need("rates", t("needRates"))} />
+          {!edit && rates}
         </div>
       </details>
     </Form>
   );
 }
 
-interface PercentFieldProps { label: string; value: string; onInput: (value: string) => void; error?: string | null }
+interface PercentFieldProps { label: string; hint?: string; value: string; onInput: (value: string) => void; error?: string | null }
 
-function PercentField({ label, value, onInput, error }: PercentFieldProps) {
+function PercentField({ label, hint = t("interestHint"), value, onInput, error }: PercentFieldProps) {
   return (
-    <Field label={label} hint={t("interestHint")} error={error}>
+    <Field label={label} hint={hint} error={error}>
       <span class="add-percent">
         <TextInput value={value} onInput={onInput} inputMode="decimal" autocomplete="off" maxLength={7} />
         <span aria-hidden="true">%</span>
