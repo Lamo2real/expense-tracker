@@ -20,15 +20,22 @@ MAX_WAITING = 50
 KEEP_SECONDS = 30 * 86400
 SAME_SECONDS = 60  # a phone can send one payment twice
 
-# Texts from a bank can hold more than the payment. Codes are never saved, and balances are taken out.
+# Texts from a bank can hold more than the payment. Codes are not saved, and balances are taken out.
+_MONEY = r"kronor|kr|sek|eur|usd|gbp|nok|dkk|€|:-"
+_DIGITS = rf"(?:\d{{4,8}}|\d{{3}} \d{{3}})(?![.,-]?\d| ?(?:{_MONEY}))"  # a code, not an amount or a date
 _CODE = re.compile(
-    r"engångskod|verifieringskod|säkerhetskod|din kod|passcode|(one-time|verification|security) code",
+    r"engångs(?:kod|lösen)|verifi(?:erings|kations)kod|säkerhetskod|din kod|passcode"
+    r"|(?:one[- ]time|verification|security) (?:code|password)"
+    rf"|(?:kod(?:en)?|lösenord)\b:?\s?(?:är )?{_DIGITS}"
+    rf"|\b(?:code|password|otp|pin)(?::| is)\s?{_DIGITS}"  # "Dress Code 4512" is a shop
+    rf"|{_DIGITS} (?:är|is|as|som) (?:din|your)\b",
     re.IGNORECASE,
 )
 _BALANCE = re.compile(
-    r"(saldot?|(?<!new )balance|disponibelt|tillgängligt)"  # New Balance is a shop
-    r"(?:[^\w.,;!?]|belopp|efter köp(?:et)?|på|kontot|konto|är|nu|is|now|sek|kr)*"
-    r"\d(?:[ .,]?\d)*(?: ?(?:kr|sek|:-))?",
+    r"(saldot?|(?<!new )balance|disponibelt|tillgängligt|\bavailable|\bkvar\b)"  # New Balance is a shop
+    r"(?:[^\w.,;!?]|belopp|efter köp(?:et)?|after (?:this )?purchase|på|kontot|konto|kortet|är|nu|is|now|of"
+    rf"|{_MONEY})*"
+    rf"\d(?:[ .,]?\d)*(?: ?(?:{_MONEY}))?",
     re.IGNORECASE,
 )
 
@@ -71,7 +78,7 @@ def delete_waiting(req: Request) -> None:
 @route("POST", "/api/waiting/key")
 def make_key(req: Request) -> dict[str, Any]:
     _limit(f"waiting-key#{req.user['id']}", 10, 86400)
-    key, item = new_key(req.user["id"])
+    key, item = new_key(req.user)
     db.put(item)
     _keep(req, item["sk"])
     return {"key": key}

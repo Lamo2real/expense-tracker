@@ -305,16 +305,17 @@ def _load_session(req: Request) -> list[str]:
 # another site cannot send this header.
 
 
-def new_key(user_id: str) -> tuple[str, dict[str, Any]]:
+def new_key(user: dict[str, Any]) -> tuple[str, dict[str, Any]]:
     """A key to show once, and the item that recognises it. One per person: it replaces the one before."""
     secret = secrets.token_urlsafe(32)
-    item = {"pk": f"U#{user_id}", "sk": "WAITKEY", "hash": hash_token(secret)}
-    return f"kolla_{user_id}.{secret}", item | {"created": int(time.time()), "used": False}
+    item = {"pk": f"U#{user['id']}", "sk": "WAITKEY", "hash": hash_token(secret), "used": False}
+    return f"kolla_{user['id']}.{secret}", item | {"sessions_from": user.get("sessions_from")}
 
 
 def key_works(user: dict[str, Any], key: dict[str, Any]) -> bool:
-    """Signing out everywhere and being turned off end the key too, for good, like the sessions."""
-    return user["status"] == "active" and key["created"] >= (user.get("sessions_from") or 0)
+    """Signing out everywhere and being turned off set a new sessions_from, which ends the key for good.
+    Also a key that a call already under way saves a moment later."""
+    return user["status"] == "active" and key["sessions_from"] == user.get("sessions_from")
 
 
 def _load_key(req: Request, sent: str) -> None:

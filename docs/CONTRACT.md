@@ -237,12 +237,12 @@ A payment made on the phone comes to Kolla by itself and waits on Home until the
 - One per person, for all their shortcuts. Only the hash of the secret is saved, and `/api/state` never returns it.
 - It opens `POST /api/waiting` and nothing else. It reads, changes and removes nothing the person has saved, and that route ignores cookies and never sets any.
 - **That route skips the Origin check.** The check protects calls that a browser signs with cookies; another site cannot send this header without permission from Kolla, which it never gives. Every other route keeps the check.
-- It ends when it is turned off or replaced, on "Sign out everywhere", when the owner turns the person off (for good, also if they are turned on again) and with the account. It has no last day: payments would then stop without a word.
+- It ends when it is turned off or replaced, on "Sign out everywhere", when the owner turns the person off (for good, also if they are turned on again) and with the account. The key works only while its `sessions_from` is still the profile's, so a key made by a call under way at that moment is dead too. It has no last day: payments would then stop without a word.
 
 ### Data
 | pk / sk | Fields | Life |
 |---|---|---|
-| `U#<id>` / `WAITKEY` | `hash`, `created`, `used` | until it is turned off |
+| `U#<id>` / `WAITKEY` | `hash`, `used`, `sessions_from` (the profile's, when the key was made) | until it is turned off |
 | `U#<id>` / `WAIT#<id>` | `id`, `from`, `title`, `text`, `date` (Stockholm), `at`, `ttl` | until added or removed, at most 30 days |
 
 - `title` is cut at 120 characters and `text` at 400, never refused: a refused payment is lost. Both empty means that the person tries the shortcut: the key counts as used and nothing is saved.

@@ -169,6 +169,18 @@ def test_signing_out_everywhere_ends_the_key(anna, key, pay, sign_in):
     assert pay(key).status == 401
 
 
+def test_a_key_made_while_signing_out_everywhere_is_dead(anna, pay, monkeypatch, clock):
+    limit = waiting._limit
+
+    def signed_out_now(*args):
+        monkeypatch.setattr(waiting, "_limit", limit)
+        anna.post("/api/auth/logout-all")
+        clock.now += 5
+
+    monkeypatch.setattr(waiting, "_limit", signed_out_now)
+    assert pay(anna.post("/api/waiting/key").json["key"]).status == 401
+
+
 def test_being_turned_off_ends_the_key_for_good(anna, key, pay, sign_in, new_client, clock):
     owner = sign_in(OWNER_ID)
     assert owner.put("/api/people/anna", {"status": "disabled"}).status == 200
@@ -290,11 +302,37 @@ def test_wrong_input_is_refused(anna, key, pay, change, error):
         ("Din kod", "482913"),
         ("Bank", "Your one-time code is 482913"),
         ("Bank", "Verification code: 482913"),
+        ("Bank", "Your one time code: 482913"),
+        ("Bank", "Your code is 482 913"),
+        ("Bank", "482913 is your code"),
+        ("SEB", "Ange koden 482913 för att godkänna köp på 499 kr hos IKEA"),
+        ("SEB", "Koden är 4829"),
+        ("SEB", "Inloggningskod: 482913"),
+        ("SEB", "Engångslösenord 482913"),
     ],
 )
 def test_a_code_from_the_bank_is_not_saved(anna, key, pay, title, text):
     assert pay(key, {"from": "bank", "title": title, "text": text}).json == {}
     assert waits(anna) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Paid 1299 kr at Dress Code",
+        "Dress Code 1299 kr",
+        "Köp hos DRESS CODE 4512 STOCKHOLM 299 kr",
+        "Rabattkod 1 299 kr",
+        "Rabattkod 1299,50 SEK",
+        "Köp 1299 kr hos Kodak",
+        "Betalat med kod 2026-12-25",
+        "Köp hos Kvarterets Kafé 45 kr",
+        "Köp hos Balance Yoga 250 kr",
+    ],
+)
+def test_a_payment_that_only_looks_like_a_code_or_a_balance_is_kept_whole(anna, key, pay, text):
+    pay(key, {"from": "bank", "title": "Bank", "text": text})
+    assert [item["text"] for item in waits(anna)] == [text]
 
 
 @pytest.mark.parametrize(
@@ -306,6 +344,10 @@ def test_a_code_from_the_bank_is_not_saved(anna, key, pay, title, text):
         ("Tillgängligt belopp är nu -1 234,50 SEK. Köp 25 kr", "Tillgängligt. Köp 25 kr"),
         ("Disponibelt\n500 kr\nICA 25 kr", "Disponibelt\nICA 25 kr"),
         ("Saldot efter köpet 500:-", "Saldot"),
+        ("Köp 25 kr. Saldo: 1 500 kronor", "Köp 25 kr. Saldo"),
+        ("Paid 99 kr. Balance after purchase: EUR 1,234.00", "Paid 99 kr. Balance"),
+        ("Köp 25 kr. Kvar på kontot: 1 500 kr", "Köp 25 kr. Kvar"),
+        ("Paid 99 kr. Available: €500", "Paid 99 kr. Available"),
         ("Saldo på kontot: köp 25 kr", "Saldo på kontot: köp 25 kr"),  # not straight after
         ("NEW BALANCE 899 kr", "NEW BALANCE 899 kr"),  # a shop
     ],
