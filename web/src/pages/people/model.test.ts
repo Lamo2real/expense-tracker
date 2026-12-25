@@ -1,6 +1,8 @@
 import { expect, test } from "vitest";
+import { ApiFail } from "../../lib/api";
 import type { Person } from "../../lib/types";
-import { cleanEmail, isEmail, isFound, statusOf } from "./model";
+import { t } from "./copy";
+import { cleanEmail, errorText, isEmail, isFound, statusOf } from "./model";
 
 const person: Person = {
   id: "1", email: "kim@example.com", name: "Kim", role: "user",
@@ -31,4 +33,8 @@ test("email input is forgiving but not blind", () => {
   expect(cleanEmail(" Kim@Example.com ")).toBe("kim@example.com");
   expect(isEmail(" Kim@Example.com ")).toBe(true);
   for (const bad of ["", "kim", "kim@", "kim@example", "kim@example.", "a@b@c.se"]) expect(isEmail(bad)).toBe(false);
+});
+
+test("an address that the server refuses is pointed out", () => {
+  expect(errorText(new ApiFail("bad_email", 400))).toBe(t("badEmail"));
 });

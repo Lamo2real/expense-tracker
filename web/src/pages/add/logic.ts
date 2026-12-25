@@ -32,6 +32,19 @@ export function startLimit({ prices, pauses, end }: Recurring): string | null {
   return [prices[1]?.from, pauses[0]?.from, end && shiftMonth(end, 1)].filter((month) => !!month).sort()[0] ?? null;
 }
 
+/** The month a new price counts from: the one that was picked, or else this month, but never before the first payment. */
+export const changesFrom = (picked: string | null, today: string, firstMonth: string) => later(picked ?? today.slice(0, 7), firstMonth);
+
+type Label = Pick<Recurring, "name" | "category" | "service">;
+
+/** What a cost is called, only where it differs, so that a change from another device is not undone. The name and the logo go together. */
+export function labelChanges(edit: Label, { name, category, service }: Label): Partial<Label> {
+  return {
+    ...((name !== edit.name || service !== edit.service) && { name, service }),
+    ...(category !== edit.category && { category }),
+  };
+}
+
 export function parseWhole(text: string): number | null {
   const clean = text.trim();
   return /^\d{1,4}$/.test(clean) ? Number(clean) : null;
