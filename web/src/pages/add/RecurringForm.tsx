@@ -9,7 +9,7 @@ import { savedName } from "./companies";
 import { CompanyField } from "./CompanyField";
 import { t } from "./copy";
 import { Form, MonthSelect, useSave } from "./form";
-import { later, startLimit } from "./logic";
+import { goodYear, later, startLimit } from "./logic";
 import type { Picked } from "./Pickers";
 
 const EVERY = [1, 2, 3, 6, 12] as const;
@@ -48,7 +48,8 @@ export function RecurringForm({ picked, edit }: { picked: Picked; edit?: Recurri
   const newEvery = old !== undefined && every !== old.every;
   const pickMonth = newPrice || newEvery || (edit !== undefined && (edit.prices.length > 1 || from !== changeMonth));
   const limit = edit ? startLimit(edit) : null;
-  const startError = !start ? t("needDate") : limit && start.slice(0, 7) >= limit ? t("needEarlier", { month: month(limit) }) : null;
+  const startError = !start ? t("needDate") : !goodYear(start) ? t("needYear")
+    : limit && start.slice(0, 7) >= limit ? t("needEarlier", { month: month(limit) }) : null;
   const nextPrice = edit?.prices.find((p) => p.from > from);
 
   const submit = () => {

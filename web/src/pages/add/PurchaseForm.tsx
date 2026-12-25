@@ -1,20 +1,23 @@
-import { useState } from "preact/hooks";
-import { serviceById } from "../../data/services";
+import { useId, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { rememberBrand, serviceById } from "../../data/services";
 import { dayString } from "../../lib/date";
 import { categoryName } from "../../lib/format";
+import { state } from "../../lib/store";
 import type { Category, Purchase, PurchaseInput } from "../../lib/types";
-import { Choice, Field, MoneyInput, TextInput } from "../../ui";
+import { Choice, Field, MoneyInput, ServiceLogo, TextInput } from "../../ui";
 import { savedName } from "./companies";
 import { CompanyField } from "./CompanyField";
 import { t } from "./copy";
 import { Form, useSave } from "./form";
-import { BUY_CATEGORIES, buyCategory, later } from "./logic";
+import { againAmount, BUY_CATEGORIES, buyCategory, goodYear, later, oftenBought, sameThing } from "./logic";
 
 export function PurchaseForm({ edit }: { edit?: Purchase }) {
   const today = dayString();
   const yesterday = dayString(-1);
 
   const [amount, setAmount] = useState<number | null>(edit?.amount ?? null);
+  const [byHand, setByHand] = useState<number | null>(null);
+  const [again, setAgain] = useState<Purchase | null>(null);
   const [chosen, setCategory] = useState<Category | null>(edit?.category ?? null);
   const [date, setDate] = useState(edit?.date ?? today);
   const [otherDay, setOtherDay] = useState(date !== today && date !== yesterday);
@@ -29,24 +32,45 @@ export function PurchaseForm({ edit }: { edit?: Purchase }) {
   const day = otherDay ? "other" : date === today ? "today" : "yesterday";
   // Something already bought. A later date from before can stay.
   const lastDay = later(today, edit?.date ?? "");
-  const dateError = !date ? t("needDate") : date > lastDay ? t("needPastDate") : null;
+  const dateError = !date ? t("needDate") : date > lastDay ? t("needPastDate") : !goodYear(date) ? t("needYear") : null;
+
+  const finalName = savedName(name.trim(), service) || (category ? categoryName(category) : "");
+  const often = edit ? [] : oftenBought(state.value?.purchases ?? [], dayString(-90));
+  const pressed = again && sameThing({ name: finalName, service }) === sameThing(again) ? sameThing(again) : null;
+
+  const repeat = (p: Purchase) => {
+    if (p.service?.startsWith("app:")) rememberBrand({ id: p.service, name: p.name, category: p.category });
+    setAgain({ ...p }); // a copy, so that a second tap selects the amount again
+    setAmount(againAmount(byHand, p));
+    setName(p.name === categoryName(p.category) ? "" : p.name); // that name only says the category, which may still change
+    setService(p.service);
+    setCategory(p.category);
+  };
+  const amountField = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (again) amountField.current!.querySelector("input")!.select();
+  }, [again]);
 
   const submit = () => {
     setTried(true);
     if (!amount || !category || dateError) return false;
-    const body: PurchaseInput = { name: savedName(name.trim(), service) || categoryName(category), category, service, date, amount };
+    const body: PurchaseInput = { name: finalName, category, service, date, amount };
     save({ path: "/api/purchases", id: edit?.id, body, name: body.name });
     return true;
   };
 
   return (
     <Form onSubmit={submit} busy={busy} error={error} label={t(edit ? "save" : "add")}>
-      <Field label={t("amount")} error={tried && !amount ? t("needAmount") : null}>
-        <MoneyInput value={amount} onInput={setAmount} autofocus={!edit} />
-      </Field>
+      <div ref={amountField}>
+        <Field label={t("amount")} error={tried && !amount ? t("needAmount") : null}>
+          <MoneyInput value={amount} onInput={(next) => { setAmount(next); setByHand(next); }} autofocus={!edit} />
+        </Field>
+      </div>
+      {often.length > 0 && <BuyAgain often={often} pressed={pressed} onPress={repeat} />}
       <Choice label={t("bought")} value={category} onChange={setCategory} error={tried && !category ? t("needKind") : null}
         options={categories.map((value) => ({ value, label: categoryName(value), icon: value }))} />
       <CompanyField label={t("boughtOptional")} name={name} service={service} kinds={category ? [category] : []} popular
+        suggest={service !== null || !pressed}
         onChange={(nextName, nextService) => { setName(nextName); setService(nextService); }}
         onPick={(s) => setCategory((old) => buyCategory(s.category) ?? old)} />
       <Choice label={t("when")} value={day}
@@ -65,5 +89,27 @@ export function PurchaseForm({ edit }: { edit?: Purchase }) {
         </Field>
       )}
     </Form>
+  );
+}
+
+interface BuyAgainProps { often: Purchase[]; pressed: string | null; onPress: (purchase: Purchase) => void }
+
+/** Fills in the form with something bought before. The person still adds it. */
+function BuyAgain({ often, pressed, onPress }: BuyAgainProps) {
+  const id = useId();
+  return (
+    <div role="group" aria-labelledby={id}>
+      <p id={id} class="field-label add-label">{t("again")}</p>
+      <ul class="add-chips add-again">
+        {often.map((p) => (
+          <li key={sameThing(p)}>
+            <button type="button" class="add-chip" aria-pressed={sameThing(p) === pressed} onClick={() => onPress(p)}>
+              <ServiceLogo service={p.service} name={p.name} category={p.category} size={32} />
+              <span>{p.name}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

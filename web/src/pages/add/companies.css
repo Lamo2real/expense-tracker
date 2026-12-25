@@ -1,3 +1,8 @@
 /* Scrolls on its own, so a long list never pushes the rest of the form away. The padding keeps focus rings whole. */
 .companies-found { display: grid; gap: var(--s4); max-height: min(360px, 45dvh); margin: -5px; padding: 5px; overflow-y: auto; overscroll-behavior: contain; }
 .companies-found section { display: grid; gap: var(--s2); }
+
+/* One row that scrolls sideways, so that the rest of the form stays close. */
+.add-again { flex-wrap: nowrap; margin: -5px !important; padding: 5px !important; overflow-x: auto; overscroll-behavior-x: contain; }
+.add-again li { flex: none; max-width: min(240px, 80%); }
+@media (min-width: 900px) { .add-again { flex-wrap: wrap; } } /* a mouse cannot scroll sideways */

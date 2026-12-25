@@ -188,7 +188,7 @@ def _recurring_sk(req: Request) -> str:
 
 @route("POST", "/api/loans")
 def add_loan(req: Request) -> dict[str, Any]:
-    loan = {"id": _new_id(req.json)} | _loan_input(req)
+    loan = {"id": _new_id(req.json)} | _loan_input(req.json)
     answer = _with_summary(loan, today())
     _make_room(req, loan["id"], db.query(_pk(req), "LOAN#"), MAX_LOANS)
     _save(req, f"LOAN#{loan['id']}", loan)
@@ -197,14 +197,17 @@ def add_loan(req: Request) -> dict[str, Any]:
 
 @route("POST", "/api/loans/preview")
 def preview_loan(req: Request) -> dict[str, Any]:
-    return loans.summary(_loan_input(req), today().isoformat())
+    return loans.summary(_loan_input(req.json), today().isoformat())
 
 
 @route("PUT", "/api/loans/:id")
 def change_loan(req: Request) -> dict[str, Any]:
-    loan = _loan_input(req)
-    summary = loans.summary(loan, today().isoformat())
-    return _public(_found(db.update(_pk(req), _loan_sk(req), loan))) | {"summary": summary}
+    """Only what is sent changes, so a device with old data keeps what another one added."""
+    saved = _found(db.get(_pk(req), _loan_sk(req)))
+    loan = _loan_input(saved | req.json)
+    answer = _with_summary(loan, today())  # refuses a loan that never ends, before anything is saved
+    expect = {field: saved.get(field) for field in loan}
+    return answer | _public(_change(req, _loan_sk(req), loan, expect))
 
 
 @route("GET", "/api/loans/:id/schedule")
@@ -217,8 +220,8 @@ def delete_loan(req: Request) -> None:
     db.delete(_pk(req), _loan_sk(req))
 
 
-def _loan_input(req: Request) -> Item:
-    return loans.normalize(req.json) | {"name": _name(req.json), "service": _service(req.json)}
+def _loan_input(data: dict[str, Any]) -> Item:
+    return loans.normalize(data) | {"name": _name(data), "service": _service(data)}
 
 
 def _with_summary(loan: Item, day: date) -> dict[str, Any]:
