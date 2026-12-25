@@ -140,6 +140,39 @@ def test_a_wrong_last_month_does_not_make_unpaid_months_paid(anna, monkeypatch, 
     assert totals == [900_000] * 3 + [0] * 9
 
 
+@pytest.mark.parametrize("wrong", ["2026-03", "2026-05"])
+def test_undoing_a_resume_after_a_wrong_last_month_brings_the_old_pause_back(anna, monkeypatch, wrong):
+    path = "/api/recurring/" + anna.post("/api/recurring", RENT).json["id"]
+    anna.post(f"{path}/stop", {"month": "2026-05"})
+    monkeypatch.setattr(expenses, "today", lambda: date(2026, 9, 10))
+    pauses = anna.post(f"{path}/resume").json["pauses"]
+    assert pauses == [{"from": "2026-06", "to": "2026-08"}]
+    monkeypatch.setattr(expenses, "today", lambda: date(2027, 1, 10))
+    anna.post(f"{path}/stop", {"month": "2026-12"})
+    before = anna.get("/api/state?year=2026").json
+
+    anna.post(f"{path}/stop", {"month": wrong})
+    anna.post(f"{path}/resume")
+    resumed = anna.post(f"{path}/resume").json  # pressed again after a lost answer
+    assert len(resumed["pauses"]) == 1 and "before_resume" not in resumed
+    assert "before_resume" not in anna.get("/api/state").json["recurring"][0]
+    assert anna.post(f"{path}/stop", {"month": wrong, "undo": True}).json["pauses"] == pauses
+    anna.post(f"{path}/stop", {"month": "2026-12"})
+    after = anna.get("/api/state?year=2026").json
+    assert (after["recurring"], after["overview"]) == (before["recurring"], before["overview"])
+
+
+def test_undoing_a_resume_from_before_the_old_pauses_were_kept(anna, store):
+    path = "/api/recurring/" + anna.post("/api/recurring", RENT).json["id"]
+    anna.post(f"{path}/stop", {"month": "2026-03"})
+    anna.post(f"{path}/resume")
+    [item] = store.query("U#anna", "REC#")
+    del item["before_resume"]
+    store.put(item)
+    undone = anna.post(f"{path}/stop", {"month": "2026-03", "undo": True}).json
+    assert (undone["end"], undone["pauses"]) == ("2026-03", [])
+
+
 def test_starting_again_after_an_earlier_last_month_makes_one_pause(anna, monkeypatch):
     path = "/api/recurring/" + anna.post("/api/recurring", RENT).json["id"]
     anna.post(f"{path}/stop", {"month": "2026-03"})

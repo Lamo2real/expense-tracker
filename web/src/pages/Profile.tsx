@@ -1,3 +1,4 @@
+import { useEffect } from "preact/hooks";
 import { state } from "../lib/store";
 import { Access } from "./profile/Access";
 import { t } from "./profile/copy";
@@ -11,6 +12,12 @@ import "./Profile.css";
 
 export default function Profile() {
   const data = state.value;
+  // A card on Home links to one place here, such as #profile-income.
+  useEffect(() => {
+    const target = document.getElementById(location.hash.slice(1));
+    target?.scrollIntoView();
+    target?.focus({ preventScroll: true });
+  }, []);
   if (!data) return null;
   const { me } = data;
   return (

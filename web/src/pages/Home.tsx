@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import { api } from "../lib/api";
 import { dayString, today } from "../lib/date";
 import { categoryName, day, exactMoney, money, month } from "../lib/format";
-import { defineCopy } from "../lib/i18n";
+import { defineCopy, t as common } from "../lib/i18n";
 import { Link } from "../lib/router";
 import { state } from "../lib/store";
 import type { Budgets, Category, MonthTotal, Purchase, State } from "../lib/types";
@@ -162,9 +162,11 @@ function Fact({ label, value, dot }: { label: string; value: number; dot?: "used
   );
 }
 
+const PLACES = { addIncome: "/profile#profile-income", addBudget: "/profile#profile-limits" };
+
 function Suggestion({ kind }: { kind: "addIncome" | "addBudget" }) {
   return (
-    <Link href="/profile" class="home-suggestion">
+    <Link href={PLACES[kind]} class="home-suggestion">
       <span>
         <strong>{t(kind)}</strong>
         <span>{t(`${kind}Text`)}</span>
@@ -271,41 +273,54 @@ const pots = (budgets: Budgets, spent: MonthTotal["by_category"]) =>
 
 /**
  * The state holds this year only, so early in the year the latest purchases may be from last year. A payment that waits
- * is compared with last year's too. Null while asking.
+ * is compared with last year's too. `latest` is null while asking. `failed` says that last year is not in it.
  */
-function useLatestPurchases(data: State | null, waits: boolean): Purchase[] | null {
+function useLatestPurchases(data: State | null, waits: boolean) {
   const [before, setBefore] = useState<Purchase[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const needed = data !== null && (needsLastYear(data.purchases) || waits);
   useEffect(() => {
     if (!needed) return;
     let stale = false;
+    setAsking(true);
     api.get<State>(`/api/state?year=${data.overview.year - 1}`).then(
       (last) => { if (!stale) setBefore(last.purchases); },
-      () => { if (!stale) setBefore((old) => old ?? []); },
-    );
+      () => { if (!stale) setFailed(true); },
+    ).then(() => { if (!stale) setAsking(false); });
     return () => { stale = true; };
-  }, [data, needed]);
+  }, [data, needed, attempt]);
 
-  return useMemo(() => {
+  const latest = useMemo(() => {
     if (!data) return null;
     if (!needed) return data.purchases;
-    if (!before) return null;
+    if (!before) return failed ? data.purchases : null;
     // A purchase that was moved to this year may still be in the older answer.
     const ids = new Set(data.purchases.map((p) => p.id));
     return [...data.purchases, ...before.filter((p) => !ids.has(p.id))];
-  }, [data, needed, before]);
+  }, [data, needed, before, failed]);
+  return { latest, failed: failed && !before, asking, retry: () => setAttempt(attempt + 1) };
 }
 
 export default function Home() {
   const data = state.value;
   const waits = waiting.value.length > 0;
-  const latest = useLatestPurchases(data, waits);
+  const { latest, failed, asking, retry } = useLatestPurchases(data, waits);
   const [openKey, setOpenKey] = useState<string | null>(null);
   if (!data) return null;
 
   const { me, recurring, loans, purchases, overview } = data;
   const nothingThisYear = recurring.length + loans.length + purchases.length === 0;
   if (nothingThisYear && !waits && !latest) return null; // last year decides whether this is the first time
+  if (nothingThisYear && !waits && failed) {
+    return (
+      <div class="home home-center">
+        <Empty icon="globe" title={common("failedTitle")} text={common("failedText")}
+          action={<Button variant="cta" busy={asking} onClick={retry}>{common("retry")}</Button>} />
+      </div>
+    );
+  }
   if (nothingThisYear && !waits && latest?.length === 0) {
     return (
       <div class="home home-center">

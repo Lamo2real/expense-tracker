@@ -40,7 +40,24 @@ async function cache<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) =
   }
 }
 
+let welcomed: string | undefined; // the id of someone who has finished the welcome, until the server knows it
+
+/** The last step of the welcome. If it cannot be saved, it is saved after the next load, and the person carries on. */
+export async function finishWelcome(): Promise<void> {
+  const id = me.value?.id;
+  const save = mutate(() => api.put("/api/me", { onboarded: true }));
+  await save.catch(() => { if (id === me.value?.id) welcomed = id; });
+  if (state.value) state.value = { ...state.value, me: { ...state.value.me, onboarded: true } };
+}
+
 function show(next: State) {
+  if (next.me.id === welcomed) {
+    if (next.me.onboarded) welcomed = undefined;
+    else {
+      next = { ...next, me: { ...next.me, onboarded: true } };
+      api.put("/api/me", { onboarded: true }).catch(() => {});
+    }
+  }
   state.value = next;
   session.value = "in";
   setLang(next.me.lang);
@@ -51,6 +68,7 @@ let latest = 0;
 
 function forget(next: "loading" | "out") {
   latest++;
+  welcomed = undefined;
   state.value = null;
   stale.value = false;
   session.value = next;
