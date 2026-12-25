@@ -74,6 +74,11 @@ const SENTENCES: [title: string, text: string, amount: number | null, name: stri
   ["SPOTIFY", "SPOTIFY P1A2B3 129,00 SEK", 12900, "SPOTIFY"],
   ["Swedbank", "Kort **12 312,00 SEK ICA", 31200, "ICA"],
   ["ICA", "SEK1 234,50", 123450, "ICA"],
+  ["Swedbank", "Köp ICA NARA 5/1 312 kr", 31200, "ICA NARA 5/1"],
+  // A sum that is written together with what is before it is still a sum.
+  ["Swedbank", "SEK512kr ICA", 51200, "ICA"],
+  ["ICA", "ICA*25 kr", 2500, "ICA"],
+  ["ICA", "2x125 kr", 12500, "ICA"],
   // More banks and cards, which are not where it was bought.
   ...["Skandia", "Sparbanken Syd", "Eurocard", "Avanza", "re:member", "Wise", "bunq", "N26"].flatMap((bank): typeof SENTENCES => [
     [bank, "Köp 200 kr på ICA MAXI", 20000, "ICA MAXI"],

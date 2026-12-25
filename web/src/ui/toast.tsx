@@ -14,6 +14,7 @@ effect(() => { if (session.value !== "in") current.value = null; });
 
 /** One at a time: a new message replaces the old one. */
 export function toast(message: string, { undo }: Options = {}) {
+  if (undo && session.value !== "in") return; // the answer came after signing out
   current.value = { id: ++count, message, undo };
 }
 

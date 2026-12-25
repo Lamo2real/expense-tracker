@@ -17,7 +17,7 @@ const NUMBER = String.raw`\d{1,3}(?:[ .,'’]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\
 const ABROAD = String.raw`EUR|USD|GBP|NOK|DKK|CHF|PLN|TRY|CZK|HUF|ISK|JPY|THB|CAD|AUD|[NDI]kr|zł|[A-Z]{0,2}\$|[€£¥]`;
 // "25:50 kr" can be a time or 25,50, so it is no sum. The 8 in "OKQ8 512 kr" and the 12 in "25/12 312 kr" belong to what is before.
 const MONEY = new RegExp(
-  String.raw`(?<![\d.,]|\d[:'’])(?:(?<before>SEK|(?<!\p{L})kr|${ABROAD}) ?[-+]?(?<n1>${NUMBER})|(?:[-+] ?)?(?<![\p{L}/*]|\d-(?=\d\d \d))(?<n2>${NUMBER}) ?(?<after>SEK|kronor|kr|:-|${ABROAD}))(?![\d\p{L}])`, "giu");
+  String.raw`(?<![\d.,]|\d[:'’])(?:(?<before>SEK|(?<!\p{L})kr|${ABROAD}) ?[-+]?(?<n1>${NUMBER})|(?:[-+] ?)?(?<![\p{L}/*](?=\d+ (?:\p{L}+ ?)?\d)|\d-(?=\d\d \d))(?<n2>${NUMBER}) ?(?<after>SEK|kronor|kr|:-|${ABROAD}))(?![\d\p{L}])`, "giu");
 const BALANCE = String.raw`saldo|(?<!new )balance|disponibelt|tillgängligt|kvar|available|spent today|spenderat i ?dag`;
 const BALANCE_BEFORE = new RegExp(String.raw`(?:${BALANCE})(?:[\s:]|belopp|credit|efter köp(?:et)?|after (?:this )?purchase|på|kontot?|kortet|är|nu|is|now|of)*$`, "i");
 const WHEN = /\b\d{4}-\d{2}-\d{2}\b|(?:\b(?:kl\.?|at)\s)?\b\d{1,2}:\d{2}(?::\d{2})?\b(?!\s?(?:kr|SEK))(?:\s?[AP]M\b)?/gi;

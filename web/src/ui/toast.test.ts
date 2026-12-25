@@ -12,6 +12,8 @@ test("a message with undo is gone when the sign-in ends, and does not come back 
   expect(shown()!.props.children).toBe("Removed");
   session.value = "out";
   expect(shown()).toBeNull();
+  toast("ICA added", { undo: () => {} }); // the save was on its way when the sign-in ended
+  expect(shown()).toBeNull();
   toast("Sent again");
   expect(shown()!.props.children).toBe("Sent again");
   session.value = "in";
