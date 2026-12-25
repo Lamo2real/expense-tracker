@@ -20,15 +20,17 @@ function fakeCaches() {
 const TYPES: Record<string, string> = { js: "text/javascript", css: "text/css", woff2: "font/woff2", "/": "text/html" };
 const version = (n: number) => ({
   "/": `<script src="/assets/index-${n}.js"></script><link href="/assets/index-${n}.css">`,
-  [`/assets/index-${n}.js`]: `["assets/Home-${n}.js","assets/services-${n}.js"]`,
+  [`/assets/index-${n}.js`]: `["assets/Home-${n}.js","assets/services-${n}.js","assets/catalogue-${n}.js"]`,
   [`/assets/Home-${n}.js`]: "",
   [`/assets/services-${n}.js`]: "",
+  [`/assets/catalogue-${n}.js`]: "",
   [`/assets/index-${n}.css`]: `url(/assets/archivo-latin-wdth-normal-a.woff2) url(/assets/archivo-vietnamese-wdth-normal-a.woff2)`,
   "/assets/archivo-latin-wdth-normal-a.woff2": "font",
   "/assets/archivo-vietnamese-wdth-normal-a.woff2": "font",
 });
 
 let server: Record<string, string>;
+let delay = 0;
 let caches: ReturnType<typeof fakeCaches>;
 let worker: Record<string, (event: object) => void>;
 const saved = async (name: string) => (await (await caches.open(name)).keys()).sort();
@@ -43,12 +45,14 @@ async function send(type: string, event: object = {}) {
   return answer;
 }
 const open = () => send("fetch", { request: { method: "GET", mode: "navigate", url: "https://kolla.test/costs" } });
+const load = (path: string) => send("fetch", { request: { method: "GET", url: `https://kolla.test${path}` } });
 
 beforeEach(async () => {
   // The project has no Node types, so the import is hidden from TypeScript.
   const { readFileSync } = (await import("node:fs" as string)) as { readFileSync(path: URL, encoding: string): string };
   const code = readFileSync(new URL("../../public/sw.js", import.meta.url), "utf8");
   server = version(1);
+  delay = 0;
   caches = fakeCaches();
   worker = {};
   const self = {
@@ -57,7 +61,9 @@ beforeEach(async () => {
     location: { origin: "https://kolla.test" },
   };
   const fetch = async (what: string | { url: string }) => {
-    const path = typeof what === "string" ? what : "/";
+    const pathname = typeof what === "string" ? what : new URL(what.url).pathname;
+    const path = pathname.startsWith("/assets/") ? pathname : "/";
+    if (delay && path === "/") await new Promise((resolve) => setTimeout(resolve, delay));
     if (server[path] === undefined) throw new TypeError("offline");
     return new Response(server[path], { headers: { "content-type": TYPES[path.split(".")[1] ?? "/"]! } });
   };
@@ -67,7 +73,7 @@ beforeEach(async () => {
 test("the first visit saves the app and its font, but not the catalogue or fonts for other languages", async () => {
   await send("install");
   expect(await saved("kolla-assets-v1")).toEqual([
-    "/assets/Home-1.js", "/assets/archivo-latin-wdth-normal-a.woff2", "/assets/index-1.css", "/assets/index-1.js",
+    "/assets/Home-1.js", "/assets/archivo-latin-wdth-normal-a.woff2", "/assets/index-1.css", "/assets/index-1.js", "/assets/services-1.js",
   ]);
   expect(await shell()).toBe(version(1)["/"]);
 });
@@ -87,4 +93,26 @@ test("a new version replaces the saved page only when all its files are saved to
 
   server = {};
   expect(await (await open())!.text()).toBe(next["/"]);
+});
+
+test("after a slow opening with an old version, whose files are gone, a reload opens the live one", async () => {
+  await send("install");
+  server = version(2);
+  await open();
+  server = version(4);
+  delay = 500; // longer than the worker waits
+  expect(await (await open())!.text()).toBe(version(2)["/"]);
+  await expect(load("/assets/catalogue-2.js")).rejects.toThrow();
+  expect(await (await open())!.text()).toBe(version(4)["/"]);
+  expect((await load("/assets/catalogue-4.js"))!.status).toBe(200);
+});
+
+test("a catalogue that is saved counts as new in every version that still has it, so it is not the first to go", async () => {
+  await send("install");
+  await load("/assets/catalogue-1.js");
+  server = { ...version(2), "/assets/index-2.js": `["assets/Home-2.js","assets/catalogue-1.js"]` };
+  await open();
+  const names = await (await caches.open("kolla-assets-v1")).keys();
+  expect(names.indexOf("/assets/catalogue-1.js")).toBeGreaterThan(names.indexOf("/assets/Home-1.js"));
+  expect(names.at(0)).toBe("/assets/index-1.js");
 });

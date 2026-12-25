@@ -53,12 +53,15 @@ async function loadAddSheet() {
 }
 
 const opening = signal(false);
+let addFailed = false;
 
 async function openAdd() {
   opening.value = true;
   try {
     (await loadAddSheet()).addOpen.value = {};
   } catch {
+    if (addFailed) location.reload(); // Safari never asks again for a file that failed
+    addFailed = true;
     toastFail(t("failedText"));
   }
   opening.value = false;

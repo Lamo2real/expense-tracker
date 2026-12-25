@@ -31,8 +31,8 @@ async function removeOldCaches() {
 
 // The main script names the files of every page. Of the fonts, only the one for Swedish and English is worth saving.
 const FILES = /assets\/(?:[\w.-]+\.(?:js|css)|archivo-latin-wdth[\w.-]+\.woff2)\b/g;
-// Large and of no use offline, where nothing can be added. It is kept when a page first asks for it.
-const CATALOGUE = /\/services-[\w-]+\.js$/;
+// Large and of no use offline, where nothing can be added. It is kept from when a page first asks for it.
+const CATALOGUE = /\/catalogue-[\w-]+\.js$/;
 
 /** Keeps index.html for offline use, but only after every file it needs: a saved page without its files would open empty. */
 async function saveApp(response) {
@@ -47,9 +47,11 @@ async function saveApp(response) {
   const save = async (text) => {
     const paths = [...text.matchAll(FILES)].map(([path]) => `/${path}`);
     await Promise.all(paths.map(async (path) => {
-      if (seen.has(path) || CATALOGUE.test(path)) return;
+      if (seen.has(path)) return;
       seen.add(path);
-      const file = (await cache.match(path)) ?? (await fetch(path));
+      const kept = await cache.match(path);
+      if (!kept && CATALOGUE.test(path)) return;
+      const file = kept ?? (await fetch(path));
       if (!file.ok || isHtml(file)) throw new Error(path);
       await cache.put(path, file.clone()); // also when it was there, so that it counts as new
       if (!path.endsWith(".woff2")) await save(await file.text());
