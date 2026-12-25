@@ -84,7 +84,7 @@ export function You({ me }: { me: Me }) {
         }}
       >
         <Field label={t("income")} hint={income.note ?? t("incomeHint")} error={income.error}>
-          <MoneyInput value={income.value} onInput={income.edit} />
+          <MoneyInput id="profile-income" value={income.value} onInput={income.edit} />
         </Field>
       </form>
       <Choice<Lang>

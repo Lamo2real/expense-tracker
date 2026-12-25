@@ -160,7 +160,9 @@ def stop_recurring(req: Request) -> dict[str, Any]:
     pauses = cost["pauses"]
     # A pause after the end stays, for when the end was wrong. Only undoing a resume removes the one it made.
     if req.json.get("undo") is True:
-        pauses = [pause for pause in pauses if pause["from"] != loans._next(end)]
+        made = loans._next(end)
+        # Costs resumed before the replaced pauses were kept have no before_resume.
+        pauses = cost.get("before_resume", [pause for pause in pauses if pause["from"] != made])
     return _set_end(req, cost, end, pauses)
 
 
@@ -176,7 +178,9 @@ def resume_recurring(req: Request) -> dict[str, Any]:
             pauses = [*pauses, {"from": since, "to": f"{last_month:%Y-%m}"}]
     if len(pauses) > MAX_HISTORY:
         raise ApiError(409, "too_many_items")
-    return _set_end(req, cost, None, pauses)
+    # Kept for undo. Pressed twice, the second must not replace them.
+    replaced = {"before_resume": cost["pauses"]} if cost["end"] else {}
+    return _set_end(req, cost, None, pauses, replaced)
 
 
 @route("DELETE", "/api/recurring/:id")
@@ -184,9 +188,11 @@ def delete_recurring(req: Request) -> None:
     db.delete(_pk(req), _recurring_sk(req))
 
 
-def _set_end(req: Request, cost: Item, end: str | None, pauses: list[Item]) -> dict[str, Any]:
+def _set_end(
+    req: Request, cost: Item, end: str | None, pauses: list[Item], more: Item | None = None
+) -> dict[str, Any]:
     expect = {field: cost[field] for field in ("start", "end", "pauses")}
-    changes = {"end": end, "pauses": pauses}
+    changes = {"end": end, "pauses": pauses} | (more or {})
     return _with_every(_public(_change(req, _recurring_sk(req), changes, expect)))
 
 
@@ -386,7 +392,7 @@ def _found(item: Item | None) -> Item:
 
 
 def _public(item: Item) -> dict[str, Any]:
-    return {key: value for key, value in item.items() if key not in ("pk", "sk")}
+    return {key: value for key, value in item.items() if key not in ("pk", "sk", "before_resume")}
 
 
 def _this_month() -> str:
