@@ -49,12 +49,13 @@ export async function add(item: Item, purchase: Match & { amount: number | null 
     await mutate(async () => {
       await api.post("/api/purchases", { id: item.id, ...purchase, date: item.date });
       setRemoved(item.id, true); // also when the refresh after it fails
+      cardChanged();
     });
     toastAdded({ path: "/api/purchases", id: item.id, name: purchase.name, waiting: item });
   } catch (error) {
     fail(error);
   } finally {
-    cardChanged(); // the next card came before the refresh, but its buttons work from now
+    cardChanged(); // again: the next card came before the refresh, but some of its buttons work from now
   }
 }
 

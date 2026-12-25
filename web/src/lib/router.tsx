@@ -35,6 +35,8 @@ addEventListener("popstate", () => {
   const samePage = location.pathname === path.value;
   onSheet = history.state === SHEET;
   ahead = left && samePage;
+  // A field in Profile saves when it is left, and Safari does not say so for a field that is taken away.
+  if (!samePage) (document.activeElement as HTMLElement | null)?.blur();
   path.value = location.pathname;
   if (!left) return;
   const top = sheets.at(-1);

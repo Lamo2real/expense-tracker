@@ -98,6 +98,11 @@ const SENTENCES: [title: string, text: string, amount: number | null, name: stri
   ["Swedbank Mastercard", "Espresso House\n25,00 kr", 2500, "Espresso House"],
 ];
 
+test("what happened is no part of the shop's name", () => {
+  expect(bank("Klarna", "Ditt köp på 599 kr hos Zalando är klart")).toMatchObject({ amount: 59900, name: "Zalando", skip: null });
+  expect(bank("Swedbank", "Köp 45 kr hos What Is Coffee")).toMatchObject({ amount: 4500, name: "What Is Coffee", skip: null });
+});
+
 test.each(SENTENCES)("%s | %s", (title, text, amount, name) => {
   for (const written of [text, text.replace(/(?<=\d) (?=\d{3}|kr)/g, "\u00a0")]) {
     expect(bank(title, written)).toMatchObject({ amount, name, skip: null });
@@ -105,6 +110,16 @@ test.each(SENTENCES)("%s | %s", (title, text, amount, name) => {
 });
 
 const NOT_BOUGHT: [title: string, text: string, skip: Payment["skip"]][] = [
+  // What happened comes after the shop.
+  ["SEB", "Ditt köp på 512 kr hos ICA nekades", "declined"],
+  ["SEB", "Köp 512 kr hos ICA nekat", "declined"],
+  ["Revolut", "Your payment of 89 kr at ICA was declined", "declined"],
+  ["Swedbank", "Betalning på 599 kr till Zalando misslyckades", "declined"],
+  ["Swedbank", "Köp på 89 kr hos ICA kunde inte genomföras", "declined"],
+  ["Swedbank", "Köp på 89 kr hos ICA avbröts", "declined"],
+  ["Nordea", "Köp på 299 kr hos H&M har återbetalats", "refund"],
+  ["Klarna", "Din betalning på 599 kr till Zalando förfaller 28 december", "later"],
+  ["Klarna", "Your payment of 599 kr to Zalando is due tomorrow", "later"],
   ["Refund arrived 🎉", "You've received a payment refund of SEK248.20 from ICA", "refund"],
   ["Klarna", "You got a 4 766 kr refund from Outnorth!", "refund"],
   ["AliExpress", "Your payment of 630,92 kr will be charged on 28 December 2026. Tap to view details.", "later"],

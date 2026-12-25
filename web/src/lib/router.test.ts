@@ -19,6 +19,7 @@ function browser(entries: { url: string; state: unknown }[]) {
   });
   vi.stubGlobal("addEventListener", (_: string, handler: () => void) => (popped = handler));
   vi.stubGlobal("scrollY", 0);
+  vi.stubGlobal("document", { activeElement: null });
   vi.stubGlobal("scrollTo", vi.fn());
   vi.stubGlobal("requestAnimationFrame", (run: () => void) => run());
   return {
@@ -102,5 +103,14 @@ test("a page opened from a sheet takes the place of the sheet", async () => {
 test("after a reload with an open sheet, one Back leaves the page", async () => {
   const { path, back } = await open([page("/"), page("/costs"), { url: "/costs", state: "sheet" }]);
   await back();
+  expect(path.value).toBe("/");
+});
+
+test("Back leaves the field someone is typing in while its page is still there", async () => {
+  const { path, back } = await open([page("/"), page("/profile")]);
+  const blur = vi.fn(() => expect(path.value).toBe("/profile"));
+  vi.stubGlobal("document", { activeElement: { blur } });
+  await back();
+  expect(blur).toHaveBeenCalledOnce();
   expect(path.value).toBe("/");
 });
