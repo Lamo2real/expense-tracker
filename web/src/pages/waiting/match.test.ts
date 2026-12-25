@@ -16,6 +16,26 @@ test.each([
   ["MAXI ICA STORMARKNAD", "ICA", "ica", "food"],
   ["LAGER 157 BORAS", "Lager 157", "lager157", "fun"], // so does this number
   ["TAXI STOCKHOLM", "Taxi Stockholm", "taxistockholm", "transport"], // a town that belongs to the name
+  ["SAS", "SAS", "sas", "transport"],
+  ["XXL", "XXL", "xxl", "fun"],
+  ["TUI", "TUI", "tui", "fun"],
+  ["COS", "COS", "cos", "fun"],
+  ["VOI", "Voi", "voi", "transport"],
+  ["MIO 412", "Mio", "mio", "home"],
+  ["NK STOCKHOLM", "NK", "nk", "other"],
+  ["UL", "UL", "ul", "transport"],
+  ["ÖoB", "ÖoB", "oob", "home"],
+  ["E.ON", "E.ON", "eon", "electricity"],
+  ["APOTEKET", "Apoteket", "apoteket", "health"],
+  ["APOTEKET 412", "Apoteket", "apoteket", "health"],
+  ["APOTEKET AB", "Apoteket", "apoteket", "health"],
+  ["NETFLIX.COM", "Netflix", "netflix", null],
+  ["APPLE.COM/BILL", "Apple", "apple", "other"],
+  ["HBOMAX.COM", "HBO Max", "hbomax", null],
+  ["VIAPLAY.SE", "Viaplay", "viaplay", null],
+  ["FLIXBUS.SE", "FlixBus", "flixbus", "transport"],
+  ["AMAZON.SE", "Amazon", "amazon", "other"],
+  ["SJ.SE", "SJ", "sj", "transport"],
   ["SPOTIFY", "Spotify", "spotify", null], // a subscription is not a kind of purchase
 ])("%s is known, with its logo", async (written, name, service, category) => {
   expect(await match(written)).toEqual({ name, service, category });
@@ -24,6 +44,11 @@ test.each([
 test.each([
   ["CAFE", "Cafe", "food"],
   ["CAFE 412", "Cafe", "food"],
+  ["CAFE.SE", "Cafe.SE", null],
+  ["MIO RAMEN", "Mio Ramen", null],
+  ["XXL KEBAB", "Xxl Kebab", "food"],
+  ["TAXI", "Taxi", "transport"],
+  ["KIOSK", "Kiosk", "food"],
   ["Kvarterets Kafé", "Kvarterets Kafé", "food"],
   ["ZETTLE_*KVARTERETS KAF", "Kvarterets Kaf", "food"],
   ["Next Door Cafe", "Next Door Cafe", "food"],

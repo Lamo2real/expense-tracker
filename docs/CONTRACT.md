@@ -234,6 +234,8 @@ A payment made on the phone comes to Kolla by itself and waits on Home until the
 - `State` gains `waiting: {id, from, title, text, date, at}[]`, newest first (`at` in epoch seconds), and `phone: "off"|"new"|"on"`: no key that works, a key never used, a key that has been used.
 - `POST /api/purchases` with the id of a waiting payment also removes it from the waiting ones. So adding is one call, and a retry or a second phone saves the same purchase again instead of a second one.
 - Undo brings the card back. After Add the app puts the payment back first and then deletes the purchase, so a failure on the way loses nothing. "Not mine" deletes at once, and undo waits for that before it puts the payment back.
+- A message and its Undo are gone when the sign-in ends, so that nobody undoes what the person before did.
+- For 0.6 seconds after the card changed, its buttons do nothing: the second tap of a double tap would answer for a card nobody has read.
 - The card compares with the purchases of this year and last year, for payments that came twice and for what the person chose for the same shop before.
 
 ### The key

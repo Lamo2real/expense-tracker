@@ -60,6 +60,35 @@ const SENTENCES: [title: string, text: string, amount: number | null, name: stri
   ["Köpmans Bar", "25 kr med Visa", 2500, "Köpmans Bar"],
   ["Swedbank", "Köp på kontot 129 kr ICA Maxi", 12900, "ICA Maxi"],
   ["Swedbank", "Köp 129 kr på Kontorsgiganten", 12900, "Kontorsgiganten"],
+  // A digit that ends a shop's name, a date, a code or a card number is no part of the sum.
+  ["Swedbank", "Köp OKQ8 512,30 kr", 51230, "OKQ8"],
+  ["Swedbank", "Köp OKQ8 1 512,30 kr", 151230, "OKQ8"],
+  ["Swedbank", "Köp OKQ8 SEK 512,30", 51230, "OKQ8"],
+  ["Swedbank", "Köp på TELE2 399,00 SEK", 39900, "TELE2"],
+  ["Swedbank", "Köp ST1 512,30 kr", 51230, "ST1"],
+  ["Swedbank", "Köp BREDBAND2 399 kr", 39900, "BREDBAND2"],
+  ["Swedbank", "Köp BREDBAND2 1 399 kr", 139900, "BREDBAND2"],
+  ["Swedbank", "Köp ICA NARA 25/12 312,00 SEK", 31200, "ICA NARA 25/12"],
+  ["Swedbank", "Köp ICA NARA 25-12 312,00 SEK", 31200, "ICA NARA 25-12"],
+  ["ICA", "ICA 412-1 512,30 kr", 151230, "ICA"], // a minus sign without a space
+  ["SPOTIFY", "SPOTIFY P1A2B3 129,00 SEK", 12900, "SPOTIFY"],
+  ["Swedbank", "Kort **12 312,00 SEK ICA", 31200, "ICA"],
+  ["ICA", "SEK1 234,50", 123450, "ICA"],
+  // More banks and cards, which are not where it was bought.
+  ...["Skandia", "Sparbanken Syd", "Eurocard", "Avanza", "re:member", "Wise", "bunq", "N26"].flatMap((bank): typeof SENTENCES => [
+    [bank, "Köp 200 kr på ICA MAXI", 20000, "ICA MAXI"],
+    [bank, "Köp 200 kr ICA MAXI", 20000, "ICA MAXI"],
+  ]),
+  ["Swedbank", "Köp 200 kr hos Skandia", 20000, "Skandia"],
+  // The shop before the sum.
+  ["Swedbank", "Köp ICA MAXI 200 kr", 20000, "ICA MAXI"],
+  ["Swedbank", "Kortköp ICA MAXI 200 kr", 20000, "ICA MAXI"],
+  ["Swedbank", "Kortköp LIDL SVERIGE 312,45 kr", 31245, "LIDL"],
+  ["Swedbank", "Kortköp: ICA MAXI, 200 kr", 20000, "ICA MAXI"],
+  ["Swedbank", "Köp: ICA MAXI, 200 kr", 20000, "ICA MAXI"],
+  ["Swedbank", "Du har betalat Telia 349 kr", 34900, "Telia"],
+  ["Swedbank", "Du har betalat 349 kr", 34900, ""],
+  ["Swedbank", "Kortköp genomfört 349 kr", 34900, ""],
   // Apple Wallet, as one guide describes it: the card, then the shop, then the sum.
   ["Swedbank Mastercard", "Espresso House\n25,00 kr", 2500, "Espresso House"],
 ];

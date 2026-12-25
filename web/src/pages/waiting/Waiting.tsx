@@ -11,7 +11,7 @@ import { errorText } from "../add/copy";
 import { toastAdded } from "../add/form";
 import { addOpen } from "../add/open";
 import { t } from "./copy";
-import { alreadyThere } from "./logic";
+import { alreadyThere, cardChanged, isDoubleTap } from "./logic";
 import type { Match } from "./match";
 import { putBack, removed, setRemoved } from "./removed";
 import "./Waiting.css";
@@ -21,12 +21,9 @@ export const waiting = computed(() => (state.value?.waiting ?? []).filter((item)
 
 const fail = (error: unknown, undo?: () => void) => toastFail(errorText(error instanceof ApiFail ? error.code : "server_error"), { undo });
 
-const DOUBLE_TAP_MS = 600;
-let removedAt = 0;
-
 export function remove(item: Item) {
-  if (Date.now() - removedAt < DOUBLE_TAP_MS) return; // the second tap would take the next card, and the undo of this one
-  removedAt = Date.now();
+  if (isDoubleTap()) return;
+  cardChanged();
   setRemoved(item.id, true);
   const failed = (error: unknown, again?: () => void) => {
     if (session.value === "in") fail(error, again); // not to someone who has signed out meanwhile
@@ -44,6 +41,21 @@ export function remove(item: Item) {
     }).catch((error) => failed(error, undo));
   };
   toast(t("removed"), { undo });
+}
+
+export async function add(item: Item, purchase: Match & { amount: number | null }) {
+  if (isDoubleTap()) return;
+  try {
+    await mutate(async () => {
+      await api.post("/api/purchases", { id: item.id, ...purchase, date: item.date });
+      setRemoved(item.id, true); // also when the refresh after it fails
+    });
+    toastAdded({ path: "/api/purchases", id: item.id, name: purchase.name, waiting: item });
+  } catch (error) {
+    fail(error);
+  } finally {
+    cardChanged(); // the next card came before the refresh, but its buttons work from now
+  }
 }
 
 function dayOf(date: string, inSentence = false): string {
@@ -102,13 +114,18 @@ function Card({ item, others, purchases }: { item: Item; others: Item[]; purchas
   const { amount, foreign } = payment;
 
   if (payment.skip && bought !== item.id) {
+    const itIsAPayment = () => {
+      if (isDoubleTap()) return;
+      cardChanged();
+      setBought(item.id);
+    };
     return (
       <>
         <Row name={name} match={found.match} amount={amount} detail={dayOf(item.date)} />
         <p>{t("notPayment")}</p>
         <div class="waiting-actions">
           <Button variant="cta" full onClick={() => remove(item)}>{t("remove")}</Button>
-          <Button full onClick={() => setBought(item.id)}>{t("isPayment")}</Button>
+          <Button full onClick={itIsAPayment}>{t("isPayment")}</Button>
         </div>
       </>
     );
@@ -121,25 +138,16 @@ function Card({ item, others, purchases }: { item: Item; others: Item[]; purchas
     : null;
 
   const open = () => {
+    if (isDoubleTap()) return;
     addOpen.value = {
       kind: "purchase",
       draft: { waiting: item, name, service, category, amount, date: item.date, note: amount === null ? inKronor : undefined },
     };
   };
-  const add = async () => {
+  const addNow = async () => {
     setBusy(true);
-    try {
-      const saved = name || categoryName(category!);
-      await mutate(async () => {
-        await api.post("/api/purchases", { id: item.id, name: saved, service, category, amount, date: item.date });
-        setRemoved(item.id, true); // also when the refresh after it fails
-      });
-      toastAdded({ path: "/api/purchases", id: item.id, name: saved, waiting: item });
-    } catch (error) {
-      fail(error);
-    } finally {
-      setBusy(false);
-    }
+    await add(item, { name: name || categoryName(category!), service, category, amount });
+    setBusy(false);
   };
   const ready = amount !== null && category !== null;
 
@@ -149,7 +157,7 @@ function Card({ item, others, purchases }: { item: Item; others: Item[]; purchas
         detail={category ? `${categoryName(category)}, ${dayOf(item.date)}` : dayOf(item.date)} />
       {note && <p>{note}</p>}
       <div class="waiting-actions">
-        <Button variant="cta" full busy={busy} onClick={ready ? add : open}>
+        <Button variant="cta" full busy={busy} onClick={ready ? addNow : open}>
           {t(ready ? "add" : amount === null ? "fillIn" : "choose")}
         </Button>
         <Button full disabled={busy} onClick={() => remove(item)}>{t("notMine")}</Button>
