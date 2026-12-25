@@ -64,8 +64,6 @@ Optional:
 
 | Name | Kind | What |
 | --- | --- | --- |
-| `ALARM_EMAIL` | secret | Gets alarms. AWS sends a link to confirm. |
-| `MONTHLY_BUDGET_USD` | variable | Warns when the whole AWS account is heading above this. Needs `ALARM_EMAIL`. |
 | `DOMAIN_NAME` | variable | Your own domain, see below. |
 | `CERTIFICATE_ARN` | secret | The certificate for that domain. |
 
@@ -74,7 +72,26 @@ Set them with `gh secret set NAME` (it asks for the value) or `gh variable set N
 Anyone who can push to `main` can deploy, so protect it: GitHub > Settings > Rules > Rulesets, require a pull request and the checks
 `web`, `backend` and `terraform`.
 
-### 4. Deploy
+Under Settings > Advanced Security, turn on **Dependabot alerts** and **Dependabot security updates**. Every package is pinned to one version, so
+without them nobody hears about a security hole in one. `.github/dependabot.yml` covers only the GitHub actions, once a month.
+
+### 4. Get told when something breaks
+
+Without this, alarms and cost warnings reach nobody, and every deploy shows a warning about it. Each command asks for the value:
+
+```sh
+gh secret set ALARM_EMAIL
+gh variable set MONTHLY_BUDGET_USD
+```
+
+| Name | What |
+| --- | --- |
+| `ALARM_EMAIL` | Gets a mail when the API fails, is slow or cannot send mail. |
+| `MONTHLY_BUDGET_USD` | A number, for example `10`. Warns when 80 % of it is spent, and when the forecast for the month is above it. It counts the whole AWS account, a few times a day. Needs `ALARM_EMAIL`. |
+
+They take effect at the next deploy. **AWS then sends a mail with a link to that address: open it and confirm,** or no alarm arrives.
+
+### 5. Deploy
 
 Merge to `main`, or start it by hand: `gh workflow run deploy.yml`. The first run takes several minutes. Then show the address:
 
@@ -93,7 +110,7 @@ Until then it could also change those of other projects. Every later `apply` of 
 `create_oidc_provider`, if you used it), or the role becomes wide again. Before a deploy that replaces one of these parts, apply without
 it once.
 
-### 5. Turn on email
+### 6. Turn on email
 
 Kolla sends sign-in codes and invites from a Gmail account. Use a separate account made only for this, that nobody reads.
 
@@ -122,7 +139,7 @@ there, so is every later code and invite, for anyone who opens that mailbox. Del
 If Google says app passwords are not available, 2-Step Verification is off, uses only security keys, or a company manages the account.
 Changing the Google password removes all app passwords: make a new one and run the script again.
 
-### 6. The Mac, Windows and Linux apps
+### 7. The Mac, Windows and Linux apps
 
 Nothing to do. The first deploy starts the workflow `Desktop apps`, which reads the site's address and builds it into the apps. They end
 up at `/downloads/Kolla.dmg`, `/downloads/Kolla-Setup.exe` and `/downloads/Kolla.deb`, usually within half an hour. `Kolla.deb` is for
@@ -157,7 +174,7 @@ The second run also starts new desktop apps for the new address. People who inst
 ## Who can see what
 
 In the app, the owner never sees anyone's costs, or when someone uses Kolla. Outside the app, two places show more: the sender mailbox
-(step 5), and the AWS account, where an admin can read the table, its logs and its backups. Give as few people as possible access to them.
+(step 6), and the AWS account, where an admin can read the table, its logs and its backups. Give as few people as possible access to them.
 
 The ranges on the owner's page need at least 20 people, but accounts are free. An owner who makes about 19 accounts of their own can find out
 whether one other person used Kolla in a finished month, got started, or tapped Download. No code in Kolla prevents this. The other limits
@@ -179,9 +196,45 @@ are in [CONTRACT.md](CONTRACT.md#known-limits).
   script, wait five minutes, sign in, delete that person again under People, and then change the owner once more.
 - **`AccessDenied` in a deploy:** `infra/app` uses something new. Add that one permission in `infra/bootstrap/deploy_role.tf` and apply
   it by hand; the deploy role cannot change its own permissions.
-- **`Error acquiring the state lock`:** a deploy was stopped halfway. When no deploy is running, run `init` for `infra/app` as in step 4,
+- **`Error acquiring the state lock`:** a deploy was stopped halfway. When no deploy is running, run `init` for `infra/app` as in step 5,
   then `terraform -chdir=infra/app force-unlock <ID>` with the ID from the error, and deploy again.
 - **`Instance cannot be destroyed` for `aws_dynamodb_table.main`** after a failed first deploy: the table exists, but Terraform marked it as
   broken. Run `init` as above, then `terraform -chdir=infra/app untaint aws_dynamodb_table.main`, and deploy again.
-- **Lost data:** the table can be restored to any second of the last 35 days (DynamoDB > Backups > Point-in-time recovery).
+- **Lost data:** see the next section.
 - The deploy role cannot delete the table or the secrets. Only an admin can.
+
+## Lost data
+
+AWS keeps every second of the last 35 days, but it always restores into a new table, which Kolla cannot use. So restore a copy and move only
+people's costs back. **Never delete `kolla`, and never copy everything:** that would bring back deleted people, old sessions, codes and
+invites. You need admin access. Try it once before you need it.
+
+1. Stop what does the damage first, for example by reverting a bad release.
+2. Restore a copy from just before the damage. Change the time; the end is the time zone:
+
+   ```sh
+   aws dynamodb restore-table-to-point-in-time --region eu-north-1 --source-table-name kolla \
+     --target-table-name kolla-restore --restore-date-time 2026-01-31T14:05:00+01:00
+   ```
+
+3. Wait until this prints `ACTIVE`. It can take from some minutes to hours:
+
+   ```sh
+   aws dynamodb describe-table --region eu-north-1 --table-name kolla-restore --query Table.TableStatus --output text
+   ```
+
+4. Compare. This asks for one person's email, or everyone, and only counts. It never shows anyone's costs:
+
+   ```sh
+   cd backend && uv run python restore.py
+   ```
+
+5. Run it again with what you need. `--missing` brings back what is gone, also things people deleted themselves since then. `--changed` puts
+   the old version back, and undoes what people changed themselves since then. What they added since stays.
+6. Open Kolla, or ask the person, and check that the costs are right. Then delete the copy:
+
+   ```sh
+   aws dynamodb delete-table --region eu-north-1 --table-name kolla-restore
+   ```
+
+It covers bills, subscriptions, loans, purchases and spending limits. Income, names and accounts are not touched.

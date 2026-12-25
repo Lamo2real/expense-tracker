@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests set-secrets.sh, deploy-web.sh and one step of deploy.yml against a fake "aws" that only writes down what it was asked to do.
+# Tests set-secrets.sh, deploy-web.sh and two steps of deploy.yml against a fake "aws" that only writes down what it was asked to do.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
@@ -22,7 +22,9 @@ case "$*" in
   "cloudfront create-invalidation"*) [[ ! -e $WORK/broken ]] && echo I1 ;;
 esac
 AWS
-chmod +x "$work/bin/aws"
+# The login test of set-secrets.sh must not reach Gmail from here.
+printf '#!/usr/bin/env bash\ncat > /dev/null\n' > "$work/bin/curl"
+chmod +x "$work/bin/aws" "$work/bin/curl"
 export WORK=$work PATH="$work/bin:$PATH"
 
 # Settings: spaces go away, Enter skips, and a wrong answer is asked again instead of stored.
@@ -72,5 +74,12 @@ for file in Kolla.dmg Kolla.deb Kolla-Setup.exe; do
   apps | sed "/$file/s/new/old/" > "$work/apps"
   builds || fail "a $file for another address must start a build"
 done
+
+# Alarms: a deploy warns when nobody would hear about them, and still goes on.
+sed -n '/^          # Optional settings/,/^          terraform init/{/terraform init/d;p;}' "$here/../.github/workflows/deploy.yml" > "$work/step.sh"
+warnings() { ALARM_EMAIL=$1 MONTHLY_BUDGET_USD=$2 bash -e "$work/step.sh" | grep -c '^::warning::' || true; }
+[[ $(warnings "" "") == 2 ]] || fail "a deploy without ALARM_EMAIL and MONTHLY_BUDGET_USD must warn"
+[[ $(warnings a@example.com "") == 1 ]] || fail "a deploy without MONTHLY_BUDGET_USD must warn"
+[[ $(warnings a@example.com 10) == 0 ]] || fail "a deploy with both settings must not warn"
 
 echo "OK"
