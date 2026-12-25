@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { t } from "./copy";
 import { Icon } from "./Icon";
 import type { IconName } from "./icons";
-import { toast } from "./toast";
+import { toastFail } from "./toast";
 
 interface ButtonProps {
   variant?: "cta" | "quiet" | "danger";
@@ -54,7 +54,7 @@ export function SendButton({ onSend, label, sentLabel, disabled, ownError }: Sen
       timer.current = window.setTimeout(() => setState("idle"), SENT_MS);
     } catch {
       setState("failed");
-      if (!ownError) toast(t("failed"));
+      if (!ownError) toastFail(t("failed"));
     }
   };
 

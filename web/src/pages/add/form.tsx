@@ -3,7 +3,7 @@ import { useId, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { api, ApiFail, newId } from "../../lib/api";
 import { month as monthName } from "../../lib/format";
 import { mutate } from "../../lib/store";
-import { Button, toast } from "../../ui";
+import { Button, toast, toastFail } from "../../ui";
 import { errorText, t } from "./copy";
 import { later } from "./logic";
 import { addOpen } from "./open";
@@ -32,7 +32,7 @@ export function useSave() {
       const undo = () => {
         mutate(() => api.del(`${path}/${item.id}`)).then(
           () => toast(t("removed", { name })),
-          () => toast(t("failed")),
+          () => toastFail(t("failed")),
         );
       };
       toast(t(id ? "saved" : "added", { name }), id ? {} : { undo });

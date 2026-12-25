@@ -3,8 +3,10 @@ import "./App.css";
 import "./lib/install"; // listens for the browser's install event, which comes early
 import { render } from "preact";
 import { App } from "./App";
+import { startSounds } from "./lib/sound";
 import { start } from "./lib/store";
 
+startSounds();
 void start();
 render(<App />, document.getElementById("app")!);
 

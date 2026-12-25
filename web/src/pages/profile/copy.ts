@@ -13,6 +13,7 @@ export const t = defineCopy({
     income: "Inkomst per månad",
     incomeHint: "Du kan hoppa över det här.",
     language: "Språk",
+    sounds: "Ljud när du trycker",
 
     limits: "Budget",
     limitsText: "Bestäm hur mycket du vill lägga på en månad.",
@@ -81,6 +82,7 @@ export const t = defineCopy({
     income: "Income per month",
     incomeHint: "You can skip this.",
     language: "Language",
+    sounds: "Sounds when you press",
 
     limits: "Budget",
     limitsText: "Decide how much you want to spend in a month.",

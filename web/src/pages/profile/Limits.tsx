@@ -4,7 +4,7 @@ import { categoryName, money, month, percent } from "../../lib/format";
 import { t as common } from "../../lib/i18n";
 import { mutate, state } from "../../lib/store";
 import type { Budgets, Category, State } from "../../lib/types";
-import { Button, Field, Icon, MoneyInput, Sheet, toast } from "../../ui";
+import { Button, Field, Icon, MoneyInput, Sheet, toast, toastFail } from "../../ui";
 import { t } from "./copy";
 import { byUse, LIMIT_ORDER } from "./budgets";
 
@@ -127,7 +127,7 @@ function LimitForm({ category, current, hint, onDone }: LimitFormProps) {
     try {
       await setLimit(category, kind === "save" ? amount : null);
       if (kind === "save") toast(t("limitSaved"));
-      else toast(t("limitRemoved"), { undo: () => void setLimit(category, current).catch(() => toast(t("failed"))) });
+      else toast(t("limitRemoved"), { undo: () => void setLimit(category, current).catch(() => toastFail(t("failed"))) });
       onDone();
     } catch {
       setFailed(true);
