@@ -5,10 +5,7 @@
 .people > * { min-width: 0; }
 
 .people-head { display: grid; gap: var(--s4); }
-.people-head h1 {
-  font-size: clamp(2.5rem, 12vw, 4rem); font-weight: 800; font-stretch: 112%;
-  line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums;
-}
+.people-head h1 { font-size: var(--t-l); font-variant-numeric: tabular-nums; }
 .people-privacy { display: flex; gap: var(--s3); max-width: 46ch; font-weight: 560; }
 .people-privacy .icon { color: var(--accent-ink); }
 
@@ -59,6 +56,7 @@
     grid-template: auto 1fr / minmax(0, 1fr) minmax(320px, 380px);
     gap: var(--s6) var(--s7); padding: var(--s7) var(--s6);
   }
+  .people-head h1 { font-size: var(--t-xl); }
   .people-invite {
     grid-area: 1 / 2 / span 2; align-self: start; position: sticky; top: var(--s6);
     display: grid; gap: var(--s2); padding: var(--s5); border-radius: var(--r-l); background: var(--surface-2);

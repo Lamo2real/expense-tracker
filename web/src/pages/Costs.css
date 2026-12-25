@@ -79,7 +79,7 @@
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
   font-size: 1.0625rem; font-weight: 650; line-height: 1.25; overflow-wrap: anywhere; hyphens: auto;
 }
-.costs-row-amount { align-self: end; font-size: 1.0625rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.costs-row-amount { align-self: end; font-size: 1.0625rem; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .costs-row-note {
   grid-column: 2 / 4; align-self: start;
   display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--s3);
@@ -94,6 +94,7 @@
 @media (min-width: 900px) {
   .costs { grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); gap: var(--s8); padding: var(--s7) var(--s6); }
   .costs-side { position: sticky; top: var(--s7); align-self: start; gap: var(--s5); }
+  .costs h1 { font-size: var(--t-xl); }
   .costs-total strong { font-size: 3.5rem; }
 }
 @media (min-width: 1280px) {

@@ -33,7 +33,7 @@ const travel: Entry[] = [
   ["universeum", "Universeum", "fun", "universeum.se", "science center,djur,göteborg,regnskog,museum,utflykt,day trip,familj,entré,entrébiljett,biljett,biljetter,ticket,tickets"],
   ["abbathemuseum", "ABBA The Museum", "fun", "abbathemuseum.com", "abba,abba museum,abba museet,pophouse,museum,museer,museums,muséet,utställning,exhibition,entré,årskort,biljett,biljetter,ticket,tickets,kultur"],
   ["aviciiexperience", "Avicii Experience", "fun", "aviciiexperience.com", "avicii,avicii museum,museum,museer,museums,muséet,utställning,exhibition,entré,årskort,biljett,biljetter,ticket,tickets,kultur"],
-  ["leoslekland", "Leo's Lekland", "fun", "leoslekland.se", "leos,leo lekland,lekland,playland,barnkalas,aktivitet,aktiviteter,activity,activities,kompisar,kalas,födelsedag,birthday,svensexa,möhippa,utekväll,göra något kul"],
+  ["leoslekland", "Leo's Lekland", "fun", "leoslekland.se", "leos,leo lekland,lekland,playland,barnkalas,aktivitet,aktiviteter,activity,activities,kompisar,kalas,födelsedag,birthday,göra något kul"],
   ["elite", "Elite Hotels", "fun", "elite.se", "elit,elite hotel,elite hotels of sweden,hotell,hotel,hotels,hotellnatt,boende,övernattning,accommodation,semester,resa,travel"],
   ["bestwestern", "Best Western", "fun", "bestwestern.se", "bw,bwh hotels,worldhotels,sweden hotels,best western rewards,hotell,hotel,hotels,hotellnatt,boende,övernattning,accommodation,semester,resa,travel"],
   ["solresor", "Solresor", "fun", "solresor.se", "sol resor,resa,resor,travel,semester,holiday,vacation,resebolag,resebyrå,travel agency"],
@@ -373,6 +373,11 @@ const travel: Entry[] = [
   ["copenhagenzoo", "Copenhagen Zoo", "fun", "zoo.dk", "københavn zoo,köpenhamn zoo,köpenhamns zoo,zoo københavn,zoologisk have,zoo,djurpark,djur,animals,köpenhamn,copenhagen,danmark,utflykt,årskort"],
   ["sunclassairlines", "Sunclass Airlines", "transport", "sunclassairlines.dk", "sunclass,sun class airlines,sunclass air,thomas cook airlines,charter,charterflyg,flyg,flight,airline,flygbolag,flygbiljett,ving,spies,resa"],
   ["wwoof", "WWOOF", "transport", "wwoof.net", "woof,wwoofing,wwoof sweden,wwoof sverige,volontär,volunteer,volontärarbete,ekologisk gård,farm stay,backpacking,resa,travel,medlemskap"],
+  ["jamtli", "Jamtli", "fun", "jamtli.com", "jamtlie,östersund,jämtland,museum,friluftsmuseum,entré,utflykt,familj,open-air museum"],
+  ["langholmen", "Långholmen Hotell", "transport", "langholmen.com", "långholmen,långholmen hotel,långholmens vandrarhem,fängelsehotell,hotell,hotel,vandrarhem,hostel,boende,stockholm"],
+  ["zinkensdamm", "Zinkensdamm", "transport", "zinkensdamm.com", "zinkensdamm hotell,zinkensdamms vandrarhem,zinken hotell,hotell,hotel,vandrarhem,hostel,boende,stockholm"],
+  ["citybackpackers", "City Backpackers", "transport", "citybackpackers.se", "city backpackers hostel,citybackpackers,city backpacker,vandrarhem,hostel,boende,hotell,stockholm"],
+  ["norseatlantic", "Norse Atlantic Airways", "transport", "flynorse.com", "norse,norse atlantic,fly norse,flynorse,flyg,flygbiljett,flight,flights,usa,airline"],
 ];
 
 export default travel;

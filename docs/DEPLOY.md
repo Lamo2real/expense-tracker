@@ -8,6 +8,9 @@ that only the `main` branch of this repository can use.
 You need admin access to the AWS account, Terraform 1.11 or later, the AWS CLI and the GitHub CLI (`gh`), both signed in.
 Run everything from the root of the repository. Region: `eu-north-1`.
 
+If your admin access is a named AWS profile, run `export AWS_PROFILE=<name>` first, in every new terminal. Otherwise the commands and
+`scripts/set-secrets.sh` use the default profile, which may be another account.
+
 ### 1. Create the state bucket and the deploy role
 
 ```sh
@@ -33,7 +36,7 @@ So that it does not live on one computer only. Git ignores the file this creates
 cat > infra/bootstrap/backend_override.tf <<EOF
 terraform {
   backend "s3" {
-    bucket       = "$(terraform -chdir=infra/bootstrap output -raw state_bucket)"
+    bucket       = "kolla-tfstate-$(aws sts get-caller-identity --query Account --output text)"
     key          = "bootstrap/terraform.tfstate"
     region       = "eu-north-1"
     use_lockfile = true
@@ -45,6 +48,9 @@ rm infra/bootstrap/terraform.tfstate*
 ```
 
 Delete the local files only after Terraform says the move succeeded.
+
+**On another computer or in a fresh clone,** the file is missing, and Terraform would plan to create everything again. Before any other
+`infra/bootstrap` command, create the file with the `cat` command above and run `terraform -chdir=infra/bootstrap init`.
 
 ### 3. Tell GitHub which account to use
 
@@ -77,6 +83,16 @@ terraform -chdir=infra/app init -backend-config="bucket=$(terraform -chdir=infra
 terraform -chdir=infra/app output -raw url
 ```
 
+When other projects share the AWS account, now narrow the deploy role to Kolla's own CloudFront parts:
+
+```sh
+terraform -chdir=infra/bootstrap apply -var "cloudfront_parts=$(terraform -chdir=infra/app output -json cloudfront_parts)"
+```
+
+Until then it could also change those of other projects. Every later `apply` of `infra/bootstrap` needs the same `-var` (and
+`create_oidc_provider`, if you used it), or the role becomes wide again. Before a deploy that replaces one of these parts, apply without
+it once.
+
 ### 5. Turn on email
 
 Kolla sends sign-in codes and invites from a Gmail account. Use one made for this, not your private one.
@@ -90,8 +106,9 @@ Kolla sends sign-in codes and invites from a Gmail account. Use one made for thi
 scripts/set-secrets.sh
 ```
 
-Typing is hidden, and the values never reach the shell history, the process list or a file. They are stored encrypted in SSM Parameter
-Store. Run it again to change one; press Enter to keep the others. A change works within five minutes, without a deploy.
+Only the password is hidden while you type. A wrong answer is asked again. The values never reach the shell history, the process list or
+a file. They are stored encrypted in SSM Parameter Store. Run it again to change one; press Enter to keep the others. A change works
+within five minutes, without a deploy.
 
 Now open the site and sign in with the owner's email. That creates the owner.
 
@@ -122,7 +139,17 @@ The second run also starts new desktop apps for the new address. People who inst
 - **A bad release:** revert the commit on `main`. That deploys the version before it.
 - **Test a site by hand:** `scripts/smoke.sh https://<site>`
 - **Read the API's log:** `aws logs tail /aws/lambda/kolla-api --since 1h --region eu-north-1`
+- **No code arrives:** look for `mail failed` or `invite failed` in the API's log. `ALARM_EMAIL` gets an alarm for them too.
+  - `SMTPAuthenticationError`: make a new app password and run `scripts/set-secrets.sh` again.
+  - `not configured`: the Gmail address is missing or wrong. Run the script.
+  - `no ... mails left today`: that share of the day's mails is used up. It starts again after a day.
+- **Another owner:** change the owner's email with `scripts/set-secrets.sh`, wait five minutes, then sign out and sign in with a code. The
+  previous owner becomes an ordinary user.
 - **`AccessDenied` in a deploy:** `infra/app` uses something new. Add that one permission in `infra/bootstrap/deploy_role.tf` and apply
   it by hand; the deploy role cannot change its own permissions.
+- **`Error acquiring the state lock`:** a deploy was stopped halfway. When no deploy is running, run `init` for `infra/app` as in step 4,
+  then `terraform -chdir=infra/app force-unlock <ID>` with the ID from the error, and deploy again.
+- **`Instance cannot be destroyed` for `aws_dynamodb_table.main`** after a failed first deploy: the table exists, but Terraform marked it as
+  broken. Run `init` as above, then `terraform -chdir=infra/app untaint aws_dynamodb_table.main`, and deploy again.
 - **Lost data:** the table can be restored to any second of the last 35 days (DynamoDB > Backups > Point-in-time recovery).
 - The deploy role cannot delete the table or the secrets. Only an admin can.

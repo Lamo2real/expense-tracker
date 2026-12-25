@@ -63,7 +63,12 @@ export function Form({ onSubmit, busy, error, label, class: extra = "", aside, c
   // The dialog only handles autofocus when it opens, not when a step changes.
   useLayoutEffect(() => form.current!.querySelector<HTMLElement>("[autofocus]")?.focus(), []);
   useLayoutEffect(() => {
-    if (failed) form.current!.querySelector<HTMLElement>("[aria-invalid='true'], .choice-missing input")?.focus();
+    if (!failed) return;
+    const missing = form.current!.querySelector<HTMLElement>("[aria-invalid='true'], .choice-missing input");
+    missing?.focus();
+    // The focus alone may leave the question above it out of sight, or what is wrong below it, behind the button.
+    const question = missing?.closest("fieldset, .field");
+    question?.scrollIntoView({ block: question.matches(".choice") ? "start" : "nearest" });
   }, [failed]);
 
   return (

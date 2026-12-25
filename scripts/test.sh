@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Tests set-secrets.sh and deploy-web.sh against a fake "aws" that only writes down what it was asked to do.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+fail() { echo "FAILED: $1" >&2; cat "$work/calls" >&2; exit 1; }
+called() { grep -qF -- "$1" "$work/calls"; }
+
+mkdir -p "$work/bin" "$work/scripts" "$work/web/dist/assets" "$work/web/dist/logos"
+cat > "$work/bin/aws" <<'AWS'
+#!/usr/bin/env bash
+echo "$*" >> "$WORK/calls"
+case "$*" in
+  "ssm get-parameter"*) [[ ! -e $WORK/elsewhere ]] ;;
+  "ssm put-parameter"*) echo "stored $(cat)" >> "$WORK/calls" ;;
+  "s3 cp s3://b/logos.version -") cat "$WORK/marker" ;;
+  "s3 cp - s3://b/logos.version"*) cat > "$WORK/marker" ;;
+  "s3 rm s3://b/logos.version"*) rm -f "$WORK/marker" ;;
+  "cloudfront create-invalidation"*) [[ ! -e $WORK/broken ]] && echo I1 ;;
+esac
+AWS
+chmod +x "$work/bin/aws"
+export WORK=$work PATH="$work/bin:$PATH"
+
+# Settings: spaces go away, Enter skips, and a wrong answer is asked again instead of stored.
+: > "$work/calls"
+"$here/set-secrets.sh" > /dev/null 2>&1 <<< $'owner-at-example\nan..owner@example.com\n.owner@example.com\n\e[Downer@example.com\nowner@example.com\n\nhunter2\nabcd efgh ijkl mnop'
+[[ $(grep '^stored' "$work/calls") == $'stored owner@example.com\nstored abcdefghijklmnop' ]] || fail "set-secrets.sh stored something else"
+: > "$work/calls"
+touch "$work/elsewhere"
+if "$here/set-secrets.sh" > /dev/null 2>&1 <<< $'owner@example.com\n\n\n'; then fail "another AWS account must stop set-secrets.sh"; fi
+if called put-parameter; then fail "nothing may be stored in another AWS account"; fi
+
+# Logos: sent the first time, after a change and after a deploy that stopped halfway, but not otherwise.
+cp "$here/deploy-web.sh" "$work/scripts/"
+touch "$work/web/dist/"{index.html,sw.js,assets/a.js}
+echo 1 > "$work/web/dist/logos/a.webp"
+sent_logos() { called "s3 cp logos " && called "/logos/*"; }
+upload() { : > "$work/calls"; "$work/scripts/deploy-web.sh" upload b D1; }
+
+upload
+sent_logos || fail "the first deploy must send the logos"
+touch -t 203001010000 "$work/web/dist/logos/a.webp"
+upload
+if called "s3 cp logos " || called "/logos/*"; then fail "unchanged logos were sent again"; fi
+called "s3 cp index.html" || fail "the site itself must always be sent"
+echo 2 > "$work/web/dist/logos/a.webp"
+touch "$work/broken"
+if upload; then fail "a failed invalidation must stop the deploy"; fi
+sent_logos || fail "changed logos were not sent"
+rm "$work/broken"
+echo 1 > "$work/web/dist/logos/a.webp"
+upload
+sent_logos || fail "going back after a deploy that stopped halfway must send the old logos"
+
+echo "OK"

@@ -61,6 +61,23 @@ def test_put_if_absent_replaces_only_expired(store):
     assert store.get("RATE#a", "RATE")["n"] == 1
 
 
+def test_increment_stops_at_the_limit_and_never_creates(store):
+    assert not store.increment("RATE#a", "RATE", "count", below=2)
+    store.put({"pk": "RATE#a", "sk": "RATE", "count": 1, "ttl": int(time.time()) + 60})
+    assert [store.increment("RATE#a", "RATE", "count", below=2) for _ in range(2)] == [True, False]
+    store.put({"pk": "RATE#a", "sk": "RATE", "count": 1, "ttl": int(time.time()) - 1})
+    assert not store.increment("RATE#a", "RATE", "count", below=2)
+
+
+def test_move_needs_the_old_item(store):
+    old, new = {"pk": "U#1", "sk": "BUY#1"}, {"pk": "U#1", "sk": "BUY#2"}
+    assert not store.move(old, new)
+    assert store.query("U#1") == []
+    store.put(old)
+    assert store.move(old, new)
+    assert store.query("U#1") == [new]
+
+
 def test_dynamo_requests_are_valid(monkeypatch):
     """botocore checks every request against the service model; the answers here are canned."""
     monkeypatch.setenv("AWS_DEFAULT_REGION", "eu-north-1")
@@ -107,6 +124,32 @@ def test_dynamo_requests_are_valid(monkeypatch):
         stub.add_response("batch_write_item", {"UnprocessedItems": left})
         stub.add_response("batch_write_item", {"UnprocessedItems": {}})
         dynamo.delete_all("U#1")
+
+        stub.add_response("query", {"Items": [raw]})
+        dynamo.delete_all("U#1", keep="REC#1")
+
+        stub.add_response("update_item", {})
+        assert dynamo.increment("U#1", "REC#1", "amount", below=9) is True
+        stub.add_client_error("update_item", "ConditionalCheckFailedException")
+        assert dynamo.increment("U#1", "REC#1", "amount", below=5) is False
+
+        new = item | {"sk": "REC#2"}
+        moved = [
+            {"Delete": {"TableName": "t", "Key": key, "ConditionExpression": "attribute_exists(pk)"}},
+            {"Put": {"TableName": "t", "Item": raw | {"sk": {"S": "REC#2"}}}},
+        ]
+        stub.add_response("transact_write_items", {}, {"TransactItems": moved})
+        assert dynamo.move(item, new) is True
+        for code, expected in (("ConditionalCheckFailed", False), ("ThrottlingError", None)):
+            reasons = {"CancellationReasons": [{"Code": code}, {"Code": "None"}]}
+            stub.add_client_error(
+                "transact_write_items", "TransactionCanceledException", modeled_fields=reasons
+            )
+            if expected is None:
+                with pytest.raises(dynamo._cancelled):
+                    dynamo.move(item, new)
+            else:
+                assert dynamo.move(item, new) is expected
         stub.assert_no_pending_responses()
 
 

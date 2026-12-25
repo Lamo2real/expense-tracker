@@ -32,6 +32,7 @@ const work: Entry[] = [
   ["cleanup", "Cleanup", "subscriptions", "codeway.co", "cleanup app,telefonrensare,rensa,cleaner,städa mobilen,frigör utrymme,free up space,storage cleaner,lagring,storage"],
   ["slack", "Slack", "subscriptions", "slack.com", "slak,chatt,chat,meddelanden,messages,team chat"],
   ["googlechat", "Google Chat", "subscriptions", "chat.google.com", "hangouts,gchat,chatt,chat,meddelanden,messages,team chat"],
+  ["usemotion", "Motion", "subscriptions", "usemotion.com", "usemotion,motion ai,motion calendar,motion app,use motion,ai-kalender,ai calendar,kalender,calendar,planering,planner,att göra,todo,projekt,project management"],
   ["bankid", "BankID", "other", "bankid.com", "bank id,mobilt bankid,mobilt bank id,e-legitimation,e-leg,id,legitimation,identity,inloggning"],
   ["freja", "Freja", "subscriptions", "frejaeid.com", "freja eid,freja e-id,frejaeid,e-legitimation,e-leg,id,legitimation,identity,inloggning"],
   ["googleworkspace", "Google Workspace", "subscriptions", "workspace.google.com", "gsuite,g suite,google apps,business email,företagsmail,mejl,mail,e-post,epost,email,e-mail,inbox,inkorg,officepaket,kontorsprogram,office suite,dokument,document"],
@@ -558,6 +559,8 @@ const work: Entry[] = [
   ["niagaralauncher", "Niagara Launcher", "subscriptions", "niagaralauncher.app", "niagara,niagra launcher,niagara pro,launcher,android launcher,hemskärm,home screen,startskärm,widgets,minimalist"],
   ["papier", "Papier", "other", "papier.com", "papier planner,papier.com,planner,planerare,kalender,anteckningsbok,notebook,dagbok,journal,brevpapper,stationery,kort"],
   ["pomofocus", "Pomofocus", "subscriptions", "pomofocus.io", "pomo focus,pomodoro,pomodoro timer,pomodorofokus,timer,plugga,study timer,studieteknik,fokus,focus,produktivitet,productivity"],
+  ["parsec", "Parsec", "subscriptions", "parsec.app", "parsec gaming,parsec warp,fjärrskrivbord,remote desktop,game streaming,skärmdelning"],
+  ["fibery", "Fibery", "subscriptions", "fibery.com", "fibery.io,fiberi,projekt,project management,anteckningar,notes,wiki,workspace"],
 ];
 
 export default work;

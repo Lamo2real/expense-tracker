@@ -24,4 +24,12 @@ cmp -s "$work/index.html" "$work/route.html" || fail "/costs does not open the a
 status=$(get --output /dev/null --write-out '%{http_code}' "$url/api/state")
 [[ $status == 401 ]] || fail "/api/state answered $status, expected 401"
 
+# Writes are signed with a hash of the body, so they can fail alone. This address does not exist, so nothing is stored.
+body='{}'
+status=$(get --request POST --data "$body" --header "content-type: application/json" \
+  --header "x-amz-content-sha256: $(printf %s "$body" | shasum -a 256 | cut -d ' ' -f 1)" \
+  --output "$work/answer" --write-out '%{http_code}' "$url/api/none")
+[[ $status == 404 ]] || fail "POST /api/none answered $status, expected 404"
+grep -q '"not_found"' "$work/answer" || fail "POST /api/none was not answered by the API"
+
 echo "OK: $url"

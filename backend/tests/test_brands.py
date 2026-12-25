@@ -3,6 +3,7 @@
 import base64
 import json
 import time
+from http.client import IncompleteRead
 from io import BytesIO
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlsplit
@@ -73,11 +74,11 @@ def signed_in(client, store):
     return client
 
 
-def logo(number: str) -> dict:
+def logo(number: str, ip: str = "192.0.2.1") -> dict:
     return handler(
         {
             "rawPath": f"/brand/{number}",
-            "headers": {"x-app-host": "kolla.test", "x-app-ip": "192.0.2.1"},
+            "headers": {"x-app-host": "kolla.test", "x-app-ip": ip},
             "requestContext": {"http": {"method": "GET"}},
         }
     )
@@ -125,7 +126,13 @@ def test_a_typing_mistake_still_finds_the_app(signed_in, apple):
     assert [b["name"] for b in signed_in.get("/api/brands?q=netflx").json["brands"]] == ["Netflix"]
 
 
-@pytest.mark.parametrize("query", ["", "a", "x" * 41, "anna@example.com", "swish 0701234567", "a\x00b"])
+@pytest.mark.parametrize(
+    "query",
+    [
+        "", "a", "x" * 41, "anna@example.com", "swish 0701234567", "a\x00b",
+        "070 123 45 67", "070-123 45 67", "8501 01-1234", "(070) 123.45.67", "+46 70 123 45 67",
+    ],
+)  # fmt: skip
 def test_private_or_odd_text_is_never_sent(signed_in, apple, query):
     assert signed_in.get(f"/api/brands?q={query}").json == {"brands": []}
     assert not apple.urls
@@ -138,11 +145,26 @@ def test_each_person_has_a_limit(signed_in, apple):
 
 
 def test_calls_to_apple_have_a_limit_for_all_together(signed_in, apple):
-    for number in range(1, 21):  # two countries each
+    assert sum(brands.CALLS.values()) < 20  # what Apple allows
+    for number in range(1, 3):  # two countries each
         assert logo(str(number))["statusCode"] == 404
-    assert logo("21")["statusCode"] == 429
-    assert len(apple.urls) == 40
+    assert logo("3")["statusCode"] == 429
+    assert len(apple.urls) == 4
     assert signed_in.get("/api/brands?q=search still works").status == 200
+
+
+def test_one_network_gets_few_lookups(apple, monkeypatch):
+    monkeypatch.setitem(brands.CALLS, "lookup", 100)
+    assert [logo(str(n))["statusCode"] for n in range(1, 12)] == [404] * 10 + [429]
+    assert logo("1")["statusCode"] == 404  # remembered
+    assert logo("99", "192.0.2.2")["statusCode"] == 404
+
+
+def test_one_person_cannot_use_up_the_search_of_others(signed_in, apple):
+    answers = [signed_in.get(f"/api/brands?q=new {word}").status for word in "abcdef"]
+    assert answers == [200] * 5 + [429]
+    assert signed_in.get("/api/brands?q=new a").status == 200  # remembered answers cost nothing
+    assert len(apple.urls) < brands.CALLS["search"]
 
 
 @pytest.mark.parametrize("code", [403, 429])
@@ -155,6 +177,22 @@ def test_when_apple_says_stop_we_pause(signed_in, apple, store, monkeypatch, cod
     later = time.time() + 61
     monkeypatch.setattr(time, "time", lambda: later)
     assert signed_in.get("/api/brands?q=first").status == 200
+
+
+def test_a_refused_logo_does_not_stop_the_search(signed_in, apple):
+    apple.error = http_error(403)
+    assert logo("1")["statusCode"] == 503
+    apple.error = None
+    assert signed_in.get("/api/brands?q=search still works").status == 200
+
+
+@pytest.mark.parametrize("error", [TimeoutError(), URLError(TimeoutError())])
+def test_when_apple_is_slow_we_pause(signed_in, apple, error):
+    apple.error = error
+    assert signed_in.get("/api/brands?q=first").status == 503
+    apple.error = None
+    assert signed_in.get("/api/brands?q=first").status == 503
+    assert len(apple.urls) == 1
 
 
 def test_failures_are_not_remembered(signed_in, apple):
@@ -204,9 +242,9 @@ def test_only_real_pictures_are_served(apple):
     apple.apps["se"] = [app_row(3, "Green SM")]
     for apple.image in (b"<html>", b"<svg xmlns='x'/>", b"", http_error(404)):
         assert logo("3")["statusCode"] == 404
-    apple.image = URLError("slow")
-    answer = logo("3")
-    assert answer["statusCode"] == 503 and answer["headers"]["cache-control"] == "no-store"
+    for apple.image in (URLError("slow"), IncompleteRead(b"x"), ValueError("cut off")):
+        answer = logo("3")
+        assert answer["statusCode"] == 503 and answer["headers"]["cache-control"] == "no-store"
 
 
 def test_a_replaced_icon_is_looked_up_again(apple, store):
@@ -243,8 +281,26 @@ def test_other_addresses_are_refused_also_on_redirects(url):
         brands._SafeRedirects().redirect_request(None, None, 302, "", {}, url)
 
 
+class Answer(BytesIO):
+    def __init__(self, data: bytes, length: int | None = None) -> None:
+        super().__init__(data)
+        self.headers = {"Content-Length": length and str(length)}
+
+
+def test_cut_off_and_slow_answers_are_refused(monkeypatch):
+    url = "https://itunes.apple.com/lookup"
+    monkeypatch.setattr(brands._opener, "open", lambda request, timeout: Answer(b"x" * 10, 50))
+    with pytest.raises(ValueError, match="cut off"):
+        brands._fetch(url, 100)
+    monkeypatch.setattr(brands._opener, "open", lambda request, timeout: Answer(b"x" * 10, 10))
+    assert len(brands._fetch(url, 100)) == 10
+    monkeypatch.setattr(brands, "DEADLINE", -1)
+    with pytest.raises(TimeoutError):
+        brands._fetch(url, 100)
+
+
 def test_too_much_data_is_refused(monkeypatch):
-    monkeypatch.setattr(brands._opener, "open", lambda request, timeout: BytesIO(b"x" * 11))
+    monkeypatch.setattr(brands._opener, "open", lambda request, timeout: Answer(b"x" * 11))
     with pytest.raises(ValueError):
         brands._fetch("https://itunes.apple.com/lookup", 10)
     assert len(brands._fetch("https://itunes.apple.com/lookup", 11)) == 11

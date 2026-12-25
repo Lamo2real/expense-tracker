@@ -14,7 +14,7 @@
 .stats-head h1 { font-size: var(--t-l); }
 .stats-year { display: flex; align-items: center; font-weight: 700; font-variant-numeric: tabular-nums; }
 .stats-year button { display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--r-full); }
-.stats-year button:disabled { opacity: 0.3; }
+.stats-year [aria-disabled="true"] { opacity: 0.3; }
 
 /* The two big numbers */
 .stats-figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
@@ -70,20 +70,22 @@
 .stats-key { flex: none; width: 12px; height: 12px; border-radius: 3px; }
 .stats-key-fixed { background: var(--accent-ink); }
 .stats-key-purchases { background: var(--accent); }
+.stats-key-extra { background: var(--ink); }
 .stats-key-normal { height: 0; border-top: 2px dashed var(--muted); border-radius: 0; }
 
 .stats-plot { position: relative; height: 250px; margin-top: var(--s3); }
 .stats-plot svg { position: absolute; inset: 0; }
 .stats-fixed { fill: var(--accent-ink); }
 .stats-purchases { fill: var(--accent); }
-.stats-planned :is(.stats-fixed, .stats-purchases) { opacity: 0.35; }
+.stats-extra { fill: var(--ink); }
+.stats-planned :is(.stats-fixed, .stats-purchases, .stats-extra) { opacity: 0.35; }
 .stats-band { fill: var(--surface-2); }
 .stats-foot { stroke: var(--line); }
 .stats-normal { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
 .stats-planned-label { fill: var(--muted); font-size: 0.8125rem; font-weight: 560; }
 
 .stats-months { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); }
-.stats-months button { display: flex; align-items: flex-end; justify-content: center; border-radius: var(--r-s); }
+.stats-months button { display: flex; align-items: flex-end; justify-content: center; border-radius: var(--r-s); outline-offset: -3px; }
 .stats-months button > span {
   display: grid; place-items: center;
   width: 100%; max-width: 44px; height: 28px;
@@ -100,6 +102,7 @@
   font-weight: 600; text-decoration: underline; text-underline-offset: 4px; cursor: pointer;
 }
 .stats-table summary::-webkit-details-marker, .stats-more summary::-webkit-details-marker { display: none; }
+.stats-table-scroll { overflow-x: auto; outline-offset: -3px; } /* large text on a small phone */
 .stats-table table { font-size: var(--t-s); font-variant-numeric: tabular-nums; }
 .stats-table :is(th, td) { padding: var(--s2) 0 var(--s2) var(--s1); text-align: end; vertical-align: baseline; }
 .stats-table :is(th, td):first-child { padding-left: 0; text-align: start; }
@@ -168,7 +171,7 @@
 }
 
 @media (hover: hover) {
-  .stats-year button:not(:disabled):hover,
+  .stats-year button:not([aria-disabled="true"]):hover,
   .stats-time button:hover,
   .stats-categories button:hover { background: var(--surface-2); }
 }

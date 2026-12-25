@@ -9,16 +9,24 @@
 <title>$subject</title>
 <!--[if mso]>
 <xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml>
-<style>td, p, h1, a { font-family: Arial, sans-serif !important; }</style>
+<style>
+  td, p, h1, a { font-family: Arial, sans-serif !important; }
+  .headline { font-size: 52px !important; }
+  .code { font-size: 64px !important; letter-spacing: 8px !important; }
+  .pad { padding-left: 40px !important; padding-right: 40px !important; }
+</style>
 <![endif]-->
 <style>
   :root { color-scheme: light dark; supported-color-schemes: light dark; }
+  /* The sizes in the page itself are for phones: some mail apps drop this block. */
+  @media (min-width: 481px) {
+    .page { padding: 40px 16px 48px !important; }
+    .pad { padding-left: 40px !important; padding-right: 40px !important; }
+    .headline { font-size: 52px !important; }
+    .code { font-size: 64px !important; letter-spacing: 8px !important; }
+    .bars { padding-left: 36px !important; padding-right: 36px !important; }
+  }
   @media (max-width: 480px) {
-    .page { padding: 24px 12px 32px !important; }
-    .pad { padding-left: 24px !important; padding-right: 24px !important; }
-    .headline { font-size: 38px !important; }
-    .code { font-size: 44px !important; letter-spacing: 6px !important; }
-    .bars { padding-left: 20px !important; padding-right: 20px !important; }
     .button { width: 100% !important; }
     .button a { display: block !important; }
   }
@@ -36,11 +44,11 @@
 <div style="display:none; max-height:0; overflow:hidden; mso-hide:all; font-size:1px; line-height:1px; opacity:0;">$preheader</div>
 <table role="presentation" class="bg" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#faf6f1" style="background-color:#faf6f1;">
 <tr>
-<td class="page" align="center" style="padding:40px 16px 48px;">
+<td class="page" align="center" style="padding:24px 12px 32px;">
 <!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px; font-family:Archivo, 'Helvetica Neue', Helvetica, Arial, sans-serif;">
 <tr>
-<td class="pad ink" align="left" style="padding:0 40px 20px; font-size:26px; line-height:32px; font-weight:800; letter-spacing:-0.8px; color:#2b1d1a;">Kolla<span style="color:#9faa8d;">.</span></td>
+<td class="pad ink" align="left" style="padding:0 24px 20px; font-size:26px; line-height:32px; font-weight:800; letter-spacing:-0.8px; color:#2b1d1a;">Kolla<span style="color:#9faa8d;">.</span></td>
 </tr>
 $content
 </table>

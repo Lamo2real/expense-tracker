@@ -79,12 +79,13 @@ jobs:
           aws-region: eu-north-1
           mask-aws-account-id: true
 
-      # Publishes a new API version and then moves the "live" alias to it.
+      # Publishes a new API version, waits until it works and then moves the "live" alias to it.
       - name: Apply infrastructure and API
         id: app
         working-directory: infra/app
         env:
           STATE_BUCKET: kolla-tfstate-${{ secrets.AWS_ACCOUNT_ID }}
+          TF_VAR_release: ${{ github.run_id }}-${{ github.run_attempt }}
           ALARM_EMAIL: ${{ secrets.ALARM_EMAIL }}
           MONTHLY_BUDGET_USD: ${{ vars.MONTHLY_BUDGET_USD }}
           DOMAIN_NAME: ${{ vars.DOMAIN_NAME }}

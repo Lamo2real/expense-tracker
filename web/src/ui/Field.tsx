@@ -1,8 +1,9 @@
-import { createContext, type ComponentChildren, type InputHTMLAttributes } from "preact";
+import { createContext, type ComponentChildren, type InputHTMLAttributes, type Ref } from "preact";
 import { useContext, useId, useState } from "preact/hooks";
+import type { Category } from "../lib/types";
 import { formatAmount, parseAmount } from "./amount";
 import { Icon } from "./Icon";
-import type { IconName } from "./icons";
+import { ServiceLogo } from "./ServiceLogo";
 
 /** Links a field's hint or error to the input inside it. */
 const FieldNote = createContext<{ "aria-describedby"?: string; "aria-invalid"?: boolean }>({});
@@ -34,12 +35,14 @@ type TextInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onI
   type?: "text" | "email" | "search" | "date" | "month";
   value: string;
   onInput: (value: string) => void;
+  ref?: Ref<HTMLInputElement>;
 };
 
-export function TextInput({ type = "text", onInput, ...native }: TextInputProps) {
+export function TextInput({ type = "text", onInput, autocorrect, ...native }: TextInputProps) {
   const note = useContext(FieldNote);
-  // Preact types each input type apart, which a plain union cannot satisfy.
-  const attributes = { ...note, ...native, type } as InputHTMLAttributes<HTMLInputElement>;
+  // Preact sets "autocorrect" as a property, where Safari reads the word "off" as true. With a capital it becomes an attribute.
+  // It also types each input type apart, which a plain union cannot satisfy.
+  const attributes = { ...note, ...native, autoCorrect: autocorrect, type } as InputHTMLAttributes<HTMLInputElement>;
   return <input class="input" {...attributes} onInput={(e) => onInput(e.currentTarget.value)} />;
 }
 
@@ -78,7 +81,8 @@ export function MoneyInput({ value, onInput, autofocus, id }: MoneyInputProps) {
 }
 
 interface ChoiceProps<T> {
-  options: { value: T; label: string; icon?: IconName }[];
+  /** `service` shows that company's logo instead of the icon. */
+  options: { value: T; label: string; icon?: Category; service?: string }[];
   value: T | null;
   onChange: (value: T) => void;
   label: string;
@@ -90,16 +94,17 @@ export function Choice<T>({ options, value, onChange, label, error }: ChoiceProp
   return (
     <fieldset class={error ? "choice choice-missing" : "choice"} aria-describedby={error ? `${name}-error` : undefined}>
       <legend class="field-label">{label}</legend>
+      {error && <p id={`${name}-error`} class="field-error">{error}</p>}
       <div class={options.some((o) => o.icon) ? "choice-tiles" : "choice-pills"}>
         {options.map((o) => (
           <label key={o.label} class="choice-option">
             <input type="radio" class="sr-only" name={name} checked={o.value === value} onChange={() => onChange(o.value)} />
-            {o.icon && <Icon name={o.icon} size={26} />}
+            {o.icon && (o.service
+              ? <ServiceLogo service={o.service} name={o.label} category={o.icon} size={26} /> : <Icon name={o.icon} size={26} />)}
             <span>{o.label}</span>
           </label>
         ))}
       </div>
-      {error && <p id={`${name}-error`} class="field-error">{error}</p>}
     </fieldset>
   );
 }

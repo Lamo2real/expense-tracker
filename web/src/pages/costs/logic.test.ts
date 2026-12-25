@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Every, Recurring } from "../../lib/types";
-import { dueIn, isOver, matches, monthlyShare, nextPayment, nextPaymentFrom, priceAt, scheduleByYear, type FixedCost } from "./logic";
+import type { Every, Loan, LoanRow, Recurring } from "../../lib/types";
+import { dueIn, firstOf, interestAhead, isOver, matches, monthlyShare, nextPayment, nextPaymentFrom, priceAt, scheduleByYear, type FixedCost } from "./logic";
 
 const bill = ({ prices = [{ from: "2026-01", amount: 12900 }], ...over }: Partial<Omit<Recurring, "prices">> & { prices?: { from: string; amount: number; every?: Every }[] } = {}): Recurring => {
   const start = over.start ?? "2026-01-31";
@@ -57,11 +57,36 @@ describe("costs logic", () => {
     expect(["2026-12", "2027-03"].map((month) => dueIn(yearly, month))).toEqual([0, 12900]);
   });
 
+  it("keeps an extra loan repayment out of the normal month, but not out of what is paid", () => {
+    const this_month: LoanRow = { month: "2026-12", payment: 109_792_00, interest: 5_625_00, principal: 104_167_00, balance: 0 };
+    const summary = { this_month, payoff_month: "2040-01" };
+    const loan = { kind: "loan", item: { start: "2026-01-25", extras: [{ month: "2026-12", amount: 100_000_00 }], summary } } as FixedCost;
+    expect([monthlyShare(loan, "2026-12"), dueIn(loan, "2026-12")]).toEqual([9_792_00, 109_792_00]);
+  });
+
   it("finds by the first letters, without accents", () => {
     expect(matches("NE", "Netflix")).toBe(true);
     expect(matches("ne", "Telefon Vinet")).toBe(false);
     expect(matches("forsak", "Hemförsäkring")).toBe(true);
     expect(matches("", "Hyra")).toBe(true);
+  });
+
+  it("compares interest between equal periods, also for a loan that began this year", () => {
+    const rows = Array.from({ length: 24 }, (_, i): LoanRow => ({
+      month: `${2026 + Math.floor((11 + i) / 12)}-${String(((11 + i) % 12) + 1).padStart(2, "0")}`,
+      payment: 0, interest: 3500 - i * 10, principal: 0, balance: 0,
+    }));
+    const loan = (start: string) => ({ start, summary: { this_year_interest: 3500, next_year_interest: 40000 } }) as Loan;
+    expect(interestAhead(loan("2026-12-25"), rows, "2026-12")).toEqual({ by: "month", from: ["2026-12", 3500], to: ["2027-12", 3380] });
+    expect(interestAhead(loan("2026-12-25"), rows.slice(0, 12), "2026-12")).toBeNull();
+    expect(interestAhead(loan("2026-01-25"), [], "2026-12")).toEqual({ by: "year", from: ["2026", 3500], to: ["2027", 40000] });
+  });
+
+  it("cuts a long list without changing what a month cost", () => {
+    const groups = [{ key: "b", total: 3, items: [1, 1, 1] }, { key: "a", total: 2, items: [1, 1] }];
+    expect(firstOf(groups, 4)).toEqual([groups[0], { key: "a", total: 2, items: [1] }]);
+    expect(firstOf(groups, 3)).toEqual([groups[0]]);
+    expect(firstOf(groups, 9)).toEqual(groups);
   });
 
   it("sums a loan schedule per year", () => {

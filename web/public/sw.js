@@ -1,12 +1,12 @@
 // Makes Kolla open fast and offline. Only the app itself is cached here, never anyone's data.
-const SHELL = "kolla-shell-v1";
+const SHELL = "kolla-shell-v2";
 const ASSETS = "kolla-assets-v1";
 const MAX_ASSETS = 150;
 const TIMEOUT_MS = 400; // then the saved copy opens, and the fresh one is there next time
 
 // Taking over at once is safe: asset names contain a content hash, so versions never mix.
 self.addEventListener("install", (event) => {
-  event.waitUntil(saveApp().catch(() => {}).then(() => self.skipWaiting()));
+  event.waitUntil(fetch("/", { cache: "no-cache" }).then(saveApp).catch(() => {}).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {
@@ -29,44 +29,45 @@ async function removeOldCaches() {
   await Promise.all(old.map((name) => caches.delete(name)));
 }
 
-/** The first visit loads before this worker runs, so the page and its files are saved here. */
-async function saveApp() {
-  const response = await fetch("/", { cache: "no-cache" });
-  if (!response.ok) return;
+// The main script names the files of every page. Of the fonts, only the one for Swedish and English is worth saving.
+const FILES = /assets\/(?:[\w.-]+\.(?:js|css)|archivo-latin-wdth[\w.-]+\.woff2)\b/g;
+// Large and of no use offline, where nothing can be added. It is kept when a page first asks for it.
+const CATALOGUE = /\/services-[\w-]+\.js$/;
+
+/** Keeps index.html for offline use, but only after every file it needs: a saved page without its files would open empty. */
+async function saveApp(response) {
+  if (!response.ok || response.redirected || !isHtml(response)) return;
+  const shells = await caches.open(SHELL);
+  const page = response.clone();
+  const html = await response.text();
+  if (html === (await (await shells.match("/"))?.text())) return;
+
   const cache = await caches.open(ASSETS);
-  const saved = new Set();
+  const seen = new Set();
   const save = async (text) => {
-    // The main script names the files of every page, so those are found too.
-    const paths = [...text.matchAll(/assets\/[\w.-]+\.(?:js|css)\b/g)].map(([path]) => `/${path}`);
+    const paths = [...text.matchAll(FILES)].map(([path]) => `/${path}`);
     await Promise.all(paths.map(async (path) => {
-      if (saved.has(path)) return;
-      saved.add(path);
-      const file = await fetch(path);
+      if (seen.has(path) || CATALOGUE.test(path)) return;
+      seen.add(path);
+      const file = (await cache.match(path)) ?? (await fetch(path));
       if (!file.ok || isHtml(file)) throw new Error(path);
-      await cache.put(path, file.clone());
-      if (path.endsWith(".js")) await save(await file.text());
+      await cache.put(path, file.clone()); // also when it was there, so that it counts as new
+      if (!path.endsWith(".woff2")) await save(await file.text());
     }));
   };
-  const shell = response.clone();
-  await save(await response.text());
-  await saveShell(shell); // last: a saved page without its files would open empty
+  await save(html);
+  await shells.put("/", page);
 }
 
 /** Every route is the same index.html, so one copy under "/" serves them all. */
 async function page(event) {
   const network = fetch(event.request);
-  event.waitUntil(network.then(saveShell).catch(() => {}));
+  event.waitUntil(network.then((response) => saveApp(response.clone())).catch(() => {}));
 
   const timeout = new Promise((resolve) => setTimeout(resolve, TIMEOUT_MS));
   const fresh = await Promise.race([network, timeout]).catch(() => undefined);
   if (fresh && fresh.status < 500) return fresh;
   return (await caches.match("/", { cacheName: SHELL })) ?? network;
-}
-
-async function saveShell(response) {
-  if (!response.ok || response.redirected || !isHtml(response)) return;
-  const copy = response.clone();
-  await (await caches.open(SHELL)).put("/", copy);
 }
 
 async function asset(event) {

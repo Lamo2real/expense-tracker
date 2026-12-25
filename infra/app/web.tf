@@ -172,7 +172,6 @@ resource "aws_cloudfront_distribution" "main" {
     viewer_protocol_policy     = "https-only"
     allowed_methods            = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
     cached_methods             = ["GET", "HEAD"]
-    compress                   = true
     cache_policy_id            = data.aws_cloudfront_cache_policy.disabled.id
     origin_request_policy_id   = data.aws_cloudfront_origin_request_policy.all_but_host.id
     response_headers_policy_id = aws_cloudfront_response_headers_policy.security.id

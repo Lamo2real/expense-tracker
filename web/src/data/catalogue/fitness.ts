@@ -11,7 +11,7 @@ const fitness: Entry[] = [
   ["strava", "Strava", "health", "strava.com", "starva,strawa,strava premium,strava subscription,löpning,löpa,springa,löparapp,jogga,running,run,cykling,cykla,cykel,cycling,bike,gps,träningsapp,aktivitet,fitness app,tracker"],
   ["garmin", "Garmin Connect+", "health", "garmin.com", "garmin,garmin connect,garmin connect plus,garmin watch,garminklocka,garmyn,träningsklocka,smartklocka,klocka,smartwatch,watch,wearable,hälsa,träning,puls,löpning,löpa,springa,löparapp,jogga,running,run,gps,träningsapp,aktivitet,fitness app,tracker,garmin messenger"],
   ["skistar", "SkiStar", "fun", "skistar.com", "ski star,skystar,skistar all,myskistar,sälen,åre,vemdalen,hammarbybacken,trysil,hemsedal,lindvallen,hundfjället,skidor,skidåkning,åka skidor,liftkort,skipass,ski pass,skidort,skidresa,snowboard,slalom,skiing,fjällen,vinter"],
-  ["lifesum", "Lifesum", "health", "lifesum.com", "life sum,lifesum premium,lifesome,kalorier,kaloriräknare,räkna kalorier,calorie counter,calories,kost,näring,protein,nutrition,mat app,diet,gå ner i vikt"],
+  ["lifesum", "Lifesum", "health", "lifesum.com", "life sum,lifesum premium,lifesome,kalorier,kaloriräknare,räkna kalorier,calorie counter,calories,kost,näring,protein,nutrition,mat app,diet,gå ner i vikt,kostschema"],
   ["matchi", "MATCHi", "health", "matchi.com", "matchy,matchi padel,padel,paddel,padel tennis,boka padel,padelbana,padelhall,book court,racket,bokning,tennis,badminton,squash,pickleball"],
   ["oura", "Oura", "health", "ouraring.com", "oura ring,oura membership,ouraring,aura ring,smart ring,ring,träningsklocka,smartklocka,klocka,smartwatch,watch,wearable,hälsa,träning,puls,sömn,sova,sleep"],
   ["myfitnesspal", "MyFitnessPal", "health", "myfitnesspal.com", "my fitness pal,mfp,fitnesspal,myfitnespal,kalorier,kaloriräknare,räkna kalorier,calorie counter,calories,kost,näring,protein,nutrition,mat app,diet,gå ner i vikt"],
@@ -25,7 +25,7 @@ const fitness: Entry[] = [
   ["runna", "Runna", "health", "runna.com", "runa,runner app,löpning,löpa,springa,löpschema,löpprogram,maraton,marathon,running plan,running coach"],
   ["yazio", "Yazio", "health", "yazio.com", "yazio pro,jazio,yasio,kalorier,kaloriräknare,räkna kalorier,calorie counter,calories,kost,näring,protein,nutrition,mat app,diet,gå ner i vikt,fasta,periodisk fasta,fasting,intermittent fasting,16:8"],
   ["epassi", "Epassi", "health", "epassi.se", "e-passi,epasi,epassy,epassikortet,actiway,friskvård,friskvårdsbidrag,friskvårdsportal,förmån,förmåner,förmånsportal,personalförmåner,wellness allowance,employee benefits,lunchkort,lunch"],
-  ["benify", "Benify", "health", "benifex.com", "benifex,benifi,benefy,benefits,friskvård,friskvårdsbidrag,friskvårdsportal,förmån,förmåner,förmånsportal,personalförmåner,wellness allowance,employee benefits"],
+  ["benify", "Benifex", "health", "benifex.com", "benifi,benefy,benefits,friskvård,friskvårdsbidrag,friskvårdsportal,förmån,förmåner,förmånsportal,personalförmåner,wellness allowance,employee benefits,benify"],
   ["playtomic", "Playtomic", "health", "playtomic.com", "playtomik,play tomic,playtomic premium,padel,paddel,padel tennis,boka padel,padelbana,padelhall,book court,racket,bokning,tennis,pickleball"],
   ["runkeeper", "Runkeeper", "health", "runkeeper.com", "asics runkeeper,run keeper,runkeeper go,runkepper,löpning,löpa,springa,löparapp,jogga,running,run,gps,träningsapp,aktivitet,fitness app,tracker"],
   ["applefitness", "Apple Fitness+", "health", "apple.com/apple-fitness-plus", "apple fitness plus,fitness plus,apple workout,hemmaträning,träna hemma,träningsapp,träning,home workout,workout app,yoga"],
@@ -349,6 +349,11 @@ const fitness: Entry[] = [
   ["blackdiamond", "Black Diamond", "health", "blackdiamondequipment.com", "black diamond equipment,blackdiamond,klättring,climbing,klätterskor,klättersele,pannlampa,headlamp,vandringsstavar,skidor,friluft,outdoor"],
   ["opensnow", "OpenSnow", "fun", "opensnow.com", "open snow,snöprognos,snow forecast,snö,snow,skidor,ski,skiing,snowboard,väder,weather"],
   ["powderalarm", "Powder Alarm", "subscriptions", "play.google.com", "powderalarm,puder alarm,snövarning,snöprognos,snow forecast,snow alert,väder,weather,puder,skidor,skidåkning,ski,skiing,slalom,vintersport"],
+  ["fitnessbutiken", "Fitnessbutiken", "health", "fitnessbutiken.se", "fitness butiken,träningsredskap,hantlar,skivstång,hemmagym,gymutrustning,home gym,dumbbells"],
+  ["frescatisportscenter", "Frescati Sports Center", "health", "frescatisportscenter.se", "frescati,frescatihallen,frescati sport,stockholms universitet,gym,träning,padel,badminton,stockholm"],
+  ["crossfitnordic", "CrossFit Nordic", "health", "crossfitnordic.se", "cross fit nordic,crossfit,gym,gymkort,träning,workout,stockholm"],
+  ["kungligatennishallen", "Kungliga Tennishallen", "health", "kltk.se", "kungl tennishallen,kltk,tennishallen,tennis,tennisbana,padel,träning,stockholm"],
+  ["runnersstore", "Runners' Store", "fun", "runnersstore.se", "runners store,runner store,löparskor,löpning,running shoes,running,skor,stockholm"],
 ];
 
 export default fitness;

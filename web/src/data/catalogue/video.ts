@@ -34,7 +34,7 @@ const video: Entry[] = [
   ["fotmob", "FotMob", "subscriptions", "fotmob.com", "fot mob,fotmob pro,fotboll,livescore,resultat,sport,football,soccer,scores,sports"],
   ["ufcfightpass", "UFC Fight Pass", "subscriptions", "ufcfightpass.com", "ufc,fight pass,ultimate fighting,mma,kampsport,fighting,sport,streaming,sports,live"],
   ["nbaleaguepass", "NBA League Pass", "subscriptions", "nba.com", "nba,league pass,basket,basketball,sport,streaming,sports,live"],
-  ["nflgamepass", "NFL Game Pass", "subscriptions", "nfl.com", "nfl,game pass,super bowl,amerikansk fotboll,american football,sport,streaming,sports,live"],
+  ["nflgamepass", "NFL Game Pass", "subscriptions", "nfl.com", "nfl,super bowl,amerikansk fotboll,american football,sport,streaming,sports,live,nfl gamepass"],
   ["goodshort", "GoodShort", "subscriptions", "goodshort.com", "good short,goodreels,short drama,drama,dramaserie,kortserier,minidrama,serier,series,streaming,video"],
   ["netshort", "NetShort", "subscriptions", "netshort.com", "net short,short drama,drama,dramaserie,kortserier,minidrama,serier,series,streaming,video"],
   ["dramawave", "DramaWave", "subscriptions", "mydramawave.com", "drama wave,short drama,drama,dramaserie,kortserier,minidrama,serier,series,streaming,video"],

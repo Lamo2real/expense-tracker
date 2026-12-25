@@ -61,7 +61,8 @@ export function SendButton({ onSend, label, sentLabel, disabled, ownError }: Sen
   const sent = state === "sent";
   return (
     <>
-      <button type="button" class="btn btn-cta btn-full send" data-state={state} disabled={disabled && !sent}
+      {/* "submit", so that Enter in a form presses it too. */}
+      <button type="submit" class="btn btn-cta btn-full send" data-state={state} disabled={disabled && !sent}
         aria-busy={state === "busy"} aria-disabled={state === "busy" || sent} onClick={send}>
         <span class="send-face send-idle" aria-hidden={sent}>
           <span class="send-x"><span class="send-y"><Icon name="plane" size={22} /></span></span>

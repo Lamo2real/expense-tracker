@@ -30,7 +30,7 @@ export function Toasts() {
 
   useEffect(() => {
     if (!item || held) return;
-    const timer = setTimeout(() => { current.value = null; }, item.undo ? 8000 : 5000);
+    const timer = setTimeout(() => { current.value = null; }, item.undo ? 12_000 : 5000);
     return () => clearTimeout(timer);
   }, [item, held]);
 
@@ -38,7 +38,22 @@ export function Toasts() {
     current.value = null;
     setHeld(false);
     item?.undo?.();
+    // The button goes away, so the keyboard continues from the page.
+    if (box.current!.contains(document.activeElement)) document.querySelector("main")?.focus({ preventScroll: true });
   };
+
+  // Tab may need many steps to the button. In a text field the same keys undo the typing.
+  useEffect(() => {
+    if (!item?.undo) return;
+    const press = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "z" || !(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) return;
+      if ((event.target as Element).matches("input:not([type=radio], [type=checkbox]), textarea, select")) return;
+      event.preventDefault();
+      undo();
+    };
+    addEventListener("keydown", press);
+    return () => removeEventListener("keydown", press);
+  }, [item]);
 
   return (
     <>
@@ -47,7 +62,7 @@ export function Toasts() {
         onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)}
         onFocusIn={() => setHeld(true)} onFocusOut={() => setHeld(false)}>
         <span aria-hidden="true">{item?.message}</span>
-        {item?.undo && <button type="button" class="toast-undo" onClick={undo}>{t("undo")}</button>}
+        {item?.undo && <button type="button" class="toast-undo" aria-keyshortcuts="Control+Z Meta+Z" onClick={undo}>{t("undo")}</button>}
       </div>
     </>
   );

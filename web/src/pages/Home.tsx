@@ -18,7 +18,7 @@ const t = defineCopy({
   sv: {
     left: "Kvar i {month}",
     over: "För mycket i {month}",
-    spent: "Betalat i {month}",
+    cost: "Kostar i {month}",
     leftNote: "När alla kända kostnader är betalda.",
     overNote: "Kostnaderna är större än inkomsten.",
     ofIncome: "Inkomst",
@@ -49,7 +49,7 @@ const t = defineCopy({
   en: {
     left: "Left in {month}",
     over: "Too much in {month}",
-    spent: "Spent in {month}",
+    cost: "Costs in {month}",
     leftNote: "After all known costs are paid.",
     overNote: "Your costs are higher than your income.",
     ofIncome: "Income",
@@ -134,8 +134,8 @@ function Hero({ income, budgets, now, planned }: {
   const name = month(now.month, "name");
   const used = Math.max(0, now.total - planned);
   const left = income ? income - now.total : null;
-  const amount = money(left === null ? used : Math.abs(left));
-  const title = left === null ? "spent" : left < 0 ? "over" : "left";
+  const amount = money(left === null ? now.total : Math.abs(left));
+  const title = left === null ? "cost" : left < 0 ? "over" : "left";
 
   const limit = budgets.reduce((sum, [, l]) => sum + l, 0);
   const budgetSpent = budgets.reduce((sum, [c]) => sum + (now.by_category[c] ?? 0), 0);
@@ -158,7 +158,7 @@ function Hero({ income, budgets, now, planned }: {
         )}
         {(income || planned > 0) && (
           <dl class="home-facts">
-            {income && <Fact label={t("paid")} value={used} dot="used" />}
+            <Fact label={t("paid")} value={used} dot={income ? "used" : undefined} />
             {planned > 0 && <Fact label={t("toCome")} value={planned} dot={income ? "planned" : undefined} />}
             {income && <Fact label={t("ofIncome")} value={income} />}
           </dl>

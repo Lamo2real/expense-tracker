@@ -11,8 +11,8 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
 from webauthn.helpers import base64url_to_bytes, bytes_to_base64url
 
-from app import auth, mail
-from app.http import ApiError
+from app import auth, config, mail
+from app.http import ApiError, hash_token
 from app.store import USERS
 
 HOST = "kolla.test"
@@ -112,7 +112,7 @@ def ask_from(client, network, email=ANNA):
 def test_one_network_gets_few_mails_a_day(client, store):
     asked = []
     for n in range(31):
-        store.delete("RATE#code-ip#198.51.100.1", "RATE")  # an hour later
+        store.delete(f"RATE#{hash_token('code-ip#198.51.100.1')}", "RATE")  # an hour later
         asked.append(ask_from(client, 1, f"x{n}@example.com"))
     assert asked == [204] * 30 + [429]
 
@@ -134,18 +134,143 @@ def test_strangers_cannot_lock_someone_out(client, new_client, outbox, store):
 
 def test_the_last_three_codes_work_and_share_their_guesses(client, outbox, store):
     codes = [ask_code(client, outbox) for _ in range(4)]
-    kept = store.get(f"CODE#{ANNA}", "CODE")
-    assert not auth._use_code(ANNA, codes[0])
-    assert auth._use_code(ANNA, codes[1])
+    me = client.cookies["__Host-code"]
+    (kept,) = store.query(f"CODE#{ANNA}")
+    assert not auth._use_code(ANNA, codes[0], me)
+    assert auth._use_code(ANNA, codes[1], me)
 
     store.put(kept | {"attempts": 4})
-    auth._add_code(ANNA, "111111")
-    assert store.get(f"CODE#{ANNA}", "CODE")["attempts"] == 4
-    assert not auth._use_code(ANNA, "222222")
-    assert not auth._use_code(ANNA, "111111")
-    auth._add_code(ANNA, "333333")  # after too many guesses only the new code counts
-    assert not auth._use_code(ANNA, "111111")
-    assert auth._use_code(ANNA, "333333")
+    auth._add_code(ANNA, "111111", me)
+    assert store.query(f"CODE#{ANNA}")[0]["attempts"] == 4
+    assert not auth._use_code(ANNA, "222222", me)
+    assert not auth._use_code(ANNA, "111111", me)
+    auth._add_code(ANNA, "333333", me)  # after too many guesses only the new code counts
+    assert not auth._use_code(ANNA, "111111", me)
+    assert auth._use_code(ANNA, "333333", me)
+
+
+def test_a_code_works_only_in_the_browser_that_asked(client, new_client, outbox):
+    code = ask_code(client, outbox)
+    stranger = new_client()
+    ask_code(stranger, outbox)
+    for browser in (stranger, new_client()):
+        for _ in range(6):
+            assert browser.post("/api/auth/verify", {"email": ANNA, "code": code}).status == 400
+    answer = client.post("/api/auth/verify", {"email": ANNA, "code": code})
+    assert answer.status == 200
+    assert "__Host-code" not in client.cookies
+
+
+def test_one_ipv6_line_counts_as_one_network(client, outbox):
+    def ask(n, line="2001:db8:0:1"):
+        ip = {"x-app-ip": f"{line}{n:02x}::1"}
+        return client.post("/api/auth/code", {"email": f"x{n}@example.com"}, headers=ip).status
+
+    assert [ask(n) for n in range(21)] == [204] * 20 + [429]
+    assert ask(22, "2001:db8:0:2") == 204
+
+
+def test_strangers_cannot_use_up_the_mails_of_people_at_home(client, outbox, store, monkeypatch, capsys):
+    monkeypatch.setattr(auth, "MAX_MAILS_AWAY", 2)  # the first sign-in is one
+    add_user(store)
+    add_user(store, user_id="bo", email="bo@example.com")
+    sign_in(client, outbox)
+    outbox.clear()
+    assert ask_from(client, 1, "bo@example.com") == 204
+    assert "mail failed" not in capsys.readouterr().out
+    assert ask_from(client, 2, "bo@example.com") == 204
+    assert "mail failed: no away mails left today" in capsys.readouterr().out
+    ask_code(client, outbox)
+    assert [message["To"] for message in outbox] == ["bo@example.com", ANNA]
+
+
+def test_rate_limits_keep_no_address(client, store):
+    client.post("/api/auth/code", {"email": ANNA})
+    rates = [pk for pk, _ in store._items if pk.startswith("RATE#")]
+    assert rates and all(re.fullmatch(r"RATE#[0-9a-f]{64}", pk) for pk in rates)
+
+
+def test_many_calls_at_once_are_all_counted():
+    def call(_):
+        try:
+            auth._limit("x", 20, 60)
+        except ApiError:
+            return False
+        return True
+
+    with ThreadPoolExecutor(30) as pool:
+        assert sum(pool.map(call, range(30))) == 20
+
+
+def test_the_setting_decides_who_the_owner_is(client, new_client, outbox, store):
+    mail_settings = {"gmail_user": "sender@example.com", "gmail_password": "x"}
+    config.use(owner_email=ANNA, **mail_settings)  # a typing mistake
+    typo = new_client()
+    assert sign_in(typo, outbox).json["role"] == "owner"
+    first = sign_in(client, outbox, OWNER).json
+    assert first["role"] == "user"
+
+    config.use(owner_email=OWNER, **mail_settings)
+    again = sign_in(client, outbox, OWNER).json
+    assert (again["id"], again["role"]) == (first["id"], "owner")
+    assert client.get("/api/people").status == 200
+    assert typo.get("/api/people").status == 403
+
+
+@pytest.mark.parametrize(
+    "email", ["a..b@example.com", ".a@example.com", "a.@example.com", f"{'a' * 65}@b.se"]
+)
+def test_mistyped_addresses(client, email):
+    assert client.post("/api/auth/code", {"email": email}).json == {"error": "bad_email"}
+
+
+def test_first_dots_and_plus_are_fine(client, outbox):
+    ask_code(client, outbox, "a.b+c@mail.example.com")
+
+
+@pytest.mark.parametrize("password", ["unset", "l\u00f6senord"])
+def test_before_mail_is_set_up_the_answer_is_the_same(client, monkeypatch, capsys, password):
+    for user in ("unset", "sender", ""):
+        config.use(owner_email=OWNER, gmail_user=user, gmail_password=password)
+        assert client.post("/api/auth/code", {"email": ANNA}).status == 204
+        assert "mail failed: not configured" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("token", ["\ud800", "x" * 42, "x" * 43, {}, None])
+def test_odd_invite_tokens(client, token):
+    for path in ("peek", "accept"):
+        answer = client.post(f"/api/invite/{path}", {"token": token, "name": "A"})
+        assert (answer.status, answer.json) == (400, {"error": "invite_invalid"})
+
+
+def test_joining_wins_over_a_new_invite_at_the_same_moment(store):
+    person = add_user(store, "invited")
+    store.update("U#anna", "PROFILE", auth._ACTIVE)
+    with pytest.raises(ApiError, match="not_invited"):
+        auth.new_invite(store, person)
+    assert not store.get("U#anna", "PROFILE").get("invite")
+    assert not [pk for pk, _ in store._items if pk.startswith("INVITE#")]
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "\U0001f469\u200d\U0001f680 Mia",
+        "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645",
+        "\U0001fae9",
+        "\U0001f1f8\U0001f1ea",
+    ],
+)
+def test_names_from_every_keyboard(name):
+    assert auth._name(name) == name
+
+
+@pytest.mark.parametrize(
+    "name", ["\u200b", "\u2060 \u200d", "\u3164", "a\x00b", "a\u202eb", "a\u2066b", "\ud800", "\u0301"]
+)
+def test_names_that_show_nothing_or_turn_text(name):
+    with pytest.raises(ApiError, match="bad_name"):
+        auth._name(name)
 
 
 def test_a_link_to_a_profile_with_another_email_gives_no_session(client, outbox, store):
@@ -171,7 +296,8 @@ def test_code_works_once_and_not_after_five_wrong_guesses(client, outbox, store)
 def test_old_code_is_dead(client, outbox, store):
     add_user(store)
     code = ask_code(client, outbox)
-    store.update(f"CODE#{ANNA}", "CODE", {"ttl": int(time.time()) - 1})
+    (item,) = store.query(f"CODE#{ANNA}")
+    store.update(item["pk"], item["sk"], {"ttl": int(time.time()) - 1})
     assert client.post("/api/auth/verify", {"email": ANNA, "code": code}).status == 400
 
 
@@ -361,6 +487,40 @@ def test_sign_out_everywhere_ends_sessions_and_passkeys(client, device, new_clie
     assert other.post("/api/auth/passkey/verify", answer).status == 400
     assert store.query("U#anna", "KEY#") == []
     assert store.get("U#anna", "PROFILE")["has_passkey"] is False
+
+
+def test_a_passkey_added_while_signing_out_everywhere_is_dead(client, outbox, store, monkeypatch):
+    add_user(store)
+    sign_in(client, outbox)
+    answer = Authenticator().create(client.post("/api/passkey/options").json)
+    real = store.put
+
+    def put(item, **options):
+        if item["pk"].startswith("CRED#"):
+            auth.revoke_sessions(store, "anna")
+            auth.delete_passkeys(store, "anna")
+        return real(item, **options)
+
+    monkeypatch.setattr(store, "put", put)
+    assert client.post("/api/passkey/verify", answer).status == 401
+    assert store.query("U#anna", "KEY#") == []
+    assert not [pk for pk, _ in store._items if pk.startswith("CRED#")]
+
+
+def test_passkeys_have_a_limit_also_when_saved(client, outbox, store, monkeypatch):
+    add_user(store)
+    sign_in(client, outbox)
+    options = [client.post("/api/passkey/options").json for _ in range(3)]
+    monkeypatch.setattr(auth, "MAX_PASSKEYS", 2)
+    monkeypatch.setattr(auth, "MAX_MAILS_PASSKEY", 1)
+    outbox.clear()
+    seen = []
+    for n, option in enumerate(options):
+        device = Authenticator()
+        device.id = f"credential-{n}".encode()
+        seen.append(client.post("/api/passkey/verify", device.create(option)).status)
+    assert seen == [200, 200, 400]
+    assert len(outbox) == 1  # all people together have a daily share
 
 
 def test_nobody_can_claim_or_delete_someone_elses_passkey(device, new_client, outbox, store):

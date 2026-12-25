@@ -5,6 +5,7 @@ def change(req): return {...}            # dict, None (204) or Response
 """
 
 import base64
+import gzip
 import hashlib
 import json
 import re
@@ -20,6 +21,7 @@ from app.store import db
 
 SESSION_SECONDS = 90 * 86400
 MAX_BODY = 64 * 1024
+COMPRESS_FROM = 1024  # bytes; less is not worth the work
 
 
 class ApiError(Exception):
@@ -92,7 +94,7 @@ def handle(event: dict[str, Any]) -> dict[str, Any]:
         response = Response({"error": "server_error"}, 500)
     log |= {"status": response.status, "ms": round((time.perf_counter() - started) * 1000, 1)}
     print(json.dumps(log, separators=(",", ":")), flush=True)
-    return _answer(response)
+    return _answer(response, event.get("headers") or {})
 
 
 def _dispatch(event: dict[str, Any], method: str, log: dict[str, Any]) -> Response:
@@ -148,7 +150,7 @@ def _body(event: dict[str, Any]) -> dict[str, Any]:
     return data
 
 
-def _answer(response: Response) -> dict[str, Any]:
+def _answer(response: Response, asked: dict[str, str]) -> dict[str, Any]:
     answer: dict[str, Any] = {
         "statusCode": response.status,
         "headers": {"cache-control": "no-store"} | response.headers,
@@ -159,7 +161,14 @@ def _answer(response: Response) -> dict[str, Any]:
         answer["isBase64Encoded"] = True
     elif response.body is not None:
         answer["headers"]["content-type"] = "application/json"
-        answer["body"] = json.dumps(response.body, separators=(",", ":"), ensure_ascii=False)
+        text = json.dumps(response.body, separators=(",", ":"), ensure_ascii=False)
+        data = text.encode()
+        if len(data) >= COMPRESS_FROM and "gzip" in asked.get("accept-encoding", ""):
+            answer["headers"] |= {"content-encoding": "gzip", "vary": "accept-encoding"}
+            answer["body"] = base64.b64encode(gzip.compress(data, 6, mtime=0)).decode()
+            answer["isBase64Encoded"] = True
+        else:
+            answer["body"] = text
     return answer
 
 
@@ -182,19 +191,19 @@ def start_session(user_id: str) -> str:
             "ttl": int(time.time()) + SESSION_SECONDS,
         }
     )
-    return _cookie(token, SESSION_SECONDS)
+    return cookie("session", token, SESSION_SECONDS)
 
 
 def end_session(req: Request) -> str:
     """Delete the current session, if any, and return the cookie that clears it in the browser."""
-    if token := req.cookies.get(_cookie_name()):
+    if token := req.cookies.get(cookie_name("session")):
         db.delete(f"S#{hash_token(token)}", "SESSION")
-    return _cookie("", 0)
+    return cookie("session", "", 0)
 
 
 def _load_session(req: Request) -> str | None:
     """Set req.user, or raise 401. Returns a fresh cookie when the session was extended (once a day)."""
-    token = req.cookies.get(_cookie_name())
+    token = req.cookies.get(cookie_name("session"))
     session = db.get(f"S#{hash_token(token)}", "SESSION") if token else None
     user = db.get(f"U#{session['user_id']}", "PROFILE") if session else None
     # sessions_from (epoch seconds) is set when a user is disabled, so old sessions stay dead if re-enabled.
@@ -205,13 +214,13 @@ def _load_session(req: Request) -> str | None:
     if expires - session["ttl"] < 86400:
         return None
     db.update(session["pk"], "SESSION", {"ttl": expires})
-    return _cookie(token, SESSION_SECONDS)
+    return cookie("session", token, SESSION_SECONDS)
 
 
-def _cookie_name() -> str:
-    return "session" if config.DEV else "__Host-session"
+def cookie_name(name: str) -> str:
+    return name if config.DEV else f"__Host-{name}"
 
 
-def _cookie(value: str, max_age: int) -> str:
+def cookie(name: str, value: str, max_age: int) -> str:
     secure = "" if config.DEV else "; Secure"
-    return f"{_cookie_name()}={value}; Path=/; Max-Age={max_age}; HttpOnly; SameSite=Strict{secure}"
+    return f"{cookie_name(name)}={value}; Path=/; Max-Age={max_age}; HttpOnly; SameSite=Strict{secure}"

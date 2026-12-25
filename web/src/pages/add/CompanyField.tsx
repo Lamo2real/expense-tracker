@@ -1,10 +1,11 @@
-import { useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { rememberBrand, searchServices, serviceById, type Service } from "../../data/services";
 import { categoryName } from "../../lib/format";
 import { defineCopy } from "../../lib/i18n";
 import type { Category } from "../../lib/types";
 import { Field, ServiceLogo, TextInput } from "../../ui";
-import { groupCompanies, serviceFor, useCompanies } from "./companies";
+import { groupCompanies, nameWith, serviceFor, useCompanies } from "./companies";
+import { HitCount } from "./HitCount";
 import "./companies.css";
 
 const POPULAR = 12; // before anything is typed
@@ -37,24 +38,32 @@ export function CompanyField({ label, hint, error, autofocus, name, service, kin
   });
   const chosen = serviceById(service);
   const typed = suggest && !chosen ? name.trim() : "";
-  const { found, live } = useCompanies(typed, kinds);
+  const { found, live, waiting } = useCompanies(typed, kinds);
 
   const press = (s: Service) => {
-    if (s.id === service) return onChange("", null);
-    onChange(s.name, s.id);
+    onChange(nameWith(name, s), s.id);
     onPick?.(s);
   };
   const chips = (list: Service[]) => <Chips companies={list} chosen={service} onPress={press} />;
   const groups = typed ? groupCompanies(found) : [];
+  const hits = groups.reduce((sum, g) => sum + g.companies.length, live.length);
   const common = suggest && popular && !chosen && !typed
     ? searchServices("", kinds).filter((s) => kinds.includes(s.category)).slice(0, POPULAR) : [];
 
+  // On a phone the keyboard leaves little room, so the field moves up and its companies show below it.
+  const root = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const typing = root.current!.contains(document.activeElement);
+    if (name && typing && matchMedia("(max-width: 899.98px)").matches) root.current!.scrollIntoView({ block: "start" });
+  }, [name, found, live]);
+
   return (
-    <div class="add-company">
+    <div class="add-company" ref={root}>
       <Field label={label} hint={hint} error={error}>
         <TextInput value={name} onInput={(next) => onChange(next, serviceFor(next, service, kinds))} maxLength={60}
-          autocomplete="off" autofocus={autofocus} />
+          autocomplete="off" autocorrect="off" autofocus={autofocus} />
       </Field>
+      <HitCount count={typed && !waiting ? hits : null} />
       {suggest && chosen && chips([chosen])}
       {(groups.length > 0 || live.length > 0) && (
         <div class="companies-found">

@@ -1,22 +1,37 @@
 #!/usr/bin/env bash
-# Asks for the three settings and stores them encrypted in AWS. Nothing is shown, logged or put on a command line.
+# Asks for the three settings and stores them encrypted in AWS. Nothing is logged or put on a command line.
 set -euo pipefail
 
+atom="[A-Za-z0-9!#\$%&'*+/=?^_\`{|}~-]+"
+email="^$atom(\.$atom)*@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+\$" # as in backend/app/auth.py, which also limits the length
+password='^[A-Za-z]{16}$'
+
+# Usage: ask <parameter> <question> <pattern> <what is wrong> <how to read>
 ask() {
   local value
-  read -rsp "$2: " value
-  echo
-  value=${value//[[:space:]]/} # Google shows app passwords with spaces
-  if [[ -z $value ]]; then
-    echo "  skipped, nothing changed"
-    return
-  fi
+  while true; do
+    read "$5" -rp "$2: " value
+    [[ $5 != -s ]] || echo
+    value=${value//[[:space:]]/} # Google shows app passwords with spaces
+    if [[ -z $value ]]; then
+      echo "  skipped, nothing changed"
+      return
+    fi
+    if [[ $value =~ $3 ]]; then break; fi
+    echo "  $4 Try again."
+  done
   printf '%s' "$value" | aws ssm put-parameter --region eu-north-1 --name "$1" --type SecureString --overwrite \
     --value file:///dev/stdin >/dev/null
   echo "  saved"
 }
 
-echo "Typing is hidden. Press Enter to keep the current value."
-ask /kolla/owner-email "Owner's email (the person who manages people)"
-ask /kolla/gmail-user "Gmail address that sends the mail"
-ask /kolla/gmail-password "Gmail app password (16 letters)"
+# Without this, the wrong AWS account would get new parameters that nothing reads. The error of an expired login stays visible.
+if ! aws ssm get-parameter --region eu-north-1 --name /kolla/owner-email --query Parameter.Name --output text >/dev/null; then
+  echo "Could not read /kolla/owner-email in this AWS account. Deploy first, or choose the right account with AWS_PROFILE." >&2
+  exit 1
+fi
+
+echo "Press Enter to keep the current value. The password is hidden while you type."
+ask /kolla/owner-email "Owner's email (the person who manages people)" "$email" "That is not an email address." -e
+ask /kolla/gmail-user "Gmail address that sends the mail" "$email" "That is not an email address." -e
+ask /kolla/gmail-password "Gmail app password (16 letters)" "$password" "An app password is exactly 16 letters." -s

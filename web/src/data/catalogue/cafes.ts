@@ -2,16 +2,16 @@ import type { Entry } from "../services";
 
 /** Coffee, bakeries, sweets, ice cream, bubble tea, drinks, snus, vapes, bars and Systembolaget in Sweden. Most used first. */
 const cafes: Entry[] = [
-  ["espressohouse", "Espresso House", "food", "espressohouse.com", "espresso haus,expresso house,espressohause,esspresso house,espresso,eh,coffee card,chai latte,frapino,kafé,cafe,café,kaffe,coffee,latte,cappuccino,islatte,iskaffe,iced coffee,fika,kanelbulle,bulle,bakelse,macka,smörgås,sandwich,te,tea,varm choklad"],
-  ["systembolaget", "Systembolaget", "food", "systembolaget.se", "systemet,cystem,cystemet,bolaget,systembolag,system bolaget,systmbolaget,monopolet,spritbutik,liquor store,öl,beer,bira,bärs,lager,folköl,starköl,alkohol,alcohol,bryggeri,brewery,vin,wine,rödvin,vitt vin,bubbel,champagne,mousserande,sprit,spirits,liquor,drinkar,cocktail,drinks,cider,alkoläsk,dryck,drink"],
+  ["espressohouse", "Espresso House", "food", "espressohouse.com", "espresso haus,expresso house,espressohause,esspresso house,espresso,eh,coffee card,chai latte,frapino,kafé,cafe,café,kaffe,coffee,latte,cappuccino,islatte,iskaffe,iced coffee,fika,kanelbulle,bulle,bakelse,macka,smörgås,sandwich,te,tea,varm choklad,fikabröd,pluggkaffe"],
+  ["systembolaget", "Systembolaget", "food", "systembolaget.se", "systemet,cystem,cystemet,bolaget,systembolag,system bolaget,systmbolaget,monopolet,spritbutik,liquor store,öl,beer,bira,bärs,lager,folköl,starköl,alkohol,alcohol,bryggeri,brewery,vin,wine,rödvin,vitt vin,bubbel,champagne,mousserande,sprit,spirits,liquor,drinkar,cocktail,drinks,cider,alkoläsk,dryck,drink,midsommar"],
   ["redbull", "Red Bull", "food", "redbull.com", "redbul,red bul,rebull,tjur,sugarfree,energidryck,energy drink,energidrink,koffein,caffeine,sockerfri,sugar free,pwo,dryck,drink,burk"],
   ["nocco", "NOCCO", "food", "nocco.com", "noco,nocko,no carbs company,bcaa,funktionsdryck,energidryck,energy drink,energidrink,koffein,caffeine,sockerfri,sugar free,pwo,dryck,drink,burk"],
   ["cocacola", "Coca-Cola", "food", "coca-cola.com", "coca cola,coka cola,cocacola zero,coca cola zero,cola zero,coke,coke zero,cola light,cola,cocis,läsk,soda,soft drink,kolsyrad,dryck,drink,burk"],
-  ["waynescoffee", "Wayne's Coffee", "food", "waynescoffee.se", "waynes,wayne,wanes coffee,waynes cofee,wains coffee,kafé,cafe,café,kaffe,coffee,latte,cappuccino,espresso,islatte,iskaffe,iced coffee,fika,kanelbulle,bulle,bakelse,macka,smörgås,sandwich,te,tea,varm choklad"],
+  ["waynescoffee", "Wayne's Coffee", "food", "waynescoffee.se", "waynes,wayne,wanes coffee,waynes cofee,wains coffee,kafé,cafe,café,kaffe,coffee,latte,cappuccino,espresso,islatte,iskaffe,iced coffee,fika,kanelbulle,bulle,bakelse,macka,smörgås,sandwich,te,tea,varm choklad,fikabröd,pluggkaffe"],
   ["joeandthejuice", "JOE & THE JUICE", "food", "joejuice.com", "joe and the juice,joe the juice,joe juice,joes juice,joe och juice,tunacado,avokado,juice,smoothie,smoothies,juicebar,råsaft,shot,shake,fresh juice,kafé,cafe,café,kaffe,coffee,latte,cappuccino,espresso,islatte,iskaffe,iced coffee,fika,macka,smörgås,sandwich,te,tea,varm choklad"],
   ["zyn", "ZYN", "other", "zyn.com", "zinn,zynn,zyn snus,zyn cool mint,snus,vitt snus,vit snus,white snus,nikotin,nicotine,nikotinpåsar,nicotine pouches,portionssnus,prilla,dosa,tobak,tobacco"],
   ["velo", "VELO", "other", "velo.com", "vello,velo snus,velo freeze,lyft,epok,snus,vitt snus,vit snus,white snus,nikotin,nicotine,nikotinpåsar,nicotine pouches,portionssnus,prilla,dosa,tobak,tobacco"],
-  ["snusbolaget", "Snusbolaget", "other", "snusbolaget.se", "snusbolag,snus bolaget,snuss bolaget,köpa snus,snusbutik,snus,vitt snus,vit snus,white snus,nikotin,nicotine,nikotinpåsar,nicotine pouches,portionssnus,prilla,dosa,tobak,tobacco"],
+  ["snusbolaget", "Snusbolaget", "other", "snusbolaget.se", "snusbolag,snus bolaget,snuss bolaget,köpa snus,snusbutik,snus,vitt snus,vit snus,white snus,nikotin,nicotine,nikotinpåsar,nicotine pouches,portionssnus,prilla,dosa,tobak,tobacco,snusare"],
   ["monsterenergy", "Monster Energy", "food", "monsterenergy.com", "monster,monster ultra,monster drink,moster energy,white monster,energidryck,energy drink,energidrink,koffein,caffeine,sockerfri,sugar free,pwo,dryck,drink,burk"],
   ["celsius", "CELSIUS", "food", "celsius.com", "celcius,selsius,celsius drink,energidryck,energy drink,energidrink,koffein,caffeine,sockerfri,sugar free,pwo,dryck,drink,burk"],
   ["starbucks", "Starbucks", "food", "starbucks.se", "starbuck,starbuks,starbux,sturbucks,frappuccino,pumpkin spice latte,kafé,cafe,café,kaffe,coffee,latte,cappuccino,espresso,islatte,iskaffe,iced coffee,fika,kanelbulle,bulle,bakelse,macka,smörgås,sandwich,te,tea,varm choklad"],
@@ -54,7 +54,7 @@ const cafes: Entry[] = [
   ["drpepper", "Dr Pepper", "food", "drpepper.com", "doctor pepper,dr peper,drpeper,läsk,soda,soft drink,kolsyrad,dryck,drink,burk"],
   ["sevenup", "7UP", "food", "7up.com", "seven up,7 up,sju upp,citronläsk,läsk,soda,soft drink,kolsyrad,dryck,drink,burk"],
   ["trocadero", "Trocadero", "food", "trocadero.nu", "trokadero,troca,norrländsk läsk,äppelläsk,läsk,soda,soft drink,kolsyrad,dryck,drink,burk"],
-  ["loka", "Loka", "food", "loka.se", "loka crush,loka likes,vatten,mineralvatten,bubbelvatten,kolsyrat vatten,sparkling water,water,dryck,drink"],
+  ["loka", "Loka", "food", "loka.nu", "loka crush,loka likes,vatten,mineralvatten,bubbelvatten,kolsyrat vatten,sparkling water,water,dryck,drink"],
   ["ramlosa", "Ramlösa", "food", "ramlosa.se", "ramlosa,ramlössa,vatten,mineralvatten,bubbelvatten,kolsyrat vatten,sparkling water,water,dryck,drink"],
   ["funlight", "FUN Light", "food", "funlight.se", "fun lite,fun saft,saft,squash,läsk,soda,soft drink,dryck,drink"],
   ["innocent", "innocent", "food", "innocentdrinks.se", "inocent,innocent smoothie,juice,smoothie,smoothies,juicebar,råsaft,shot,shake,fresh juice"],
@@ -107,7 +107,7 @@ const cafes: Entry[] = [
   ["extratuggummi", "Extra", "food", "extragum.com", "extra tuggummi,extra gum,wrigleys,wrigley,tuggummi,gum,chewing gum,halstablett,mint,mints,godis,candy"],
   ["stimorol", "Stimorol", "food", "stimorol.se", "stimerol,stimoroll,tuggummi,gum,chewing gum,halstablett,mint,mints,godis,candy"],
   ["mentos", "Mentos", "food", "mentos.com", "mentoss,mento,tuggummi,gum,chewing gum,halstablett,mint,mints,godis,candy"],
-  ["tictac", "Tic Tac", "food", "tictac.com", "tictac,tic tak,tick tack,tuggummi,gum,chewing gum,halstablett,mint,mints,godis,candy"],
+  ["tictac", "Tic Tac", "food", "tictac.com/us/en", "tictac,tic tak,tick tack,tuggummi,gum,chewing gum,halstablett,mint,mints,godis,candy"],
   ["sweeats", "Sweeats", "food", "sweeats.se", "sweets online,sweats godis,swedish candy,godis,godisbutik,candy,candy store,sweets,lösgodis,lördagsgodis,pick and mix,plockgodis,smågodis,snask,choklad,snacks"],
   ["candyworld", "Candy World", "food", "candyworld.se", "candyworld,kandy world,amerikanskt godis,american candy,godis,godisbutik,candy,candy store,sweets,lösgodis,lördagsgodis,pick and mix,plockgodis,smågodis,snask,choklad,snacks"],
   ["tastyamerica", "Tasty America", "food", "tastyamerica.se", "tastyamerica,amerikanskt godis,american candy,amerikansk läsk,godis,godisbutik,candy,candy store,sweets,lösgodis,lördagsgodis,pick and mix,plockgodis,smågodis,snask,choklad,snacks"],
@@ -353,6 +353,7 @@ const cafes: Entry[] = [
   ["lotusbiscoff", "Lotus Biscoff", "food", "lotusbiscoff.com", "biscoff,bisscoff,lotus kex,lotus kakor,lotus bakeries,biscoff spread,speculoos,kex,kakor,kaka,cookies,biscuits,karamellkaka"],
   ["sanpellegrino", "San Pellegrino", "food", "sanpellegrino.com", "s.pellegrino,s pellegrino,pellegrino,sanpellegrino,san pelegrino,aranciata,limonata,mineralvatten,mineral water,bubbelvatten,sparkling water,kolsyrat vatten,läsk,dryck"],
   ["nyakers", "Nyåkers", "food", "nyakers.com", "nyåkers pepparkakor,nyakers,nyåker,pepparkaka,pepparkakor,ginger snaps,gingerbread,kakor,cookies,kex,jul,christmas,fika"],
+  ["snusdirect", "SnusDirect", "food", "snusdirect.com", "snusdirekt,snus direkt,snus direct,snus,vitt snus,nikotinpåsar,snusbutik,nicotine pouches"],
 ];
 
 export default cafes;

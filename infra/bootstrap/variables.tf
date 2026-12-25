@@ -16,3 +16,20 @@ variable "github_subject" {
     error_message = "The subject must name one repository and the main branch, without wildcards."
   }
 }
+
+# The ids do not exist before the first deploy. After it, narrow the role to them, here and in every later apply:
+# terraform -chdir=infra/bootstrap apply -var "cloudfront_parts=$(terraform -chdir=infra/app output -json cloudfront_parts)"
+# To let a deploy replace one of these parts, apply without it first.
+variable "cloudfront_parts" {
+  description = "What the deploy role may change in CloudFront. The default covers every project in the account."
+  type        = list(string)
+  default     = ["distribution/*", "origin-access-control/*", "origin-request-policy/*", "response-headers-policy/*"]
+
+  validation {
+    condition = alltrue([
+      for kind in ["distribution", "origin-access-control", "origin-request-policy", "response-headers-policy"] :
+      anytrue([for part in var.cloudfront_parts : can(regex("^${kind}/([A-Za-z0-9-]+|[*])$", part))])
+    ])
+    error_message = "Name at least one part of each kind, as in the cloudfront_parts output of infra/app."
+  }
+}

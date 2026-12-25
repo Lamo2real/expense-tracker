@@ -1,16 +1,23 @@
+import { signal } from "@preact/signals";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Loan, Purchase, Recurring } from "../lib/types";
-import { Icon, Sheet } from "../ui";
+import { Button, Icon, Sheet, Skeleton } from "../ui";
 import { t } from "./add/copy";
-import { LoanForm } from "./add/LoanForm";
 import { kindOf, type AddKind } from "./add/logic";
 import { addOpen } from "./add/open";
-import { BillPicker, KindPicker, ServicePicker, type Picked } from "./add/Pickers";
-import { PurchaseForm } from "./add/PurchaseForm";
-import { RecurringForm } from "./add/RecurringForm";
+import { BillPicker, KindPicker, type Picked } from "./add/Pickers";
 import "./AddSheet.css";
 
 export { addOpen };
+
+type Steps = typeof import("./add/steps");
+const steps = signal<Steps | "failed" | null>(null);
+
+function loadSteps() {
+  steps.value = null;
+  import("./add/steps").then((loaded) => { steps.value = loaded; }, () => { steps.value = "failed"; });
+}
+loadSteps(); // at once, but the first screen does not wait for it
 
 /** The one place to add or change anything. Mounted once in the shell. */
 export function AddSheet() {
@@ -34,14 +41,17 @@ export function AddSheet() {
   const recurring = kind === "subscription" || kind === "bill";
   const back = () => (picked ? setPicked(null) : setKind(undefined));
 
+  const ready = steps.value;
   let content;
-  if (edit) content = <EditForm item={edit} />;
-  else if (!kind) content = <KindPicker onPick={setKind} />;
-  else if (kind === "loan") content = <LoanForm />;
-  else if (kind === "purchase") content = <PurchaseForm />;
-  else if (picked) content = <RecurringForm picked={picked} />;
-  else if (kind === "bill") content = <BillPicker onPick={setPicked} />;
-  else content = <ServicePicker onPick={setPicked} />;
+  if (!edit && !kind) content = <KindPicker onPick={setKind} />;
+  else if (!edit && kind === "bill" && !picked) content = <BillPicker onPick={setPicked} />;
+  else if (ready === "failed") content = <StepsFailed />;
+  else if (!ready) content = <Skeleton height="320px" />;
+  else if (edit) content = <EditForm item={edit} steps={ready} />;
+  else if (kind === "loan") content = <ready.LoanForm />;
+  else if (kind === "purchase") content = <ready.PurchaseForm />;
+  else if (picked) content = <ready.RecurringForm picked={picked} />;
+  else content = <ready.ServicePicker onPick={setPicked} />;
 
   const title = edit ? t("editTitle", { name: edit.name }) : kind ? t(kind) : t("pickTitle");
   const step = `${visit}-${kind}-${recurring && picked !== null}`;
@@ -65,10 +75,19 @@ export function AddSheet() {
   );
 }
 
-function EditForm({ item }: { item: Recurring | Loan | Purchase }) {
+function EditForm({ item, steps: { LoanForm, PurchaseForm, RecurringForm } }: { item: Recurring | Loan | Purchase; steps: Steps }) {
   switch (kindOf(item)) {
     case "loan": return <LoanForm edit={item as Loan} />;
     case "purchase": return <PurchaseForm edit={item as Purchase} />;
     default: return <RecurringForm picked={item as Recurring} edit={item as Recurring} />;
   }
+}
+
+function StepsFailed() {
+  return (
+    <>
+      <p class="add-error" role="alert">{t("offline")}</p>
+      <Button onClick={loadSteps}>{t("retry")}</Button>
+    </>
+  );
 }

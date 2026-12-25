@@ -40,6 +40,19 @@ def test_nothing_is_paid_in_a_pause():
     assert paid_in(2026, cost) == ["2026-01", "2026-02", "2026-03", "2026-12"]
 
 
+def test_extra_repayments_are_told_apart():
+    loan = {"principal": 1000, "start": "2026-01-01", "method": "straight", "months": 10, "payment": None}
+    loan |= {"rates": [{"from": "2026-01", "bp": 0}], "extras": [{"month": "2026-02", "amount": 300}]}
+    loan["extras"].append({"month": "2026-03", "amount": 5000})  # more than what is left
+    months = overview(2026, "2026-06", [], [loan], [])["months"][:4]
+    assert [(m["fixed"], m.get("extra")) for m in months] == [
+        (100, None),
+        (400, 300),
+        (500, 500),
+        (0, None),
+    ]
+
+
 def test_adds_up_recurring_loans_and_purchases(monkeypatch):
     rows = [{"month": "2025-12", "payment": 999}, {"month": "2026-01", "payment": 500}]
     monkeypatch.setattr("app.loans.schedule", lambda loan: rows)

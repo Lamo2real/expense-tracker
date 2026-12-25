@@ -51,6 +51,32 @@ resource "aws_cloudwatch_metric_alarm" "api" {
   ok_actions          = [aws_sns_topic.alarms.arn]
 }
 
+# The API answers the same whether a mail was sent or not, so that nobody learns who has an account. This tells us instead.
+resource "aws_cloudwatch_log_metric_filter" "mail" {
+  name           = "kolla-mail-failed"
+  log_group_name = aws_cloudwatch_log_group.api.name
+  pattern        = "?\"mail failed\" ?\"invite failed\""
+
+  metric_transformation {
+    namespace = "Kolla"
+    name      = "MailFailed"
+    value     = "1"
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "mail" {
+  alarm_name          = "kolla-mail-failed"
+  namespace           = aws_cloudwatch_log_metric_filter.mail.metric_transformation[0].namespace
+  metric_name         = aws_cloudwatch_log_metric_filter.mail.metric_transformation[0].name
+  statistic           = "Sum"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  threshold           = 1
+  period              = 300
+  evaluation_periods  = 1
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+}
+
 resource "aws_budgets_budget" "monthly" {
   count = var.monthly_budget_usd > 0 ? 1 : 0
 

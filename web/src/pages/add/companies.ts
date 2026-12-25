@@ -1,36 +1,65 @@
-import { useEffect, useMemo, useState } from "preact/hooks";
-import { compact, countGoodHits, searchBrands, searchServices, serviceById, type Service } from "../../data/services";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { compact, findServices, searchBrands, searchServices, serviceById, serviceNamed, type Service } from "../../data/services";
 import type { Category } from "../../lib/types";
 
 const FEW = 5; // with fewer good hits than this in the catalogue, ask the live search too
 const WAIT_MS = 350;
 
+interface Hits { q: string; found: Service[]; good: number }
+
+/** Also for a name of several words that nobody in the catalogue has: "Sushi House" finds many who sell sushi, but not that one. */
+export const shouldAskLive = ({ q, good }: Hits) => good < FEW || (/\s/.test(q) && !serviceNamed(q));
+
 /**
- * Hits from the catalogue at once. When they are few, more companies follow in `live`,
- * to be shown below them. Only one with exactly the name that was typed goes first in `found`.
+ * Hits from the catalogue, a moment after each letter. Until they come the last ones stay, or the companies whose name
+ * begins so, and `waiting` is true. When they are few, more companies follow in `live`, to be shown below them.
+ * Only one with exactly the name that was typed goes first in `found`.
  */
-export function useCompanies(query: string, kinds: Category[]): { found: Service[]; live: Service[] } {
+export function useCompanies(query: string, kinds: Category[]): { found: Service[]; live: Service[]; waiting: boolean } {
   const q = query.trim();
-  const found = useMemo(() => searchServices(q, kinds), [q, kinds.join()]);
+  const kindsKey = kinds.join();
+  const all = useMemo(() => searchServices("", kinds), [kindsKey]);
+  const [hits, setHits] = useState<Hits | null>(null);
   const [live, setLive] = useState<Service[]>([]);
-  const ask = useMemo(() => q !== "" && countGoodHits(q) < FEW, [q]);
+  const turn = useRef(Promise.resolve());
+  const waiting = q !== "" && hits?.q !== q;
 
   useEffect(() => {
-    if (!ask) return setLive([]);
+    if (!q) return setHits(null);
+    let current = true;
+    // One search at a time, so that only the newest text is searched when typing is faster than the answers.
+    turn.current = turn.current.then(async () => {
+      if (!current) return;
+      const answer = await findServices(q, kinds);
+      if (current) setHits({ q, ...answer });
+    });
+    return () => {
+      current = false;
+    };
+  }, [q, kindsKey]);
+
+  useEffect(() => {
+    if (!q) return setLive([]);
+    // While the next letter is on its way, companies that still fit stay where they are.
+    setLive((before) => before.filter((s) => compact(s.name).includes(compact(q))));
+    if (hits?.q !== q) return;
+    if (!shouldAskLive(hits)) return setLive([]);
     let current = true;
     const timer = setTimeout(async () => {
       const brands = await searchBrands(q);
       if (current) setLive(brands);
     }, WAIT_MS);
-    // While the next letter is on its way, companies that still fit stay where they are.
-    setLive((before) => before.filter((s) => compact(s.name).includes(compact(q))));
     return () => {
       current = false;
       clearTimeout(timer);
     };
-  }, [q, ask]);
+  }, [q, hits]);
 
-  return useMemo(() => joinLive(q, found, ask ? live : []), [q, found, ask, live]);
+  return useMemo(() => {
+    if (!q) return { found: all, live: [], waiting };
+    const found = hits?.found ?? all.filter((s) => s.name.toLowerCase().startsWith(q.toLowerCase()));
+    return { ...joinLive(q, found, live), waiting };
+  }, [q, all, hits, live, waiting]);
 }
 
 /** Puts a live company before the catalogue when only it has exactly the typed name. */
@@ -59,10 +88,19 @@ export function groupCompanies(found: Service[]): Group[] {
 }
 
 /** The company a typed name means, when it is exactly its name or another way to write it. */
-export function companyNamed(name: string, kinds: Category[]): Service | undefined {
-  const wanted = compact(name);
-  if (!wanted) return undefined;
-  return searchServices(name, kinds).find((s) => [s.name, ...s.aliases].some((other) => compact(other) === wanted));
+export const companyNamed = serviceNamed;
+
+/** The name after choosing a company: its own, unless the person already wrote more, as in "Netflix mamma". */
+export function nameWith(name: string, company: Service): string {
+  const [typed, own] = [compact(name), compact(company.name)];
+  return typed !== own && typed.includes(own) ? name : company.name;
+}
+
+/** The name to save: "ica" with ICA's logo becomes "ICA". Anything else the person wrote is left alone. */
+export function savedName(name: string, service: string | null): string {
+  const company = serviceById(service);
+  const same = company && (compact(name) === compact(company.name) || companyNamed(name, [company.category]) === company);
+  return same ? company.name : name;
 }
 
 /** Keeps the logo while the name still says the company: "Netflix" to "Netflix mamma". */

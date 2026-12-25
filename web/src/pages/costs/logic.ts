@@ -1,5 +1,6 @@
 import { shiftMonth } from "../../lib/date";
 import type { Loan, LoanRow, Purchase, Recurring } from "../../lib/types";
+import { withoutExtra } from "../add/logic";
 
 export type Filter = "all" | "subscription" | "bill" | "loan" | "purchase";
 export type Cost =
@@ -39,10 +40,13 @@ export function isOver(c: FixedCost, month: string): boolean {
   return c.item.end !== null && c.item.end.slice(0, 7) < month;
 }
 
-/** What a cost takes from a normal month: a yearly bill counts as a twelfth. */
+/** What a cost takes from a normal month: a yearly bill counts as a twelfth, and an extra loan repayment not at all. */
 export function monthlyShare(c: FixedCost, month: string): number {
   if (isOver(c, month) || c.item.start.slice(0, 7) > month) return 0;
-  if (c.kind === "loan") return c.item.summary.this_month?.payment ?? 0;
+  if (c.kind === "loan") {
+    const row = c.item.summary.this_month;
+    return row ? withoutExtra(row, c.item.extras).payment : 0;
+  }
   const { amount, every } = termsAt(c.item, month);
   return Math.round(amount / every);
 }
@@ -102,6 +106,32 @@ export function purchasesByMonth(purchases: Purchase[]): Group<Purchase>[] {
     groups.set(key, group);
   }
   return [...groups.values()];
+}
+
+/**
+ * What to compare to show how the interest moves. Two whole years, or when the loan did not run all of this year:
+ * this payment and the one a year later. Null when the loan ends before that.
+ */
+export function interestAhead(loan: Loan, rows: LoanRow[], month: string) {
+  const { this_year_interest, next_year_interest } = loan.summary;
+  const year = month.slice(0, 4);
+  if (loan.start.slice(0, 7) <= `${year}-01`) {
+    return { by: "year" as const, from: [year, this_year_interest] as const, to: [String(Number(year) + 1), next_year_interest] as const };
+  }
+  const index = Math.max(0, rows.findIndex((r) => r.month === month));
+  const [now, later] = [rows[index], rows[index + 12]];
+  return now && later ? { by: "month" as const, from: [now.month, now.interest] as const, to: [later.month, later.interest] as const } : null;
+}
+
+/** The first `limit` things, with every group's total still counting all of them. */
+export function firstOf<T>(groups: Group<T>[], limit: number): Group<T>[] {
+  const shown: Group<T>[] = [];
+  for (const group of groups) {
+    if (limit <= 0) break;
+    shown.push({ ...group, items: group.items.slice(0, limit) });
+    limit -= group.items.length;
+  }
+  return shown;
 }
 
 export interface YearRows { year: string; interest: number; principal: number; balance: number; rows: LoanRow[] }

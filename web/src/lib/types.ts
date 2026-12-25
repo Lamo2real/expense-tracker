@@ -49,7 +49,11 @@ export type PurchaseInput = Omit<Purchase, "id">;
 
 export type Budgets = Partial<Record<Category, number>>; // monthly limit
 
-export interface MonthTotal { month: string; total: number; fixed: number; by_category: Partial<Record<Category, number>> }
+export interface MonthTotal {
+  month: string; total: number; fixed: number;
+  extra?: number; // the part of fixed that is extra loan repayments
+  by_category: Partial<Record<Category, number>>;
+}
 export interface Overview {
   year: number; current_month: string; // months: Jan..Dec of the year; future months hold planned fixed costs
   months: MonthTotal[];

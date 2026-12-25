@@ -100,7 +100,7 @@ const social: Entry[] = [
   ["hud", "HUD", "fun", "hudapp.com", "hud app,casual dating,dating,dejting,dejta,date,flirt,singlar,singles"],
   ["bumpy", "Bumpy", "fun", "bumpy.app", "bumpi,international dating,internationell dejting,dating,dejting,dejta,date,singlar,singles"],
   ["hily", "Hily", "fun", "hily.com", "hilly,dating,dejting,dejta,date,singlar,singles,kärlek,love"],
-  ["kimdating", "Kim", "fun", "kimdating.com", "kim dating,blinddate,blind date,svensk dejtingapp,dating,dejting,dejta,date,singlar,singles"],
+  ["kimdating", "Kim", "fun", "apps.apple.com/se/app/id1604062624", "kim dating,blinddate,blind date,svensk dejtingapp,dating,dejting,dejta,date,singlar,singles"],
   ["thursday", "Thursday", "fun", "thursday.com", "torsdag,thursday events,singelevent,singles events,speed dating,dating,dejting,dejta,date,singlar,singles"],
   ["theleague", "The League", "fun", "theleague.com", "league,league dating,exklusiv,dating,dejting,dejta,date,singlar,singles"],
   ["coffeemeetsbagel", "Coffee Meets Bagel", "fun", "coffeemeetsbagel.com", "cmb,coffee bagel,dating,dejting,dejta,date,singlar,singles"],
@@ -257,6 +257,7 @@ const social: Entry[] = [
   ["smssmileys", "SMS Smileys", "fun", "apps.apple.com/se/app/id424477181", "sms smiley,smileys,smiley,emoji,emojis,emoticons,stickers"],
   ["dalhalla", "Dalhalla", "fun", "dalhalla.se", "dal halla,dalhalla rättvik,konsert,konsertbiljett,arena,utomhusscen,concert,rättvik,dalarna"],
   ["hiyak", "HIYAK", "fun", "hiyak.com", "hi yak,hiyak video chat,random video chat,videochatt,videochat,slumpchatt,chatt,chat,träffa folk,meet people"],
+  ["breezedating", "Breeze", "fun", "breeze.social", "breeze dating,breeze dejting,breese,dating,dejting,dejta,date,singlar,singles"],
 ];
 
 export default social;

@@ -10,7 +10,7 @@ const fashion: Entry[] = [
   ["sellpy", "Sellpy", "fun", "sellpy.se", "selpy,sellpie,sellpi,sälja,säljpåse,second hand,secondhand,2nd hand,begagnat,begagnade kläder,vintage,loppis,thrift,used clothes,sälja kläder,kläder,klädbutik,mode,clothes,clothing,fashion,shopping"],
   ["ginatricot", "Gina Tricot", "fun", "ginatricot.com", "gina,ginatrico,gina trikot,ginatricå,ginna tricot,gina young,kläder,klädbutik,mode,clothes,clothing,fashion,shopping,damkläder,tjejkläder,klänning,dress,topp,kjol,womens,jeans,byxor,denim,trousers"],
   ["adidas", "adidas", "fun", "adidas.se", "addidas,adiddas,adidass,samba,gazelle,campus,yeezy,fotbollsskor,skor,skobutik,sneakers,shoes,stövlar,boots,sport,sportkläder,träningskläder,gymkläder,träning,sportswear,activewear,sportbutik,streetwear,hoodie,huvtröja,t-shirt,tröja,keps"],
-  ["shein", "SHEIN", "fun", "shein.com", "shien,sheine,she in,shine,romwe,smycken,billiga kläder,kina,kläder,klädbutik,mode,clothes,clothing,fashion,shopping,damkläder,tjejkläder,klänning,dress,topp,kjol,womens,näthandel,nätbutik,online shopping"],
+  ["shein", "SHEIN", "fun", "shein.com", "shien,sheine,she in,shine,romwe,smycken,billiga kläder,kina,kläder,klädbutik,mode,clothes,clothing,fashion,shopping,damkläder,tjejkläder,klänning,dress,topp,kjol,womens,näthandel,nätbutik,online shopping,chein,sheen"],
   ["stadium", "Stadium", "fun", "stadium.se", "stadion,stadium outlet,stadium pulse,stadium team sales,fotboll,löparskor,skidor,gym,sport,sportkläder,träningskläder,gymkläder,träning,sportswear,activewear,sportbutik,skor,skobutik,sneakers,shoes,stövlar,boots,jacka,jackor,vinterjacka,ytterkläder,friluft,outdoor,jacket,coat"],
   ["lindex", "Lindex", "fun", "lindex.com", "lindeks,lindx,barnkläder,closely,female engineering,kläder,klädbutik,mode,clothes,clothing,fashion,shopping,damkläder,tjejkläder,klänning,dress,topp,kjol,womens,underkläder,bh,trosor,underwear,lingerie,bra,bikini,badkläder,swimwear"],
   ["weekday", "Weekday", "fun", "weekday.com", "week day,wekday,weakday,monki,monkey,cheap monday,ungdomsmode,kläder,klädbutik,mode,clothes,clothing,fashion,shopping,jeans,byxor,denim,trousers,streetwear,hoodie,huvtröja,t-shirt,tröja,keps"],
@@ -527,6 +527,8 @@ const fashion: Entry[] = [
   ["certina", "Certina", "other", "certina.com", "sertina,certina klocka,certina ds,klocka,klockor,watch,watches,armbandsur,studentklocka,studentpresent"],
   ["halti", "Halti", "other", "halti.com", "halti jacka,halti oy,jacka,jacket,skaljacka,skidkläder,ski wear,regnkläder,vandring,friluft,outdoor,kläder,clothes"],
   ["hosbjerg", "Hosbjerg", "other", "hosbjerg.com", "hosberg,hossbjerg,husbjerg,danskt mode,danish fashion,klänning,dress,kläder,clothes,mode,fashion,klädbutik"],
+  ["footish", "Footish", "fun", "footish.se", "footisch,sneakers,skor,shoes,streetwear,skobutik,kläder,clothes"],
+  ["zoovillage", "Zoovillage", "fun", "zoovillage.com", "zoo village,kläder,skor,mode,klädbutik,clothes,shoes,fashion,shopping"],
 ];
 
 export default fashion;

@@ -9,12 +9,13 @@ import re
 import time
 import unicodedata
 from difflib import SequenceMatcher
+from http.client import HTTPException
 from typing import Any
 from urllib.error import HTTPError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from app.auth import _limit, _network
+from app.auth import _limit, _limit_networks, _network
 from app.http import ApiError, Response, route
 from app.http import Request as ApiRequest
 from app.store import Item, db
@@ -22,11 +23,17 @@ from app.store import Item, db
 COUNTRIES = ("se", "us")
 MAX_BRANDS = 8
 MAX_NAME = 60
-TIMEOUT = 3  # seconds
+TIMEOUT = 3  # seconds per network step
+DEADLINE = 4  # seconds until the whole answer must be here
 MAX_JSON = 2_000_000
 MAX_IMAGE = 200_000
 DAY = 86400
 KEEP, KEEP_EMPTY = 90 * DAY, DAY  # how long an answer, and "there is nothing", are remembered
+KEEP_ICON = 400 * DAY  # longer than CloudFront keeps the picture, so a saved cost needs no new lookup
+
+# Apple allows about 20 calls a minute in all. Logos need no sign-in, so they get the smaller part and can
+# never use up the search.
+CALLS = {"search": 14, "lookup": 4}  # per minute, for everyone together
 
 _HOST = re.compile(r"itunes\.apple\.com|[a-z0-9-]+\.mzstatic\.com")
 _NUMBER = re.compile(r"[1-9][0-9]{0,11}")
@@ -48,20 +55,22 @@ _CATEGORY = {genre: category for category, genres in _CATEGORIES.items() for gen
 @route("GET", "/api/brands")
 def search(req: ApiRequest) -> dict[str, Any]:
     query = " ".join(unicodedata.normalize("NFC", req.query.get("q", "")).lower().split())
-    # An address or a long number is somebody's own text, not a company.
-    if not 2 <= len(query) <= 40 or not query.isprintable() or re.search(r"@|\d{5}", query):
+    # An address or a long number, also one written in groups, is somebody's own text, not a company.
+    joined = re.sub(r"(?<=\d)[\s().+/–-]+(?=\d)", "", query)
+    if not 2 <= len(query) <= 40 or not query.isprintable() or re.search(r"@|\d{5}", joined):
         return {"brands": []}
     _limit(f"brands#{req.user['id']}", 30, 60)
 
     cached = db.get(f"BRANDQ#{query}", "BRANDQ")
     if not cached:
+        _limit(f"brands-new#{req.user['id']}", 5, 60)  # one person must not use up what all share
         brands: list[Item] = []
         for country in COUNTRIES:
             found = _ask("search", term=query, country=country, entity="software", limit="20")
             if brands := _relevant(query, found):
                 break
         for brand in brands:
-            _save("BRAND", brand["id"].removeprefix("app:"), KEEP, icon=brand.pop("icon"))
+            _save("BRAND", brand["id"].removeprefix("app:"), KEEP_ICON, icon=brand.pop("icon"))
         cached = _save("BRANDQ", query, KEEP if brands else KEEP_EMPTY, brands=brands)
     return {"brands": cached["brands"]}
 
@@ -74,9 +83,9 @@ def logo(req: ApiRequest) -> Response:
     _limit(f"brand-ip#{_network(req.ip)}", 120, 60)
 
     cached = db.get(f"BRAND#{number}", "BRAND")
-    image = _image((cached or _look_up(number))["icon"])
+    image = _image((cached or _look_up(req, number))["icon"])
     if not image and cached and cached["icon"]:
-        image = _image(_look_up(number)["icon"])  # the app has a new icon and the old one is gone
+        image = _image(_look_up(req, number)["icon"])  # the app has a new icon and the old one is gone
     if not image:
         raise ApiError(404, "not_found")
     content_type, data = image
@@ -90,29 +99,32 @@ def _save(kind: str, key: str, seconds: int, **values: Any) -> Item:
     return item
 
 
-def _look_up(number: str) -> Item:
+def _look_up(req: ApiRequest, number: str) -> Item:
+    _limit_networks("brand-lookup", req.ip, 10, 3600)
     for country in COUNTRIES:
         for app in _ask("lookup", id=number, country=country):
             if str(app.get("trackId")) == number and (icon := _icon(app)):
-                return _save("BRAND", number, KEEP, icon=icon)
+                return _save("BRAND", number, KEEP_ICON, icon=icon)
     return _save("BRAND", number, KEEP_EMPTY, icon=None)
 
 
 def _ask(what: str, **params: str) -> list[dict[str, Any]]:
-    """Apps from Apple's search or lookup. Apple allows few calls, so all of ours are counted together."""
-    if db.get("RATE#itunes-pause", "RATE"):
+    """Apps from Apple's search or lookup. When Apple refuses or is slow we leave it alone for a while;
+    search and lookup each on their own."""
+    if db.get(f"RATE#itunes-pause-{what}", "RATE"):
         raise ApiError(503, "try_later")
-    # Two counters: logos need no sign-in, and must not be able to use up the search.
-    _limit(f"itunes-{what}", 40, 60)
+    _limit(f"itunes-{what}", CALLS[what], 60)
     try:
         data = _fetch(f"https://itunes.apple.com/{what}?{urlencode(params)}", MAX_JSON)
         results = json.loads(data)["results"]
         return [app for app in results if app.get("wrapperType") == "software"]
     except HTTPError as error:
         if error.code in (403, 429):
-            _save("RATE", "itunes-pause", 60)
+            _save("RATE", f"itunes-pause-{what}", 60)
         raise ApiError(503, "try_later") from None
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+    except (OSError, HTTPException, ValueError, KeyError, TypeError, AttributeError) as error:
+        if isinstance(getattr(error, "reason", error), TimeoutError):
+            _save("RATE", f"itunes-pause-{what}", 15)
         raise ApiError(503, "try_later") from None
 
 
@@ -126,7 +138,7 @@ def _image(url: str | None) -> tuple[str, bytes] | None:
         if error.code in (403, 404, 410):
             return None
         raise ApiError(503, "try_later") from None
-    except (OSError, ValueError):
+    except (OSError, HTTPException, ValueError):
         raise ApiError(503, "try_later") from None
     if data.startswith(b"\xff\xd8\xff"):
         return "image/jpeg", data
@@ -156,10 +168,17 @@ _opener = build_opener(_SafeRedirects)
 
 def _fetch(url: str, limit: int) -> bytes:
     request = Request(_checked(url), headers={"User-Agent": "Mozilla/5.0 (compatible)"})  # noqa: S310
+    end, data = time.monotonic() + DEADLINE, b""
     with _opener.open(request, timeout=TIMEOUT) as answer:
-        data = answer.read(limit + 1)
+        while len(data) <= limit and (piece := answer.read1(65536)):
+            data += piece
+            if time.monotonic() > end:
+                raise TimeoutError
+        size = answer.headers["Content-Length"]
     if len(data) > limit:
         raise ValueError("too large")
+    if size and int(size) != len(data):
+        raise ValueError("cut off")
     return data
 
 

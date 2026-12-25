@@ -1,7 +1,8 @@
 import type { ComponentChildren } from "preact";
 import { categoryName, day, money, month as monthName } from "../../lib/format";
-import type { Category, State } from "../../lib/types";
+import type { State } from "../../lib/types";
 import { Icon, ServiceLogo } from "../../ui";
+import { byUse } from "../profile/budgets";
 import { t } from "./copy";
 import { biggest, type Filter, priceRises, yearlySubscriptions } from "./logic";
 
@@ -44,8 +45,7 @@ export function More({ now, data, filter, month }: MoreProps) {
 
   const limitMonth = data.overview.months.find((m) => m.month === (month && month < current ? month : current));
   const limits = sameYear && limitMonth
-    ? (Object.entries(now.budgets) as [Category, number][])
-      .filter(([category, limit]) => limit > 0 && (!filter.category || filter.category === category))
+    ? byUse(now.budgets, limitMonth.by_category).filter((category) => !filter.category || filter.category === category)
     : [];
 
   const subscriptions = yearlySubscriptions(now.recurring, current);
@@ -68,7 +68,8 @@ export function More({ now, data, filter, month }: MoreProps) {
         {limits.length > 0 && (
           <Block title={t("limits", { month: monthName(limitMonth!.month, "name") })}>
             <ul>
-              {limits.map(([category, limit]) => {
+              {limits.map((category) => {
+                const limit = now.budgets[category]!;
                 const spent = limitMonth!.by_category[category] ?? 0;
                 const rest = limit - spent;
                 return (
@@ -109,12 +110,13 @@ export function More({ now, data, filter, month }: MoreProps) {
         )}
         {loans.length > 0 && (
           <Block title={t("loans")}>
-            {loans.map(({ id, name, service, summary }) => (
+            {loans.map(({ id, name, service, start, summary }) => (
               <div key={id} class="stats-loan">
                 <h4><ServiceLogo service={service} name={name} category="loans" size={36} />{name}</h4>
                 <dl>
                   <div><dt>{t("balance")}</dt><dd>{money(summary.balance)}</dd></div>
-                  <div><dt>{t("interest", { year })}</dt><dd>{money(summary.this_year_interest)}</dd></div>
+                  <div><dt>{start.slice(0, 7) > `${year}-01` && start.slice(0, 7) <= current
+                    ? t("interestFrom", { year, month: monthName(start.slice(0, 7), "name") }) : t("interest", { year })}</dt><dd>{money(summary.this_year_interest)}</dd></div>
                   <div><dt>{t("interest", { year: year + 1 })}</dt><dd>{money(summary.next_year_interest)}</dd></div>
                   <div><dt>{t("payoff")}</dt><dd>{monthName(summary.payoff_month)}</dd></div>
                 </dl>

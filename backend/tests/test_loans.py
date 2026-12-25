@@ -141,11 +141,14 @@ def test_payment_too_low(changes):
         ({"principal": 10.5}, "bad_principal"),
         ({"start": "2026-02-30"}, "bad_start"),
         ({"start": None}, "bad_start"),
+        ({"start": {}}, "bad_start"),
+        ({"start": "2026-01-31x"}, "bad_start"),
         ({"method": []}, "bad_method"),
         ({"months": 1201}, "bad_months"),
         ({"rates": []}, "bad_rate"),
         ({"rates": [{"from": "2026-13", "bp": 250}]}, "bad_rate"),
         ({"extras": [{"month": "2025-12", "amount": 1}]}, "bad_extra"),
+        ({"extras": [{"month": "2\u066026-05", "amount": 1}]}, "bad_extra"),
     ],
 )
 def test_bad_input(changes, code):
@@ -163,13 +166,23 @@ def test_first_rate_covers_the_start_and_unknown_fields_are_dropped():
 def test_summary():
     home = loan(start="2026-07-31")
     rows = schedule(home)
-    now = summary(home, "2026-09")
+    now = summary(home, "2026-10-01")
     assert (now["balance"], now["paid_off"]) == (900_000, 300_000)
-    assert now["this_month"] == rows[2]
+    assert now["this_month"] == rows[3]
     assert now["payoff_month"] == "2027-06"
     assert now["this_year_interest"] == sum(r["interest"] for r in rows[:6])
     assert now["next_year_interest"] == sum(r["interest"] for r in rows[6:])
     assert now["total_interest"] == now["this_year_interest"] + now["next_year_interest"]
-    assert summary(home, "2026-01")["balance"] == 1_200_000
-    done = summary(home, "2028-01")
+    assert summary(home, "2026-01-15")["balance"] == 1_200_000
+    done = summary(home, "2028-01-01")
     assert (done["balance"], done["this_month"], done["next_year_interest"]) == (0, None, 0)
+
+
+def test_a_payment_counts_from_the_day_after_its_pay_day():
+    home = loan(start="2026-01-31")
+    left = {
+        day: summary(home, day)["balance"] for day in ("2026-01-31", "2026-02-01", "2026-02-28", "2026-03-01")
+    }
+    assert list(left.values()) == [1_200_000, 1_100_000, 1_100_000, 1_000_000]
+    assert summary(home, "2026-12-31")["balance"] == 100_000  # the last payment is still to come
+    assert summary(home, "2027-01-01")["balance"] == 0

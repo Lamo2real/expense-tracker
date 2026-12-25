@@ -6,6 +6,7 @@ import type { Bar, Kind } from "./logic";
 const LABELS = 36; // room for the month names under the bars
 const TOP = 28; // room for the word "planned" above them
 const GAP = 2;
+const LOWEST = 2; // a small amount is still seen
 
 /** A bar with a round top and a flat foot. */
 function column(x: number, y: number, width: number, height: number): string {
@@ -29,7 +30,8 @@ function useSize() {
 
 function describe(b: Bar): string {
   const name = b.planned ? `${monthName(b.month)}, ${t("planned").toLowerCase()}` : monthName(b.month);
-  return `${name}: ${money(b.total)}. ${t("fixed")} ${money(b.fixed)}, ${t("purchases").toLowerCase()} ${money(b.purchases)}`;
+  const extra = b.extra > 0 ? `, ${t("extra").toLowerCase()} ${money(b.extra)}` : "";
+  return `${name}: ${money(b.total)}. ${t("fixed")} ${money(b.fixed)}, ${t("purchases").toLowerCase()} ${money(b.purchases)}${extra}`;
 }
 
 interface ChartProps {
@@ -39,7 +41,7 @@ interface ChartProps {
   selected: string | null;
   onSelect: (month: string) => void;
   /** What the numbers above the bars show when no bar is pointed at. */
-  period: { name: string; fixed: number; purchases: number; total: number };
+  period: { name: string; fixed: number; purchases: number; extra: number; total: number };
 }
 
 export function Chart({ bars, kind, normal, selected, onSelect, period }: ChartProps) {
@@ -54,7 +56,8 @@ export function Chart({ bars, kind, normal, selected, onSelect, period }: ChartP
   const thick = Math.min(28, slot * 0.62);
   const foot = height - LABELS;
   const scale = Math.max(0, foot - TOP) / Math.max(1, normal ?? 0, ...bars.map((b) => b.total));
-  const size = (amount: number) => (amount > 0 ? Math.max(2, amount * scale) : 0);
+  const size = (amount: number) => (amount > 0 ? Math.max(LOWEST, amount * scale) : 0);
+  const withExtra = bars.some((b) => b.extra > 0);
   const firstPlanned = bars.findIndex((b) => b.planned);
   // Only one month is a tab stop. The arrow keys reach the others.
   const stop = Math.max(0, bars.findIndex((b) => b.month === selected));
@@ -75,6 +78,7 @@ export function Chart({ bars, kind, normal, selected, onSelect, period }: ChartP
         <ul>
           {kind !== "purchases" && <li><i class="stats-key stats-key-fixed" />{t("fixed")} <b>{money(shown.fixed)}</b></li>}
           {kind !== "fixed" && <li><i class="stats-key stats-key-purchases" />{t("purchases")} <b>{money(shown.purchases)}</b></li>}
+          {shown.extra > 0 && <li><i class="stats-key stats-key-extra" />{t("extra")} <b>{money(shown.extra)}</b></li>}
           {normal !== null && <li><i class="stats-key stats-key-normal" />{t("normal")} <b>{money(normal)}</b></li>}
         </ul>
       </div>
@@ -84,18 +88,21 @@ export function Chart({ bars, kind, normal, selected, onSelect, period }: ChartP
           <svg width={width} height={height} aria-hidden="true">
             {bars.map((b, i) => {
               const x = i * slot + (slot - thick) / 2;
-              const fixed = size(b.fixed);
-              const purchases = size(b.purchases);
-              const gap = fixed && purchases > GAP ? GAP : 0;
+              const parts = (["fixed", "purchases", "extra"] as const).filter((part) => b[part] > 0);
+              let y = foot;
               return (
                 <g key={b.month} class={b.planned ? "stats-planned" : undefined}>
                   {b.month === (pointed ?? selected) && (
-                    <rect class="stats-band" x={i * slot} y={TOP - 8} width={slot} height={foot - TOP + 8} rx={6} />
+                    <rect class="stats-band" x={i * slot} y={TOP - 8} width={slot} height={Math.max(0, foot - TOP + 8)} rx={6} />
                   )}
-                  {fixed > 0 && (purchases > 0
-                    ? <rect class="stats-fixed" x={x} y={foot - fixed} width={thick} height={fixed} />
-                    : <path class="stats-fixed" d={column(x, foot - fixed, thick, fixed)} />)}
-                  {purchases > 0 && <path class="stats-purchases" d={column(x, foot - fixed - purchases, thick, purchases - gap)} />}
+                  {parts.map((part, level) => {
+                    const height = size(b[part]);
+                    const shape = height - (level > 0 ? Math.min(GAP, height - LOWEST) : 0);
+                    y -= height;
+                    return level === parts.length - 1
+                      ? <path key={part} class={`stats-${part}`} d={column(x, y, thick, shape)} />
+                      : <rect key={part} class={`stats-${part}`} x={x} y={y} width={thick} height={shape} />;
+                  })}
                 </g>
               );
             })}
@@ -120,19 +127,21 @@ export function Chart({ bars, kind, normal, selected, onSelect, period }: ChartP
 
       <details class="stats-table">
         <summary>{t("table")}</summary>
-        <table>
-          <thead>
-            <tr><th scope="col">{t("month")}</th><th scope="col">{t("fixed")}</th><th scope="col">{t("purchases")}</th><th scope="col">{t("total")}</th></tr>
-          </thead>
-          <tbody>
-            {bars.map((b) => (
-              <tr key={b.month}>
-                <th scope="row">{monthName(b.month, "short")}{b.planned && <small>{t("planned")}</small>}</th>
-                <td>{money(b.fixed)}</td><td>{money(b.purchases)}</td><td>{money(b.total)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div class="stats-table-scroll" role="region" tabIndex={0} aria-label={t("chart")}>
+          <table>
+            <thead>
+              <tr><th scope="col">{t("month")}</th><th scope="col">{t("fixed")}</th><th scope="col">{t("purchases")}</th>{withExtra && <th scope="col">{t("extra")}</th>}<th scope="col">{t("total")}</th></tr>
+            </thead>
+            <tbody>
+              {bars.map((b) => (
+                <tr key={b.month}>
+                  <th scope="row">{monthName(b.month, "short")}{b.planned && <small>{t("planned")}</small>}</th>
+                  <td>{money(b.fixed)}</td><td>{money(b.purchases)}</td>{withExtra && <td>{money(b.extra)}</td>}<td>{money(b.total)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </details>
     </section>
   );

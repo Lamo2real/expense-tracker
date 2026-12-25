@@ -1,6 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../lib/api";
+import { dayString } from "../lib/date";
 import { categoryName, money, month as monthName } from "../lib/format";
 import { state } from "../lib/store";
 import type { Category, State } from "../lib/types";
@@ -8,7 +9,7 @@ import { Button, Empty, Icon } from "../ui";
 import { addOpen } from "./add/open";
 import { Chart } from "./stats/Chart";
 import { t } from "./stats/copy";
-import { bars, change, type Filter, type Kind, normalMonth, periodTotal, ranked } from "./stats/logic";
+import { bars, change, type Filter, joinYears, type Kind, normalMonth, periodTotal, ranked } from "./stats/logic";
 import { More } from "./stats/More";
 import "./Stats.css";
 
@@ -38,6 +39,19 @@ function useYear(now: State, year: number) {
   const data = isNow ? now : fetched; // the year before stays on screen while the next one loads
   const waiting = data.overview.year !== year;
   return { data, waiting: waiting && !failed, failed: waiting && failed, retry: () => setAttempt(attempt + 1) };
+}
+
+/** Last year, in January only: until a month of this year is finished, the ones before it tell what is normal. */
+function useYearBefore(data: State, isNow: boolean): State | null {
+  const [before, setBefore] = useState<State | null>(null);
+  const year = isNow && data.overview.current_month.endsWith("-01") ? data.overview.year - 1 : null;
+  useEffect(() => {
+    if (year === null) return setBefore(null);
+    let stale = false;
+    api.get<State>(`/api/state?year=${year}`).then((last) => { if (!stale) setBefore(last); }, () => {});
+    return () => { stale = true; };
+  }, [data, year]);
+  return before;
 }
 
 function Figure({ title, value, note, main }: { title: string; value: string; note: string; main?: boolean }) {
@@ -91,10 +105,10 @@ function Categories({ list, chosen, onChoose }: {
   );
 }
 
-function comparison(data: State, filter: Filter, month: string): string {
+function comparison(data: Pick<State, "overview" | "purchases">, filter: Filter, month: string): string {
   const { current_month } = data.overview;
   if (month > current_month) return t("plannedNote");
-  const difference = change(data, filter, month, new Date().getDate());
+  const difference = change(data, filter, month, Number(dayString().slice(8)));
   if (difference === null) return "";
   // Whole kronor, so that the words and the amount never disagree.
   const kronor = Math.round(difference / 100);
@@ -108,14 +122,19 @@ function comparison(data: State, filter: Filter, month: string): string {
 function Year({ now, data }: { now: State; data: State }) {
   const { year, current_month: current } = data.overview;
   const isNow = year === now.overview.year;
-  const [period, setPeriod] = useState<string | null>(isNow ? current : null); // a month, or null for the whole year
+  // "now" follows the calendar: the page may open on a saved copy from last month before the new numbers are here.
+  const [choice, setChoice] = useState("now");
+  const period = choice === "year" || (choice === "now" && !isNow) ? null : choice === "now" ? current : choice; // null is the whole year
+  const setPeriod = (month: string | null) => setChoice(month === null ? "year" : month === current ? "now" : month);
   const [category, setCategory] = useState<Category | null>(null);
   const [kind, setKind] = useState<Kind>("all");
   const filter = { category, kind };
 
   const all = bars(data, filter);
   const chosen = periodTotal(all, period, current);
-  const normal = normalMonth(data, all);
+  const before = useYearBefore(data, isNow);
+  const known = before ? joinYears(before, data) : data;
+  const normal = normalMonth(known, before ? bars(known, filter) : all);
   const list = ranked(data, kind, period);
 
   const used = new Set(data.overview.months.flatMap((m) => Object.keys(m.by_category) as Category[]));
@@ -126,7 +145,8 @@ function Year({ now, data }: { now: State; data: State }) {
     : period === current ? t("thisMonth")
     : period > current ? t("plannedIn", { month: monthName(period, "name") })
     : upperFirst(monthName(period));
-  const note = period ? comparison(data, filter, period) : t("until", { month: monthName(isNow ? current : `${year}-12`, "name") });
+  const note = period ? comparison(known, filter, period) : isNow && current.endsWith("-01") ? upperFirst(monthName(current, "name"))
+    : t("until", { month: monthName(isNow ? current : `${year}-12`, "name") });
 
   return (
     <>
@@ -174,7 +194,9 @@ function Year({ now, data }: { now: State; data: State }) {
 
 function Page({ now }: { now: State }) {
   const thisYear = now.overview.year;
-  const [year, setYear] = useState(thisYear);
+  const [chosen, setChosen] = useState<number | null>(null); // null follows the calendar into a new year
+  const year = chosen ?? thisYear;
+  const setYear = (next: number) => setChosen(next === thisYear ? null : next);
   const { data, waiting, failed, retry } = useYear(now, year);
 
   let content: ComponentChildren;
@@ -202,11 +224,11 @@ function Page({ now }: { now: State }) {
       <header class="stats-head">
         <h1>{t("title")}</h1>
         <div class="stats-year">
-          <button type="button" aria-label={t("previousYear")} title={t("previousYear")} disabled={year <= FIRST_YEAR}
-            onClick={() => setYear(year - 1)}><Icon name="chevron-left" /></button>
+          <button type="button" aria-label={t("previousYear")} title={t("previousYear")} aria-disabled={year <= FIRST_YEAR}
+            onClick={() => year > FIRST_YEAR && setYear(year - 1)}><Icon name="chevron-left" /></button>
           <span aria-live="polite">{year}</span>
-          <button type="button" aria-label={t("nextYear")} title={t("nextYear")} disabled={year >= thisYear}
-            onClick={() => setYear(year + 1)}><Icon name="chevron-right" /></button>
+          <button type="button" aria-label={t("nextYear")} title={t("nextYear")} aria-disabled={year >= thisYear}
+            onClick={() => year < thisYear && setYear(year + 1)}><Icon name="chevron-right" /></button>
         </div>
       </header>
       <div class="stats-body" aria-busy={waiting}>{content}</div>

@@ -5,7 +5,7 @@ import { money, month } from "../../lib/format";
 import type { LoanInput, LoanSummary } from "../../lib/types";
 import { Button, Skeleton } from "../../ui";
 import { errorText, t } from "./copy";
-import { firstMonth } from "./logic";
+import { firstMonth, withoutExtra } from "./logic";
 
 const WAIT_MS = 350;
 
@@ -69,11 +69,12 @@ export function LoanPreview({ loan }: { loan: LoanInput | null }) {
 
 function Plan({ loan, summary }: { loan: LoanInput; summary: LoanSummary }) {
   const first = firstMonth(loan);
-  const row = summary.this_month ?? first;
+  const row = summary.this_month ? withoutExtra(summary.this_month, loan.extras) : { ...first, extra: 0 };
   const started = summary.this_month !== null && loan.start.slice(0, 7) < dayString().slice(0, 7);
 
   let change = t("stays");
-  if (row.interest === 0) change = t("noInterest");
+  if (loan.rates.length > 1) change = t(loan.method === "fixed" ? "staysMixed" : "changes");
+  else if (row.interest === 0) change = t("noInterest");
   else if (loan.method === "straight") {
     change = first.shrink >= 100 ? t("shrinks", { amount: money(first.shrink) }) : t("shrinksLittle");
   }
@@ -83,14 +84,15 @@ function Plan({ loan, summary }: { loan: LoanInput; summary: LoanSummary }) {
       <div>
         <p class="add-note">{t(started ? "thisMonth" : "firstPayment")}</p>
         <p class="add-big num">{money(row.payment)}</p>
+        {row.extra > 0 && <p class="add-note">{t("withExtra", { amount: money(row.extra) })}</p>}
       </div>
       <div class="add-split" aria-hidden="true">
-        <span class="add-split-loan" style={{ flexGrow: row.principal }} />
         <span class="add-split-interest" style={{ flexGrow: row.interest }} />
+        <span class="add-split-loan" style={{ flexGrow: row.principal }} />
       </div>
       <ul class="add-parts">
-        <li><span class="add-dot add-split-loan" /><span><b class="num">{money(row.principal)}</b> {t("partLoan")}</span></li>
         <li><span class="add-dot add-split-interest" /><span><b class="num">{money(row.interest)}</b> {t("partInterest")}</span></li>
+        <li><span class="add-dot add-split-loan" /><span><b class="num">{money(row.principal)}</b> {t("partLoan")}</span></li>
       </ul>
       <p>{change}</p>
       <dl class="add-facts">

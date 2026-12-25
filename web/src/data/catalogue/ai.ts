@@ -343,6 +343,23 @@ const ai: Entry[] = [
   ["peecai", "Peec AI", "subscriptions", "peec.ai", "peec,peek ai,peecai,ai search,ai visibility,geo,llm seo,chatgpt seo,seo,marknadsföring,ai"],
   ["hemingwayeditor", "Hemingway Editor", "subscriptions", "hemingwayapp.com", "hemingway,hemingway app,hemmingway,hemingway editor plus,skrivhjälp,writing app,writing,skriva,grammar,rättstavning,uppsats,essay,ai"],
   ["flashloop", "Flashloop", "subscriptions", "flashloop.ai", "flash loop,flashloop ai,flashlop,ai video,ai videogenerator,video generator,ai bild,ai image,videoredigering,video editor,ai"],
+  ["21st", "21st", "subscriptions", "21st.dev", "21st.dev,21st dev,21st ai,magic mcp,ui components,komponenter,ai,ui,design,kod,code"],
+  ["mammouthai", "Mammouth AI", "subscriptions", "mammouth.ai", "mammouth,mammoth ai,mamouth ai,ai,chatbot,ai chat,chatgpt alternativ,llm"],
+  ["figmaweave", "Figma Weave", "subscriptions", "weave.figma.com", "weavy,weavy ai,weave,ai,ai bild,ai image,ai video,design,workflow"],
+  ["rocketnew", "Rocket", "subscriptions", "rocket.new", "rocket.new,rocket new,rocket ai,ai,app builder,bygga app,vibe coding,no code"],
+  ["readdy", "Readdy", "subscriptions", "readdy.ai", "readdy ai,redy ai,ready ai,ai,website builder,hemsida,bygga hemsida,design,vibe coding"],
+  ["banani", "Banani", "subscriptions", "banani.co", "banani ai,bannani,ai,ui design,design,app design,wireframe,prototyp"],
+  ["polymet", "Polymet", "subscriptions", "polymet.ai", "polymet ai,poly met,ai,ui design,design,app design,kod,code"],
+  ["variantai", "Variant", "subscriptions", "variant.com", "variant ai,variant design,ai,ui design,design,app design"],
+  ["flowith", "Flowith", "subscriptions", "flowith.io", "flowith ai,flow with,flowwith,ai,ai agent,ai chat,agent"],
+  ["predisai", "Predis.ai", "subscriptions", "predis.ai", "predis,predis ai,ai,sociala medier,social media,ads,annonser,content"],
+  ["resembleai", "Resemble AI", "subscriptions", "resemble.ai", "resemble,ai,ai voice,ai röst,röstkloning,voice cloning,text to speech,tts"],
+  ["tavus", "Tavus", "subscriptions", "tavus.io", "tavus ai,ai,ai video,ai avatar,avatar,digital twin"],
+  ["blackboxai", "BLACKBOX AI", "subscriptions", "blackbox.ai", "blackbox,black box ai,blackboxai,ai,ai kod,coding,kod,programmering"],
+  ["lightningai", "Lightning AI", "subscriptions", "lightning.ai", "lightning,pytorch lightning,ai,gpu,machine learning,maskininlärning,cloud,moln"],
+  ["poolside", "Poolside", "subscriptions", "poolside.ai", "poolside ai,pool side,ai,ai kod,coding,kod,programmering"],
+  ["ultralytics", "Ultralytics", "subscriptions", "ultralytics.com", "ultralytics hub,yolo,yolov8,yolo11,ai,computer vision,machine learning,maskininlärning"],
+  ["maxai", "MaxAI", "subscriptions", "maxai.co", "max ai,maxai.me,ai,browser extension,ai chat,ai assistant"],
 ];
 
 export default ai;

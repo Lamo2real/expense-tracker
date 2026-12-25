@@ -6,6 +6,8 @@ A new rate changes an annuity's payment, never the month in which the loan ends.
 """
 
 import re
+from calendar import monthrange
+from contextlib import suppress
 from datetime import date
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 from typing import Any
@@ -17,7 +19,7 @@ MAX_AMOUNT = 10**12
 MAX_BP = 10_000
 MAX_ENTRIES = 200
 METHODS = ("straight", "annuity", "fixed")
-MONTH = re.compile(r"[12]\d{3}-(0[1-9]|1[0-2])")
+MONTH = re.compile(r"[12][0-9]{3}-(0[1-9]|1[0-2])")
 
 Loan = dict[str, Any]
 Row = dict[str, Any]
@@ -94,10 +96,12 @@ def schedule(loan: Loan) -> list[Row]:
     return rows
 
 
-def summary(loan: Loan, this_month: str) -> dict[str, Any]:
-    """LoanSummary in the given month, whose payment counts as made."""
+def summary(loan: Loan, today: str) -> dict[str, Any]:
+    """LoanSummary on the given day. A payment counts as made from the day after its pay day, because
+    until then the app lists it as still to pay."""
     rows = schedule(loan)
-    left = [row["balance"] for row in rows if row["month"] <= this_month]
+    this_month = today[:7]
+    left = [row["balance"] for row in rows if _pay_day(loan, row["month"]) < today]
     balance = left[-1] if left else loan["principal"]
     year = int(this_month[:4])
 
@@ -113,6 +117,12 @@ def summary(loan: Loan, this_month: str) -> dict[str, Any]:
         "this_year_interest": interest_in(year),
         "next_year_interest": interest_in(year + 1),
     }
+
+
+def _pay_day(loan: Loan, month: str) -> str:
+    """The day of the first payment, or the last day of a shorter month."""
+    last = monthrange(int(month[:4]), int(month[5:]))[1]
+    return f"{month}-{min(int(loan['start'][8:]), last):02}"
 
 
 def _annuity(balance: int, bp: int, months: int) -> int:
@@ -153,11 +163,10 @@ def _month(value: Any, code: str) -> str:
 
 
 def _start(value: Any) -> str:
-    try:
-        if _month(value[:7], "bad_start") and date.fromisoformat(value).isoformat() == value:
-            return value
-    except (TypeError, ValueError):
-        pass
+    if isinstance(value, str) and MONTH.fullmatch(value[:7]):
+        with suppress(ValueError):
+            if date.fromisoformat(value).isoformat() == value:
+                return value
     raise ApiError(400, "bad_start")
 
 

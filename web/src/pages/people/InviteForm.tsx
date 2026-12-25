@@ -28,7 +28,7 @@ export function InviteForm({ onInvite }: { onInvite: (invite: Invite) => Promise
   };
 
   return (
-    <form class="people-form" onSubmit={(event) => event.preventDefault()}>
+    <form class="people-form" onSubmit={(event) => event.preventDefault()} noValidate>
       <p class="people-muted">{t("addText")}</p>
       <PersonFields name={name} email={email} onName={setName} onEmail={setEmail} />
       <Choice label={t("language")} value={language} onChange={setLanguage}

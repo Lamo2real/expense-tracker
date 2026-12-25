@@ -12,7 +12,7 @@ export const t = defineCopy({
     added: "{name} är tillagt", saved: "{name} är sparat", removed: "{name} är borttaget",
 
     search: "Sök", searchHint: "Till exempel Netflix",
-    popular: "Vanliga", results: "Träffar", none: "Vi hittar inte ”{name}”. Du kan lägga till det själv.",
+    popular: "Vanliga", results: "Träffar", hits: "{count} träffar", hit: "1 träff", noHits: "Inga träffar", none: "Vi hittar inte ”{name}”. Du kan lägga till det själv.",
     own: "Lägg till eget", ownNamed: "Lägg till ”{name}”", have: "Har du redan",
 
     rent: "Hyra", avgift: "Avgift", electricity: "El", water: "Vatten", heating: "Värme", insurance: "Försäkring",
@@ -47,12 +47,14 @@ export const t = defineCopy({
     shrinksLittle: "Sedan blir det lite mindre för varje månad.",
     stays: "Summan är densamma, men mer och mer går till lånet.",
     noInterest: "Hela summan går till lånet.",
+    changes: "Summan ändras när räntan ändras.", staysMixed: "Summan är densamma. När räntan ändras går en annan del till lånet.",
+    withExtra: "Plus {amount} extra den här månaden.",
     done: "Klart", totalInterest: "Ränta totalt", retry: "Försök igen",
 
     amount: "Hur mycket?", bought: "Vad köpte du?", boughtOptional: "Var eller vad? (valfritt)",
     when: "När?", today: "I dag", yesterday: "I går", otherDay: "Annan dag", date: "Datum",
 
-    needAmount: "Skriv ett belopp.", needKind: "Välj vad du köpte.", needName: "Skriv ett namn.", needDate: "Välj ett datum.",
+    needAmount: "Skriv ett belopp.", needKind: "Välj vad du köpte.", needName: "Skriv ett namn.", needDate: "Välj ett datum.", needEarlier: "Välj en dag före {month}. Då ändrades kostnaden.", needPastDate: "Välj i dag eller en dag som har varit.",
     needPercent: "Skriv räntan med siffror, till exempel 3,5.", needTerm: "Skriv hur många år eller månader. Högst 100 år.",
     needRates: "Skriv räntan med siffror. Varje ändring behöver en egen månad efter starten.",
     needExtras: "Skriv ett belopp. Månaden får inte vara före starten.",
@@ -71,7 +73,7 @@ export const t = defineCopy({
     added: "{name} added", saved: "{name} saved", removed: "{name} removed",
 
     search: "Search", searchHint: "For example Netflix",
-    popular: "Popular", results: "Results", none: "We cannot find “{name}”. You can add it yourself.",
+    popular: "Popular", results: "Results", hits: "{count} results", hit: "1 result", noHits: "No results", none: "We cannot find “{name}”. You can add it yourself.",
     own: "Add your own", ownNamed: "Add “{name}”", have: "You have this",
 
     rent: "Rent", avgift: "Housing fee", electricity: "Electricity", water: "Water", heating: "Heating", insurance: "Insurance",
@@ -106,12 +108,14 @@ export const t = defineCopy({
     shrinksLittle: "Then a little less each month.",
     stays: "The amount stays the same, but more and more goes to the loan.",
     noInterest: "All of it goes to the loan.",
+    changes: "The amount changes when the interest changes.", staysMixed: "The amount stays the same. When the interest changes, a different part goes to the loan.",
+    withExtra: "Plus {amount} extra this month.",
     done: "Paid off", totalInterest: "Total interest", retry: "Try again",
 
     amount: "How much?", bought: "What did you buy?", boughtOptional: "Where or what? (optional)",
     when: "When?", today: "Today", yesterday: "Yesterday", otherDay: "Another day", date: "Date",
 
-    needAmount: "Type an amount.", needKind: "Choose what you bought.", needName: "Type a name.", needDate: "Pick a date.",
+    needAmount: "Type an amount.", needKind: "Choose what you bought.", needName: "Type a name.", needDate: "Pick a date.", needEarlier: "Pick a day before {month}. That is when the cost changed.", needPastDate: "Pick today or a day before.",
     needPercent: "Type the interest as a number, for example 3.5.", needTerm: "Type how many years or months. At most 100 years.",
     needRates: "Type the interest as a number. Each change needs its own month after the start.",
     needExtras: "Type an amount. The month cannot be before the start.",
