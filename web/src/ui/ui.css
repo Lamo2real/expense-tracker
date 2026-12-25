@@ -94,7 +94,7 @@
   position: relative; display: flex; align-items: center; justify-content: center;
   min-height: 48px; padding: var(--s2) var(--s4);
   border-radius: var(--r-s); background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line);
-  font-weight: 560; line-height: 1.2; text-align: center; cursor: pointer; touch-action: manipulation;
+  font-weight: 560; line-height: 1.2; text-align: center; touch-action: manipulation;
   transition: transform var(--fast) var(--ease);
 }
 .choice-option:active { transform: scale(0.97); }

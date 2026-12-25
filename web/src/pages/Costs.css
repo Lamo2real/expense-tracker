@@ -37,7 +37,7 @@
 .costs-search button {
   position: absolute; right: var(--s1);
   display: grid; place-items: center; width: 48px; height: 48px;
-  border: 0; border-radius: var(--r-full); background: none; color: var(--ink); cursor: pointer;
+  border: 0; border-radius: var(--r-full); background: none; color: var(--ink);
 }
 
 .costs-chips { display: flex; flex-wrap: wrap; gap: var(--s2); }
@@ -45,7 +45,7 @@
   min-height: 48px; padding: 0 var(--s4);
   border: 1px solid var(--line); border-radius: var(--r-full);
   background: none; color: var(--ink);
-  font: inherit; font-weight: 600; cursor: pointer;
+  font: inherit; font-weight: 600;
 }
 .costs-chips button[aria-pressed="true"] { border-color: transparent; background: var(--surface-2); color: var(--burgundy); box-shadow: inset 0 0 0 2.5px var(--burgundy); }
 
@@ -71,7 +71,7 @@
   align-items: center;
   width: 100%; min-height: 72px; padding: var(--s3) 0;
   border: 0; background: none; color: var(--ink);
-  font: inherit; text-align: start; cursor: pointer;
+  font: inherit; text-align: start;
 }
 .costs-row > :first-child { grid-row: 1 / 3; }
 .costs-row-name {
