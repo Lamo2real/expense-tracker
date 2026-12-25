@@ -12,18 +12,23 @@ Item = dict[str, Any]
 def overview(
     year: int, current_month: str, recurring: Iterable[Item], loans: Iterable[Item], purchases: Iterable[Item]
 ) -> dict[str, Any]:
-    """Twelve months. `fixed` is recurring costs and loans, future months included; `total` adds purchases."""
+    """Twelve months. `fixed` is recurring costs and loans, future months included; `total` adds purchases.
+    `extra` is the part of `fixed` that is extra loan repayments, and is left out when there are none."""
     months = [f"{year:04}-{month:02}" for month in range(1, 13)]
     fixed = {month: Counter() for month in months}
     bought = {month: Counter() for month in months}
+    extra = Counter()
 
     for cost in recurring:
         for month in months:
             fixed[month][cost["category"]] += due(cost, month)
     for loan in loans:
+        planned = {repayment["month"]: repayment["amount"] for repayment in loan.get("extras", [])}
         for row in loan_maths.schedule(loan):
-            if row["month"] in fixed:
-                fixed[row["month"]]["loans"] += row["payment"]
+            if (month := row["month"]) in fixed:
+                fixed[month]["loans"] += row["payment"]
+                if month in planned:
+                    extra[month] += min(planned[month], row["principal"])
     for purchase in purchases:
         if (month := purchase["date"][:7]) in bought:
             bought[month][purchase["category"]] += purchase["amount"]
@@ -38,6 +43,7 @@ def overview(
                 "fixed": fixed[month].total(),
                 "by_category": dict(fixed[month] + bought[month]),  # adding counters drops the zeros
             }
+            | ({"extra": extra[month]} if extra[month] else {})
             for month in months
         ],
     }

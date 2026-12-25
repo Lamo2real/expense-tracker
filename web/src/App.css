@@ -76,15 +76,6 @@
   height: var(--nav-h);
 }
 
-/* Three on one side do not quite fit on the narrowest phones. */
-.app-nav-side li {
-  flex: 0 1 48px;
-}
-
-.app-nav-side .app-nav-item {
-  width: 100%;
-}
-
 .app-nav-item,
 .app-nav-add {
   position: relative;
@@ -97,7 +88,8 @@
 }
 
 .app-nav-item:active,
-.app-nav-add:active {
+.app-nav-add:active,
+.app-nav-add[aria-busy="true"] {
   transform: scale(0.94);
 }
 
@@ -142,6 +134,22 @@
 }
 
 @media (max-width: 899.98px) {
+  /* The owner has six buttons. Spread evenly, all of them fit on the narrowest phone, but Add is then left of the middle. */
+  .app-nav:has(li:nth-child(3)) {
+    grid-template-columns: 2fr 1fr 3fr;
+    padding-inline: max(env(safe-area-inset-left), 50% - 312px) max(env(safe-area-inset-right), 50% - 312px);
+  }
+
+  .app-nav-add {
+    justify-self: center;
+  }
+
+  /* The tile is narrower than what can be pressed, so there is air between it and Add. */
+  .app-nav-item {
+    padding-inline: 4px;
+    background-clip: content-box;
+  }
+
   .app-with-nav .app-body {
     padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom));
   }
@@ -170,11 +178,6 @@
     flex-direction: column;
     gap: var(--s4);
     height: auto;
-  }
-
-  .app-nav-side li {
-    flex: none;
-    width: 52px;
   }
 
   .app-nav-item,

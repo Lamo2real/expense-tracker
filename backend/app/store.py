@@ -38,7 +38,14 @@ class Store(Protocol):
     def take(self, pk: str, sk: str) -> Item | None:
         """Delete the item and return it, atomically: only one caller gets a one-time token."""
 
-    def delete_all(self, pk: str) -> None: ...
+    def increment(self, pk: str, sk: str, field: str, *, below: int) -> bool:
+        """Add 1 in one atomic step. False, and no write, when the item is missing or has reached `below`."""
+
+    def move(self, old: Item, new: Item) -> bool:
+        """Delete `old` and write `new` in one step. False, and no write, when `old` is gone already."""
+
+    def delete_all(self, pk: str, *, keep: str | None = None) -> None:
+        """Delete every item of pk, except the one whose sk is `keep`. Safe to run again after a failure."""
 
 
 def _encode(value: Any) -> dict[str, Any]:
@@ -102,6 +109,7 @@ class DynamoStore:
             ),
         )
         self._conflict = self._client.exceptions.ConditionalCheckFailedException
+        self._cancelled = self._client.exceptions.TransactionCanceledException
 
     def close(self) -> None:
         """Drop open connections; the next call reconnects."""
@@ -170,8 +178,38 @@ class DynamoStore:
             self._client.delete_item(**self._where(pk, sk), ReturnValues="ALL_OLD").get("Attributes")
         )
 
-    def delete_all(self, pk: str) -> None:
-        keys = [{"pk": raw["pk"], "sk": raw["sk"]} for raw in self._query(pk)]
+    def increment(self, pk: str, sk: str, field: str, *, below: int) -> bool:
+        try:
+            self._client.update_item(
+                **self._where(pk, sk),
+                UpdateExpression="ADD #f :one",
+                ConditionExpression="#f < :below AND #ttl > :now",
+                ExpressionAttributeNames={"#f": field, "#ttl": "ttl"},
+                ExpressionAttributeValues={
+                    ":one": _encode(1),
+                    ":below": _encode(below),
+                    ":now": _encode(int(time.time())),
+                },
+            )
+        except self._conflict:
+            return False
+        return True
+
+    def move(self, old: Item, new: Item) -> bool:
+        delete = self._where(old["pk"], old["sk"]) | {"ConditionExpression": "attribute_exists(pk)"}
+        put = {"TableName": self._table, "Item": _encode(new)["M"]}
+        try:
+            self._client.transact_write_items(TransactItems=[{"Delete": delete}, {"Put": put}])
+        except self._cancelled as error:
+            codes = {reason.get("Code") for reason in error.response.get("CancellationReasons", [])}
+            if codes & {"ConditionalCheckFailed", "TransactionConflict"}:
+                return False
+            raise
+        return True
+
+    def delete_all(self, pk: str, *, keep: str | None = None) -> None:
+        found = [{"pk": raw["pk"], "sk": raw["sk"]} for raw in self._query(pk)]
+        keys = [key for key in found if key["sk"]["S"] != keep]
         for start in range(0, len(keys), 25):
             batch = [{"DeleteRequest": {"Key": key}} for key in keys[start : start + 25]]
             for attempt in range(6):
@@ -254,9 +292,20 @@ class MemoryStore:
         with self._lock:
             return _load(self._items.pop((pk, sk), None))
 
-    def delete_all(self, pk: str) -> None:
+    def increment(self, pk: str, sk: str, field: str, *, below: int) -> bool:
         with self._lock:
-            for key in [k for k in self._items if k[0] == pk]:
+            item = self.get(pk, sk)
+            if item is None or item[field] >= below:
+                return False
+            return self.put(item | {field: item[field] + 1})
+
+    def move(self, old: Item, new: Item) -> bool:
+        with self._lock:
+            return self.take(old["pk"], old["sk"]) is not None and self.put(new)
+
+    def delete_all(self, pk: str, *, keep: str | None = None) -> None:
+        with self._lock:
+            for key in [k for k in self._items if k[0] == pk and k[1] != keep]:
                 del self._items[key]
 
 

@@ -3,7 +3,7 @@ import type { Entry } from "../services";
 /** Learning and school: language apps, study help, courses, coding, books and course literature, högskoleprovet, study abroad, graduation. Most used first. */
 const study: Entry[] = [
   ["duolingo", "Duolingo", "subscriptions", "duolingo.com", "duo lingo,doulingo,duolingu,duolngo,duolingo super,super duolingo,duolingo max,duo,ugglan,schack,språk,språkapp,språkinlärning,lära sig språk,plugga språk,glosor,language,languages,language learning,learn language,engelska,spanska,franska,tyska,italienska,japanska,koreanska,english,spanish"],
-  ["quizlet", "Quizlet", "subscriptions", "quizlet.com", "quizlett,quiz let,quislet,quizlet plus,flashcards,flash cards,glosor,quiz,förhör,memorera,plugga,plugg,studera,study,studier,skola,school,student,prov,tenta"],
+  ["quizlet", "Quizlet", "subscriptions", "quizlet.com", "quizlett,quiz let,quislet,quizlet plus,flashcards,flash cards,glosor,quiz,förhör,memorera,plugga,plugg,studera,study,studier,skola,school,student,prov,tenta,omtenta"],
   ["kahoot", "Kahoot!", "subscriptions", "kahoot.com", "kahot,kahoot plus,cahoot,quiz,frågesport,plugga,plugg,studera,study,studier,skola,school,student,prov,tenta,lärare"],
   ["adlibris", "Adlibris", "other", "adlibris.com", "ad libris,adlibri,adlibriss,adlibris pocket,pocket shop,pocketshop,garn,pussel,bok,böcker,bocker,bokhandel,bokaffär,book,books,bookstore,bookshop,pocket,roman,läsa,julklapp,kurslitteratur,kursbok,kursböcker,studentlitteratur,course literature,textbook,textbooks,student,universitet,högskola"],
   ["akademibokhandeln", "Akademibokhandeln", "other", "akademibokhandeln.se", "akademi bokhandeln,akademibokhandel,bokomloppet,bok,böcker,bocker,bokhandel,bokaffär,book,books,bookstore,bookshop,pocket,roman,läsa,julklapp,kurslitteratur,kursbok,kursböcker,studentlitteratur,course literature,textbook,textbooks,student,universitet,högskola,begagnad kurslitteratur,begagnade böcker,second hand,used books,sälja böcker,köp och sälj"],
@@ -165,7 +165,7 @@ const study: Entry[] = [
   ["hyperisland", "Hyper Island", "other", "hyperisland.com", "hyperisland,design,digital,utbildning,skola,kurs,kurser,course,education,school,terminsavgift,tuition"],
   ["technigo", "Technigo", "other", "technigo.io", "teknigo,bootcamp,kodbootcamp,coding bootcamp,programmering,programmera,koda,kodning,coding,programming,learn to code,python,javascript,webbutveckling,utbildning,skola,kurs,kurser,course,education,school,terminsavgift,tuition"],
   ["kulturama", "Kulturama", "other", "kulturama.se", "dans,sång,teater,musik,konst,utbildning,skola,kurs,kurser,course,education,school,terminsavgift,tuition"],
-  ["ef", "EF", "other", "ef.se", "education first,ef language,ef språkresor,ef språkresa,ef education first,utbytesår,utbytesstudent,utlandsstudier,exchange year,exchange student,high school,usa,språkresa,studera utomlands,study abroad,språkkurs"],
+  ["ef", "EF", "other", "ef.se", "education first,ef language,ef språkresor,ef språkresa,ef education first,utbytesår,utbytesstudent,utlandsstudier,exchange year,exchange student,high school,usa,språkresa,studera utomlands,study abroad,språkkurs,utbytestermin"],
   ["sts", "STS", "other", "sts-education.com", "sts education,sts språkresor,student travel schools,utbytesår,utbytesstudent,utlandsstudier,exchange year,exchange student,high school,usa,språkresa,studera utomlands,study abroad,språkkurs"],
   ["educatius", "Educatius", "other", "educatius.se", "explorius,explorious,edukatius,utbytesår,utbytesstudent,utlandsstudier,exchange year,exchange student,high school,usa,språkresa,studera utomlands,study abroad"],
   ["afs", "AFS", "other", "afs.se", "afs interkultur,american field service,utbytesår,utbytesstudent,utlandsstudier,exchange year,exchange student,high school,usa,språkresa,studera utomlands,study abroad"],
@@ -406,6 +406,7 @@ const study: Entry[] = [
   ["kodeco", "Kodeco", "subscriptions", "kodeco.com", "ray wenderlich,raywenderlich,raywenderlich.com,kodeko,ios tutorials,swift,swiftui,kotlin,flutter,lära sig koda,kurs,programmering,learn to code"],
   ["rytmus", "Rytmus", "other", "rytmus.se", "rytmus musikergymnasium,rytmus gymnasium,ritmus,rytmus stockholm,musikgymnasium,musikskola,music school,gymnasium,skola,school,musik"],
   ["timeedit", "TimeEdit", "other", "timeedit.com", "time edit,timeedit schema,timeedit web,schema,schedule,universitet,university,högskola,student,studier,lokalbokning,boka grupprum"],
+  ["leanpub", "Leanpub", "other", "leanpub.com", "lean pub,e-bok,ebook,e-böcker,böcker,books,självpublicering,self publishing"],
 ];
 
 export default study;

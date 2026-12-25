@@ -2,9 +2,9 @@ import type { Entry } from "../services";
 
 /** Food shops, meal kits, ready meals, protein and vitamins, food brands and recipe apps. Most used first. */
 const groceries: Entry[] = [
-  ["ica", "ICA", "food", "ica.se", "ica nära,ica maxi,maxi,maxi ica,ica kvantum,kvantum,ica supermarket,ica stammis,ica matkasse,ika,mat,matbutik,mataffär,matvaror,livsmedel,handla mat,veckohandla,snabbköp,supermarket,groceries,grocery store,food shop,ica malmborgs,malmborgs,ica tuna,ica gourmet"],
-  ["willys", "Willys", "food", "willys.se", "willy:s,willies,wilys,villys,willys hemma,willys plus,eldorado,lågpris,billig mat,mat,matbutik,mataffär,matvaror,livsmedel,handla mat,veckohandla,snabbköp,supermarket,groceries,grocery store,food shop"],
-  ["coop", "Coop", "food", "coop.se", "stora coop,coop nära,coop konsum,konsum,coop forum,coop medlem,coop matkasse,koop,änglamark,mat,matbutik,mataffär,matvaror,livsmedel,handla mat,veckohandla,snabbköp,supermarket,groceries,grocery store,food shop"],
+  ["ica", "ICA", "food", "ica.se", "ica nära,ica maxi,maxi,maxi ica,ica kvantum,kvantum,ica supermarket,ica stammis,ica matkasse,ika,mat,matbutik,mataffär,matvaror,livsmedel,handla mat,veckohandla,snabbköp,supermarket,groceries,grocery store,food shop,ica malmborgs,malmborgs,ica tuna,ica gourmet,kakdeg,snabbmakaroner"],
+  ["willys", "Willys", "food", "willys.se", "willy:s,willies,wilys,villys,willys hemma,willys plus,eldorado,lågpris,billig mat,mat,matbutik,mataffär,matvaror,livsmedel,handla mat,veckohandla,snabbköp,supermarket,groceries,grocery store,food shop,wyllis,wille,kakdeg,snabbmakaroner"],
+  ["coop", "Coop", "food", "coop.se", "stora coop,coop nära,coop konsum,konsum,coop forum,coop medlem,coop matkasse,koop,änglamark,mat,matbutik,mataffär,matvaror,livsmedel,handla mat,veckohandla,snabbköp,supermarket,groceries,grocery store,food shop,kakdeg,snabbmakaroner"],
   ["lidl", "Lidl", "food", "lidl.se", "lidl plus,liddl,lidel,lågpris,billig mat,tysk,bageri,mat,matbutik,mataffär,matvaror,livsmedel,handla mat,veckohandla,snabbköp,supermarket,groceries,grocery store,food shop"],
   ["hemkop", "Hemköp", "food", "hemkop.se", "hem köp,hemköb,klubb hemköp,axfood,mat,matbutik,mataffär,matvaror,livsmedel,handla mat,veckohandla,snabbköp,supermarket,groceries,grocery store,food shop"],
   ["citygross", "City Gross", "food", "citygross.se", "citygross,city groz,storköp,stormarknad,axfood,mat,matbutik,mataffär,matvaror,livsmedel,handla mat,veckohandla,snabbköp,supermarket,groceries,grocery store,food shop"],
@@ -46,7 +46,7 @@ const groceries: Entry[] = [
   ["xtra", "X-tra", "food", "x-tra.se", "xtra,x tra,coop xtra,coop x-tra,lågpris,billig mat,mat,matbutik,mataffär,matvaror,livsmedel,handla mat,veckohandla,snabbköp,supermarket,groceries,grocery store,food shop"],
   ["direkten", "Direkten", "food", "direkten.se", "direkten kiosk,direkten butik,spel,snus,godis,paket,närbutik,närlivs,kiosk,jourbutik,convenience store,matbutik,mataffär,groceries"],
   ["pekas", "Pekås", "food", "pekas.se", "pekas,pekå,bra mat billigt,lågpris,mat,matbutik,mataffär,matvaror,livsmedel,handla mat,veckohandla,snabbköp,supermarket,groceries,grocery store,food shop"],
-  ["matmissionen", "Matmissionen", "food", "matmissionen.se", "mat missionen,stadsmissionen,social matbutik,rädda mat,matsvinn,food waste,billig mat,medlem,mat,matbutik,mataffär,matvaror,livsmedel,handla mat,veckohandla,snabbköp,supermarket,groceries,grocery store,food shop"],
+  ["matmissionen", "Matmissionen", "food", "matmissionen.se", "mat missionen,social matbutik,rädda mat,matsvinn,food waste,billig mat,medlem,mat,matbutik,mataffär,matvaror,livsmedel,handla mat,veckohandla,snabbköp,supermarket,groceries,grocery store,food shop"],
   ["automat", "AutoMat", "food", "auto-mat.store", "auto mat,auto-mat,never closed,neverclosed,obemannad butik,obemannad,dygnet runt,24 timmar,öppet dygnet runt,unmanned store,närbutik,matbutik,mataffär,groceries"],
   ["ploq", "PLOQ", "food", "ploq.se", "plock,ploc,plok,obemannad butik,obemannad,dygnet runt,24 timmar,öppet dygnet runt,unmanned store,närbutik,matbutik,mataffär,groceries"],
   ["24food", "24Food", "food", "24food.se", "24 food,24foods,obemannad butik,obemannad,dygnet runt,24 timmar,öppet dygnet runt,unmanned store,närbutik,matbutik,mataffär,groceries"],

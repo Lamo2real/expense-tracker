@@ -42,12 +42,27 @@ put_folder() {
   done
 }
 
+# Changes when a logo does, and when their cache time does.
+logos_version() {
+  { echo "$1"; find logos -type f -not -name ".*" -print0 | LC_ALL=C sort -z | xargs -0 sha256sum; } | sha256sum | cut -d ' ' -f 1
+}
+
 upload() {
-  local distribution=$1 file id
-  local -a others=() paths
+  local distribution=$1 file id logos old_logos
+  local logo_cache="public, max-age=2592000" # no hash in the name, so these can change
+  local -a others=() paths=("/" "/index.html")
 
   put_folder assets "public, max-age=31536000, immutable"
-  put_folder logos "public, max-age=2592000" # no hash in the name, so these can change
+
+  # There are thousands of logos, so they stay as they are, also in the edge caches, unless one changed.
+  logos=$(logos_version "$logo_cache")
+  old_logos=$(aws s3 cp "s3://$bucket/logos.version" - 2>/dev/null) || old_logos=
+  if [[ $logos != "$old_logos" ]]; then
+    # Gone until everything is done, so that the deploy after one that stopped halfway sends the logos again.
+    aws s3 rm "s3://$bucket/logos.version" --only-show-errors
+    put_folder logos "$logo_cache"
+    paths+=("/logos/*")
+  fi
 
   while read -r file; do
     others+=("$file")
@@ -58,10 +73,14 @@ upload() {
   done < <(find . -type f -not -path "./assets/*" -not -path "./logos/*" -not -name index.html -not -name ".*" | sed 's|^\./||' | sort)
   put index.html "no-cache"
 
-  paths=("/" "/index.html" "/logos/*" "${others[@]/#//}")
+  paths+=("${others[@]/#//}")
   id=$(aws cloudfront create-invalidation --distribution-id "$distribution" --paths "${paths[@]}" \
     --query Invalidation.Id --output text)
   aws cloudfront wait invalidation-completed --distribution-id "$distribution" --id "$id"
+
+  if [[ $logos != "$old_logos" ]]; then
+    printf %s "$logos" | aws s3 cp - "s3://$bucket/logos.version" --only-show-errors --content-type text/plain
+  fi
 }
 
 # Removes hashed files that are in neither this release nor the one before it: people may still have that one open.

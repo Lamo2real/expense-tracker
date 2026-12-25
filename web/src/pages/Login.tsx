@@ -3,7 +3,7 @@ import { api, ApiFail } from "../lib/api";
 import { defineCopy, lang, setLang } from "../lib/i18n";
 import { signInWithPasskey } from "../lib/passkey";
 import { go } from "../lib/router";
-import { start } from "../lib/store";
+import { signedIn } from "../lib/store";
 import type { Me } from "../lib/types";
 import { Button, Field, SendButton, TextInput, toast } from "../ui";
 import { codeDigits, looksLikeEmail } from "./auth/code";
@@ -64,7 +64,7 @@ const sendCode = (email: string) => api.post<void>("/api/auth/code", { email, la
 
 /** Loads the app. The first time, the short welcome on the invite page comes before it. */
 function enter(user: Me) {
-  void start();
+  void signedIn();
   go(user.onboarded ? "/" : "/invite", { replace: true });
 }
 
@@ -154,15 +154,9 @@ function EmailStep({ email, onEmail, onSent, onBack }: EmailStepProps) {
     }
   };
 
-  // Enter on the keyboard does the same as the button.
-  const submit = (event: Event) => {
-    event.preventDefault();
-    form.current?.querySelector<HTMLButtonElement>(".send")?.click();
-  };
-
   return (
     <Frame title={t("emailTitle")} text={t("emailText")} corner={<Language />}>
-      <form class="auth-actions" ref={form} onSubmit={submit} noValidate>
+      <form class="auth-actions" ref={form} onSubmit={(event) => event.preventDefault()} noValidate>
         <Field label={t("email")} error={error}>
           <TextInput type="email" name="email" value={email} onInput={onEmail} readOnly={locked} autocomplete="email"
             autocapitalize="none" spellcheck={false} enterkeyhint="send" />
@@ -199,9 +193,9 @@ function CodeStep({ email, onChange }: { email: string; onChange: () => void }) 
     }
   };
 
-  const type = (field: HTMLInputElement) => {
-    const digits = codeDigits(field.value);
-    field.value = digits;
+  const type = (text: string) => {
+    const digits = codeDigits(text);
+    input.current!.value = digits;
     if (busy || digits === code) return;
     setCode(digits);
     void verify(digits);
@@ -231,9 +225,8 @@ function CodeStep({ email, onChange }: { email: string; onChange: () => void }) 
     <Frame title={t("codeTitle")} text={t("codeText", { email: email.trim() })}>
       <form class="auth-actions" onSubmit={submit}>
         <Field label={t("code")} error={error}>
-          <input ref={input} class="input login-code" type="text" name="code" inputMode="numeric" autocomplete="one-time-code"
-            enterkeyhint="go" value={code} readOnly={busy} aria-invalid={error ? true : undefined}
-            onInput={(event) => type(event.currentTarget)} />
+          <TextInput ref={input} class="input login-code" name="code" inputMode="numeric" autocomplete="one-time-code"
+            enterkeyhint="go" value={code} readOnly={busy} onInput={type} />
         </Field>
         <Button variant="cta" type="submit" full busy={busy} disabled={code.length < 6}>{t("signIn")}</Button>
         <Button full busy={resending} disabled={seconds > 0 || busy} onClick={resend}>

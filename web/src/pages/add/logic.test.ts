@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { buildLoan, draftFromLoan, firstMonth, parsePercent } from "./logic";
+import { setLang } from "../../lib/i18n";
+import type { Loan, Recurring } from "../../lib/types";
+import { buildLoan, draftFromLoan, buyCategory, firstMonth, parsePercent, startLimit, withoutExtra } from "./logic";
 
 const draft = { ...draftFromLoan(undefined, "2026-03-15"), principal: 120_000_00, percent: "6", years: "10" };
 
@@ -26,6 +28,33 @@ describe("add sheet logic", () => {
     expect(buildLoan({ ...draft, principal: null, years: "" }, "Loan")).toEqual({ input: null, missing: ["principal", "term"] });
     expect(buildLoan({ ...draft, method: "fixed" }, "Loan").missing).toEqual(["payment"]);
     expect(buildLoan({ ...draft, rates: [{ month: "2026-03", percent: "5" }] }, "Loan").missing).toEqual(["rates"]);
+  });
+
+  it("writes the interest as the language does", () => {
+    const loan = { rates: [{ from: "2026-01", bp: 385 }, { from: "2027-01", bp: 400 }], extras: [], months: 12, start: "2026-01-25" } as unknown as Loan;
+    setLang("en");
+    expect(draftFromLoan(loan, "")).toMatchObject({ percent: "3.85", rates: [{ month: "2027-01", percent: "4" }] });
+    setLang("sv");
+    expect(draftFromLoan(loan, "").percent).toBe("3,85");
+  });
+
+  it("knows how late a first payment may move", () => {
+    const cost = { prices: [{ from: "2026-01" }], pauses: [], end: null } as unknown as Recurring;
+    expect(startLimit(cost)).toBeNull();
+    expect(startLimit({ ...cost, end: "2026-12" })).toBe("2027-01");
+    expect(startLimit({ ...cost, end: "2026-12", pauses: [{ from: "2026-05", to: "2026-06" }] })).toBe("2026-05");
+    expect(startLimit({ ...cost, prices: [...cost.prices, { from: "2026-03", amount: 1, every: 1 }] })).toBe("2026-03");
+  });
+
+  it("shows the normal payment and the extra apart", () => {
+    const row = { month: "2026-03", payment: 108_980_90, interest: 5_833_33, principal: 103_147_57, balance: 0 };
+    const extras = [{ month: "2026-03", amount: 100_000_00 }, { month: "2026-04", amount: 5_00 }];
+    expect(withoutExtra(row, extras)).toEqual({ payment: 8_980_90, interest: 5_833_33, principal: 3_147_57, extra: 100_000_00 });
+    expect(withoutExtra({ ...row, month: "2026-05" }, extras)).toMatchObject({ payment: 108_980_90, extra: 0 });
+  });
+
+  it("lets the company say what was bought, unless it sells no things", () => {
+    expect((["food", "electricity", "loans", "subscriptions", undefined] as const).map(buyCategory)).toEqual(["food", "electricity", null, null, null]);
   });
 
   it("explains the first payment of each method", () => {

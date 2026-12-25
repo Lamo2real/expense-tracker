@@ -76,7 +76,7 @@ const stores: Entry[] = [
   ["iboxen", "iBoxen", "other", "iboxen.se", "i boxen,ibox,paketskåp,paket,parcel,package,frakt,shipping,leverans,delivery,ombud,paketbox,skicka paket,spåra paket,porto,retur"],
   ["earlybird", "Early Bird", "other", "earlybird.se", "earlybird,morgonleverans,tidningsbud,paket,parcel,package,frakt,shipping,leverans,delivery,ombud,paketbox,skicka paket,spåra paket,porto,retur"],
   ["gls", "GLS", "other", "gls-group.com", "general logistics systems,paket,parcel,package,frakt,shipping,leverans,delivery,ombud,paketbox,skicka paket,spåra paket,porto,retur"],
-  ["parcel", "Parcel", "subscriptions", "parcelapp.net", "parcel app,paketspårning,package tracker,tracking,spåra paket,paket,frakt,leverans"],
+  ["parcel", "Parcel", "subscriptions", "parcel.app", "parcel app,paketspårning,package tracker,tracking,spåra paket,paket,frakt,leverans,parcelapp"],
   ["tullverket", "Tullverket", "other", "tullverket.se", "tull,tullen,tullavgift,customs,import,importmoms,moms,importavgift,vat,myndighet,avgift,avgifter,fee,authority,paket från usa"],
   ["wish", "Wish", "other", "wish.com", "wich,whish,nätbutik,näthandel,webbshop,e-handel,online shopping,shopping,köp online,kina,china,billigt,cheap,paket från kina"],
   ["joom", "Joom", "other", "joom.com", "jom,nätbutik,näthandel,webbshop,e-handel,online shopping,shopping,köp online,kina,china,billigt,cheap,paket från kina"],
@@ -217,7 +217,7 @@ const stores: Entry[] = [
   ["miljopartiet", "Miljöpartiet", "other", "mp.se", "mp,de gröna,grön ungdom,parti,politik,politiskt parti,political party,medlemsavgift,partimedlem,ungdomsförbund,medlemskap,politics"],
   ["kristdemokraterna", "Kristdemokraterna", "other", "kristdemokraterna.se", "kd,kdu,parti,politik,politiskt parti,political party,medlemsavgift,partimedlem,ungdomsförbund,medlemskap,politics"],
   ["liberalerna", "Liberalerna", "other", "liberalerna.se", "luf,liberala ungdomsförbundet,parti,politik,politiskt parti,political party,medlemsavgift,partimedlem,ungdomsförbund,medlemskap,politics"],
-  ["stockholmsstad", "Stockholms stad", "other", "start.stockholm", "stockholms kommun,stockholm stad,kommun,municipality,förskoleavgift,fritidsavgift,fritids,dagis,kulturskola,musikskola,simhall,bibliotek,förseningsavgift,avgift,parkeringsbot,fee"],
+  ["stockholmsstad", "Stockholms stad", "other", "start.stockholm", "stockholms kommun,stockholm stad,kommun,municipality,förskoleavgift,fritidsavgift,fritids,dagis,kulturskola,musikskola,simhall,bibliotek,förseningsavgift,avgift,parkeringsbot,fee,eriksdalsbadet"],
   ["goteborgsstad", "Göteborgs Stad", "other", "goteborg.se", "göteborgs kommun,göteborg stad,kommun,municipality,förskoleavgift,fritidsavgift,fritids,dagis,kulturskola,musikskola,simhall,bibliotek,förseningsavgift,avgift,parkeringsbot,fee"],
   ["uppsalakommun", "Uppsala kommun", "other", "uppsala.se", "uppsala,kommun,municipality,förskoleavgift,fritidsavgift,fritids,dagis,kulturskola,musikskola,simhall,bibliotek,förseningsavgift,avgift,parkeringsbot,fee"],
   ["linkopingskommun", "Linköpings kommun", "other", "linkoping.se", "linköping,kommun,municipality,förskoleavgift,fritidsavgift,fritids,dagis,kulturskola,musikskola,simhall,bibliotek,förseningsavgift,avgift,parkeringsbot,fee"],
@@ -427,6 +427,11 @@ const stores: Entry[] = [
   ["mariebergcentrum", "Marieberg Galleria", "other", "marieberggalleria.se", "marieberg,club marieberg,marieberg centrum,marieberg örebro,marieberg köpcentrum,köpcentrum,galleria,shoppingcenter,shopping mall,mall,shopping,örebro"],
   ["peppapig", "Peppa Pig", "family", "peppapig.com", "greta gris,peppa,peppa gris,peppapig,world of peppa pig,peppa pig netflix,barnprogram,barnspel,kids game,kids,barn,leksaker"],
   ["zippo", "Zippo", "other", "zippo.com", "zipo,zippo tändare,zippo lighter,tändare,lighter,tändarbensin,handvärmare,present"],
+  ["partaj", "Partaj", "fun", "partaj.se", "partaj.se,partaj butik,partajbutik,ballonger,dekorationer,fest,festartiklar,kalas,dukning,studentskylt,party,balloons"],
+  ["heroncity", "Heron City", "fun", "heroncity.se", "heroncity,kungens kurva,köpcentrum,shopping center,mall,nöjescenter,stockholm"],
+  ["tiltify", "Tiltify", "other", "tiltify.com", "tilt ify,välgörenhet,donation,charity,charity stream,insamling,fundraiser"],
+  ["gfuel", "G FUEL", "food", "gfuel.com", "gfuel,gamma labs,energy drink,energidryck,dryck,drink,gaming"],
+  ["overclockersuk", "Overclockers UK", "fun", "overclockers.co.uk", "overclockers,ocuk,overclocker,datordelar,pc parts,pc,grafikkort,gaming pc,computer"],
 ];
 
 export default stores;

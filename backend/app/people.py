@@ -60,8 +60,10 @@ def change_person(req: Request) -> dict[str, Any]:
         _update(person, {"status": "disabled"})
         auth.revoke_sessions(db, person["id"])
     elif status == "active" and person["status"] == "disabled":
-        # `invite` is cleared when someone joins, so whoever still has one was never active.
-        _update(person, {"status": "invited" if person.get("invite") else "active"})
+        # Only someone who never joined can be invited again: the email of an invite can be changed.
+        # A person whose deletion was cut short stays off, and can only be deleted again.
+        changes = {"status": "active" if person.get("joined", True) else "invited"}
+        _update(person, changes, expect={"status": "disabled", "deleting": None})
     return person_json(_person(req))
 
 
@@ -89,11 +91,13 @@ def _person(req: Request) -> Item:
     return person
 
 
-def _update(person: Item, changes: Item) -> Item:
-    changed = db.update(person["pk"], "PROFILE", changes)
-    if not changed:
-        raise ApiError(404, "not_found")  # deleted a moment ago
-    return changed
+def _update(person: Item, changes: Item, *, expect: Item | None = None) -> Item:
+    changed = db.update(person["pk"], "PROFILE", changes, expect=expect)
+    if changed:
+        return changed
+    if db.get(person["pk"], "PROFILE"):
+        raise ApiError(409, "conflict")
+    raise ApiError(404, "not_found")  # deleted a moment ago
 
 
 def _create(email: str, name: str, lang: str) -> Item:
@@ -116,6 +120,7 @@ def _create(email: str, name: str, lang: str) -> Item:
         "role": "user",
         "lang": lang,
         "status": "invited",
+        "joined": False,  # true for good from the first sign-in
         "created": created,
         "sessions_from": now,  # a reused id must not bring old sessions back to life
     }
@@ -130,7 +135,7 @@ def _change_email(person: Item, email: str) -> Item:
 
     Claim the new email, free the old one, then change the profile. After a crash halfway, the old
     address no longer signs in and the same change can be sent again."""
-    if person["status"] != "invited":
+    if person["status"] != "invited" or person.get("joined"):
         raise ApiError(409, "already_joined")
     new_link = {"pk": f"EMAIL#{email}", "sk": "USER", "user_id": person["id"]}
     if not db.put(new_link, if_absent=True):

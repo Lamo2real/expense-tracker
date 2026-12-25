@@ -45,7 +45,7 @@ def _secret(key: str) -> str:
         _values.clear()
         _values.update({names[p["Name"]]: p["Value"] for p in found})
         _expires = time.time() + _MAX_AGE
-    return _values[key]
+    return _values.get(key, "unset")  # what a parameter holds before the owner has set it
 
 
 def _ssm():

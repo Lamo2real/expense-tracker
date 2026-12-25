@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Category, MonthTotal, Purchase, Recurring } from "../../lib/types";
-import { bars, change, normalMonth, periodTotal, priceRises, ranked, yearlySubscriptions } from "./logic";
+import { bars, change, joinYears, normalMonth, periodTotal, priceRises, ranked, yearlySubscriptions } from "./logic";
 
 const buy = (date: string, amount: number, category: Category = "food"): Purchase =>
   ({ id: date + amount, name: "x", category, service: null, date, amount });
@@ -20,7 +20,7 @@ const all = { category: null, kind: "all" } as const;
 
 test("planned months stay out of the year so far and the normal month", () => {
   const year = bars(data, all);
-  expect(periodTotal(year, null, "2026-03")).toEqual({ fixed: 2000, purchases: 580, total: 2580 });
+  expect(periodTotal(year, null, "2026-03")).toEqual({ fixed: 2000, purchases: 580, extra: 0, total: 2580 });
   expect(year.filter((b) => b.planned)).toHaveLength(9);
   expect(normalMonth(data, year)).toEqual({ amount: 1500, count: 1 }); // January had no costs
 });
@@ -40,6 +40,33 @@ test("this month is compared up to the same day, finished months in full", () =>
   expect(change(data, all, "2026-03", 10)).toBe(-20); // 1080 against 1100, not 1500
   expect(change(data, all, "2026-02", 10)).toBeNull(); // nothing in January
   expect(change(data, all, "2026-04", 10)).toBeNull();
+});
+
+test("a purchase dated later this month counts, as in the total above", () => {
+  const later = { ...data, purchases: [...purchases, buy("2026-03-30", 7)] };
+  expect(change(later, all, "2026-03", 10)).toBe(-13);
+});
+
+test("an extra loan repayment is part of the month, but not fixed and not normal", () => {
+  const paid = months.map((m) => (m.month === "2026-02"
+    ? { ...m, total: m.total + 9000, fixed: m.fixed + 9000, extra: 8000, by_category: { ...m.by_category, loans: 9000 } } : m));
+  const year = { ...data, overview: { ...data.overview, months: paid } };
+  expect(bars(year, all)[1]).toMatchObject({ fixed: 2000, purchases: 500, extra: 8000, total: 10500 });
+  expect(bars(year, { category: "loans", kind: "fixed" })[1]).toMatchObject({ extra: 0, total: 1000 });
+  expect(bars(year, { category: "home", kind: "all" })[1]!.total).toBe(1000);
+  expect(normalMonth(year, bars(year, all))).toEqual({ amount: 2500, count: 1 });
+  expect(ranked(year, "all", "2026-02")[0]).toEqual({ category: "loans", amount: 9000 });
+});
+
+test("January looks back at the year before", () => {
+  const january = {
+    purchases: [buy("2027-01-02", 60)],
+    overview: { year: 2027, current_month: "2027-01", months: [{ month: "2027-01", fixed: 1000, total: 1060, by_category: { home: 1000, food: 60 } }] },
+  };
+  const both = joinYears(data, january);
+  expect(normalMonth(both, bars(both, all))).toEqual({ amount: Math.round((11000 + 580) / 11), count: 11 });
+  expect(change(both, all, "2027-01", 5)).toBe(60);
+  expect(change(january, all, "2027-01", 5)).toBeNull();
 });
 
 test("subscriptions per year and price rises use prices that have started", () => {

@@ -1,19 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::{
-    net::TcpStream,
-    sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-    },
-    thread,
-    time::Duration,
-};
-
 use tauri::{
-    App, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
-    webview::{NewWindowResponse, PageLoadEvent},
-    window::Color,
+    App, Url, WebviewUrl, WebviewWindowBuilder, webview::NewWindowResponse, window::Color,
 };
 use tauri_plugin_window_state::StateFlags;
 
@@ -32,10 +20,9 @@ fn main() {
         .expect("Kolla could not start");
 }
 
-/// Starts on the bundled waiting page (`ui/`), then moves on to the site as soon as it can be reached.
+/// Starts on the bundled waiting page (`ui/`), which moves on to the site as soon as it answers.
 fn open_window(app: &App) -> tauri::Result<()> {
     let site = Url::parse(APP_URL).expect("KOLLA_URL is not a valid address");
-    let opened = Arc::new(AtomicBool::new(false));
 
     let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
         .title("Kolla")
@@ -45,54 +32,23 @@ fn open_window(app: &App) -> tauri::Result<()> {
         .center()
         .background_color(PAPER)
         .visible(false) // shown below, once its last position is restored
-        .initialization_script("window.__DESKTOP__ = true;")
-        .on_navigation({
-            let site = site.clone();
-            move |url| {
-                let stay = belongs_here(url, &site);
-                if !stay {
-                    open_in_browser(url);
-                }
-                stay
+        .initialization_script(format!(
+            "window.__DESKTOP__ = true; window.__KOLLA_URL__ = {:?};",
+            site.as_str()
+        ))
+        .on_navigation(move |url| {
+            let stay = belongs_here(url, &site);
+            if !stay {
+                open_in_browser(url);
             }
+            stay
         })
         .on_new_window(|url, _| {
             open_in_browser(&url);
             NewWindowResponse::Deny
         })
-        .on_page_load({
-            let site = site.clone();
-            let opened = opened.clone();
-            move |_, page| {
-                if page.event() == PageLoadEvent::Finished && page.url().origin() == site.origin() {
-                    opened.store(true, Ordering::Relaxed);
-                }
-            }
-        })
         .build()?;
-    window.show()?;
-
-    thread::spawn(move || open_site(&window, &site, &opened));
-    Ok(())
-}
-
-fn open_site(window: &WebviewWindow, site: &Url, opened: &AtomicBool) {
-    while !opened.load(Ordering::Relaxed) {
-        let reachable = can_reach(site);
-        if reachable {
-            let _ = window.navigate(site.clone());
-        }
-        // A started load gets time to finish before it is tried again.
-        thread::sleep(Duration::from_secs(if reachable { 20 } else { 2 }));
-    }
-}
-
-fn can_reach(site: &Url) -> bool {
-    site.socket_addrs(|| None).is_ok_and(|addresses| {
-        addresses
-            .iter()
-            .any(|address| TcpStream::connect_timeout(address, Duration::from_secs(3)).is_ok())
-    })
+    window.show()
 }
 
 /// Only the site and the bundled waiting page (tauri://localhost, on Windows http://tauri.localhost) open in the window.

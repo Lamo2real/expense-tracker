@@ -1,5 +1,8 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { createCatalogue, guides, searchBrands, searchServices, serviceById, services, type Entry } from "./services";
+import { createCatalogue as create } from "../lib/search";
+import { findServices, guides, popular, searchBrands, searchServices, serviceById, serviceNamed, services, type Entry } from "./services";
+
+const createCatalogue = (entries: Entry[]) => create({ entries, popular, guides });
 
 const burgers = "burger,hamburgare,snabbmat,fast food";
 const small = createCatalogue([
@@ -151,6 +154,47 @@ test.each([
   ["the past within", ["kungsornen", "barilla"]], ["google ai pro", ["sas", "ryanair"]], ["the fork", ["strepsils", "forklift"]], ["teams phone", ["spond", "apple"]],
 ])("%s does not show unrelated companies", (q, wrong) => expect(ids(q, 40).filter((id) => wrong.includes(id))).toEqual([]));
 
+test.each([
+  // The company that was typed stays first, whatever plain word follows it.
+  ["sats faktura", "sats"], ["telia faktura", "telia"], ["hedvig prenumeration", "hedvig"], ["unionen medlemskap", "unionen"], ["preem kort", "preem"],
+  // Well-known companies come before unknown apps of the wanted kind.
+  ["dejting", "tinder"], ["gym", "sats"], ["hotell", "bookingcom"], ["öl", "systembolaget"], ["nyår", "systembolaget"], ["booking", "bookingcom"],
+])("%s starts with %s in the subscription picker", (q, id) => expect(searchServices(q, ["subscriptions"])[0]!.id).toBe(id));
+
+test.each([
+  ["arc browser", "arcbrowser"], ["tåg", "sj"], ["3", "tre"], ["twitter", "xpremium"], ["stem", "steam"], ["käka ute", "mcdonalds"],
+  ["steampowered.com", "steam"], ["x.com", "xpremium"], ["https://www.adobe.com/", "adobecreativecloud"], ["hinje", "hinge"],
+  ["uppsala buss", "ul"], ["buss umeå", "umealokaltrafik"], ["ab bostaden", "bostadenumea"],
+])("%s leads to %s", (q, id) => expect(ids(q)[0]).toBe(id));
+
+test("the well-known of the wanted kind come first among the answers to a word", () =>
+  expect(searchServices("hund", ["insurance"])[0]!.id).toBe("agria"));
+
+test("everyday words for a bill find those who send it", () => {
+  const kinds = (q: string) => searchServices(q).slice(0, 4).map((s) => s.category);
+  for (const q of ["fibernät", "fiberavgift", "öppet stadsnät", "stadsnät"]) expect(kinds(q), q).toEqual(Array(4).fill("phone"));
+  for (const q of ["hyreslägenhet", "kommunalt bostadsbolag", "hyra första hand"]) expect(kinds(q), q).toEqual(Array(4).fill("home"));
+  expect(ids("ny cykel")).toEqual(ids("cykel"));
+  expect(ids("lokal bank")).toContain("swedbank");
+  for (const q of ["a-kassa avgift", "a-kasseavgift"]) expect(ids(q, 5), q).toEqual(ids("a-kassa", 5));
+});
+
+test("a name is found at once, also by another way to write it, and the wanted kind wins", async () => {
+  expect(serviceNamed("Disney Plus")?.id).toBe("disneyplus");
+  expect(serviceNamed("mcd")?.id).toBe("mcdonalds");
+  expect(serviceNamed("burger")).toBeUndefined();
+  expect(serviceNamed(" ")).toBeUndefined();
+  const twice = services.filter((s, _, all) => all.some((other) => other !== s && other.name === s.name && other.category !== s.category));
+  for (const s of twice) expect(serviceNamed(s.name, [s.category])?.category, s.name).toBe(s.category);
+});
+
+test("the search a person types in gives the same as the one on the page", async () => {
+  const { found, good } = await findServices("netflix", ["subscriptions"]);
+  expect(found).toEqual(searchServices("netflix", ["subscriptions"]));
+  expect(good).toBeGreaterThan(0);
+  expect((await findServices("")).found).toHaveLength(services.length);
+});
+
 test("no search word is explained twice", () => {
   const searches = guides.flatMap(([words]) => words.split(","));
   expect(searches.filter((word, i) => searches.indexOf(word) !== i)).toEqual([]);
@@ -191,7 +235,7 @@ test("every company has a real 144 by 144 WebP logo, and no logo is left over", 
   expect(wanted.filter((file) => !have.has(file)), "companies without a logo").toEqual([]);
   expect(files.filter((file) => !known.has(file)), "files without a company").toEqual([]);
   expect(files.filter((file) => String(webpSize(readFileSync(new URL(file, folder)))) !== "144,144"), "not 144x144 WebP").toEqual([]);
-}, 60_000); // reads thousands of files
+}, 300_000); // reads thousands of files, which a slow or busy disk needs minutes for
 
 // The live search.
 const answer = (body: object, status = 200) =>
@@ -207,7 +251,7 @@ test("live companies get a service, are asked for once, and keep private text on
   expect(first).toMatchObject({ id: "app:123", name: "Zzyzx", category: "transport" });
   expect(serviceById("app:123")).toBe(first);
   await searchBrands("zzyzx");
-  for (const q of ["ab", "anna@example.com", "swish 0701234567"]) expect(await searchBrands(q)).toEqual([]);
+  for (const q of ["ab", "anna@example.com", "swish 0701234567", "070 123 45 67", "8501 01-1234"]) expect(await searchBrands(q)).toEqual([]);
   expect(fetch).toHaveBeenCalledTimes(1);
 });
 

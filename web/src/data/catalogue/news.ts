@@ -315,6 +315,7 @@ const news: Entry[] = [
   ["alltomwhisky", "Allt om Whisky", "subscriptions", "alltomwhisky.se", "allt om whiskey,allt om whisky & öl,whiskytidning,whisky,whiskey,tidning,tidskrift,magazine"],
   ["dagensarbete", "Dagens Arbete", "subscriptions", "da.se", "da tidning,dagens arbete tidning,if metall tidning,facktidning,tidning,nyheter,news,magazine"],
   ["decanter", "Decanter", "subscriptions", "decanter.com", "decanter premium,decanter magazine,dekanter,vin,wine,vintidning,wine magazine,wine reviews,tidning,magazine"],
+  ["haparandabladet", "Haparandabladet", "subscriptions", "haparandabladet.se", "haparanda bladet,haparanda,norrbotten,tornedalen,tidning,tidningar,nyheter,news,newspaper,prenumeration,läsa,lokaltidning,local news,e-tidning"],
 ];
 
 export default news;

@@ -2,6 +2,7 @@ import { useId, useState } from "preact/hooks";
 import { dayString, shiftMonth } from "../../lib/date";
 import type { Loan, LoanMethod } from "../../lib/types";
 import { Button, Field, Icon, MoneyInput, TextInput } from "../../ui";
+import { savedName } from "./companies";
 import { CompanyField } from "./CompanyField";
 import { t } from "./copy";
 import { Form, MonthSelect, useSave } from "./form";
@@ -33,7 +34,8 @@ export function LoanForm({ edit }: { edit?: Loan }) {
       if (missing.some((field) => FOLDED.includes(field))) setMore(true);
       return false;
     }
-    save({ path: "/api/loans", id: edit?.id, body: input, name: input.name });
+    const name = savedName(input.name, input.service);
+    save({ path: "/api/loans", id: edit?.id, body: { ...input, name }, name });
     return true;
   };
 

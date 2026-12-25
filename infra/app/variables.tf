@@ -4,6 +4,12 @@ variable "lambda_zip" {
   default     = "../../backend/build/lambda.zip"
 }
 
+variable "release" {
+  description = "Names this deploy. CI sends a new one for every run."
+  type        = string
+  default     = null
+}
+
 variable "domain_name" {
   description = "Optional custom domain. Point its DNS at the distribution_domain output."
   type        = string

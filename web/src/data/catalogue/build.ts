@@ -152,6 +152,7 @@ const build: Entry[] = [
   ["beacons", "Beacons", "subscriptions", "beacons.ai", "beacon,beacons ai,link in bio,länk i bio,länkar,links,creator,instagram,tiktok,digitala produkter,sälja online,e-bok,mallar,digital products,sell online"],
   ["manychat", "Manychat", "subscriptions", "manychat.com", "many chat,dm automation,chatbot,instagram dm,automation,automatisering,automatisera,integration,workflow,no code,sociala medier,schemalägga inlägg,social media,schedule posts,instagram,tiktok,marknadsföring"],
   ["metricool", "Metricool", "subscriptions", "metricool.com", "metri cool,sociala medier,schemalägga inlägg,social media,schedule posts,instagram,tiktok,marknadsföring"],
+  ["redis", "Redis", "subscriptions", "redis.io", "redis cloud,reddis,redis labs,databas,database,moln,utveckling,developer"],
   ["buffer", "Buffer", "subscriptions", "buffer.com", "sociala medier,schemalägga inlägg,social media,schedule posts,instagram,tiktok,marknadsföring"],
   ["later", "Later", "subscriptions", "later.com", "latergramme,sociala medier,schemalägga inlägg,social media,schedule posts,instagram,tiktok,marknadsföring"],
   ["hootsuite", "Hootsuite", "subscriptions", "hootsuite.com", "hoot suite,hotsuite,sociala medier,schemalägga inlägg,social media,schedule posts,instagram,tiktok,marknadsföring"],
@@ -1228,6 +1229,20 @@ const build: Entry[] = [
   ["geniuslink", "Geniuslink", "subscriptions", "geniuslink.com", "genius link,geni.us,genius links,affiliate link,affiliate links,affiliatelänk,amazon affiliate,link shortener,korta länkar,creator"],
   ["alsoasked", "AlsoAsked", "subscriptions", "alsoasked.com", "also asked,people also ask,paa,seo,sökord,keyword research,keywords,content"],
   ["servercat", "ServerCat", "subscriptions", "servercat.app", "server cat,ssh,ssh client,ssh terminal,server monitor,vps,linux,terminal,utvecklarverktyg,developer"],
+  ["mee6", "MEE6", "subscriptions", "mee6.xyz", "mee 6,mee6 premium,discord bot,discordbot,discord"],
+  ["carlbot", "Carl-bot", "subscriptions", "carl.gg", "carl bot,carlbot,carl gg,discord bot,discordbot,discord"],
+  ["dorik", "Dorik", "subscriptions", "dorik.com", "dorik ai,doric,hemsida,website builder,bygga hemsida,webbplats,no code,cms"],
+  ["typedream", "Typedream", "subscriptions", "typedream.com", "type dream,typedream ai,hemsida,website builder,bygga hemsida,webbplats,no code"],
+  ["imgix", "imgix", "subscriptions", "imgix.com", "img ix,imgx,bilder,image cdn,cdn,images,utveckling,developer"],
+  ["novu", "Novu", "subscriptions", "novu.co", "novu cloud,notiser,notifications,push,api,utveckling,developer"],
+  ["browserless", "Browserless", "subscriptions", "browserless.io", "browser less,headless browser,puppeteer,playwright,scraping,automation,utveckling,developer"],
+  ["valtown", "Val Town", "subscriptions", "val.town", "valtown,val.town,serverless,javascript,typescript,hosting,kod,utveckling,developer"],
+  ["teleport", "Teleport", "subscriptions", "goteleport.com", "go teleport,goteleport,tele port,infrastructure access,ssh,säkerhet,security,utveckling,developer"],
+  ["aiven", "Aiven", "subscriptions", "aiven.io", "aiven cloud,postgres,kafka,databas,database,moln,cloud,utveckling,developer"],
+  ["appetize", "Appetize", "subscriptions", "appetize.io", "appetize.io,appetise,app simulator,ios simulator,emulator,utveckling,developer"],
+  ["stoplight", "Stoplight", "subscriptions", "stoplight.io", "stop light,spotlight api,api design,api docs,openapi,utveckling,developer"],
+  ["charlesproxy", "Charles Proxy", "subscriptions", "charlesproxy.com", "charles,charles web debugging proxy,http proxy,debugging,utveckling,developer"],
+  ["kaleidoscope", "Kaleidoscope", "subscriptions", "kaleidoscope.app", "kaleidoskop,kaleidoscope diff,diff,merge,git,mac app,utveckling,developer"],
 ];
 
 export default build;

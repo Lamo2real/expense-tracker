@@ -5,6 +5,7 @@ import json
 import re
 import secrets
 import time
+import unicodedata
 from contextlib import suppress
 from datetime import UTC, datetime
 from ipaddress import ip_address, ip_network
@@ -16,6 +17,8 @@ from app.http import (
     ApiError,
     Request,
     Response,
+    cookie,
+    cookie_name,
     end_session,
     hash_token,
     route,
@@ -25,22 +28,31 @@ from app.store import USERS, DynamoStore, Item, Store, db
 
 CODE_SECONDS = 10 * 60
 CODE_ATTEMPTS = 5
-CODES_KEPT = 3  # a new code leaves the ones just sent valid, so nobody can void someone else's code
+CODES_KEPT = 3  # a new code leaves the ones just sent valid
 INVITE_SECONDS = 7 * 86400
 CHALLENGE_SECONDS = 5 * 60
 MAX_PASSKEYS = 20
 MAX_INCOME = 10**11  # öre
 
-# Gmail allows about 500 mails a day. New addresses have their own share, so made-up ones cannot use up
-# the mails of people with an account. The rest is kept for the owner's own sign-in and invites.
-MAX_MAILS_NEW = 120  # per day
-MAX_MAILS_KNOWN = 280  # per day
+# Mails per day. Gmail allows about 500. New addresses have their own share, so made-up ones cannot use up
+# the mails of people with an account. Of those, a part is kept for people who ask from a network they have
+# signed in from. The rest is kept for the owner's own sign-in and invites.
+MAX_MAILS_NEW = 120
+MAX_MAILS_KNOWN = 240
+MAX_MAILS_AWAY = 180  # of the known ones, from networks new to that person
+MAX_MAILS_PASSKEY = 40
 
 # Disabled people get no mail, and sending takes about a second. Every answer takes at least this long,
 # so the time does not tell who is disabled.
 _CODE_ANSWER_SECONDS = 2.5 if isinstance(db, DynamoStore) else 0
 
-_EMAIL = re.compile(r"[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)+")
+_ATOM = r"[a-z0-9!#$%&'*+/=?^_`{|}~-]+"
+_EMAIL = re.compile(rf"(?=[^@]{{1,64}}@){_ATOM}(\.{_ATOM})*@[a-z0-9-]+(\.[a-z0-9-]+)+")
+_TOKEN = re.compile(r"[A-Za-z0-9_-]{43}")  # secrets.token_urlsafe(32)
+
+# Marks that turn the direction of the text around them, and letters that show nothing at all.
+_TURNING = re.compile("[\u202a-\u202e\u2066-\u2069]")
+_BLANK = "\u115f\u1160\u2800\u3164\uffa0"
 
 
 def me_json(user: Item) -> dict[str, Any]:
@@ -57,10 +69,15 @@ def me_json(user: Item) -> dict[str, Any]:
 
 
 def new_invite(store: Store, person: Item) -> str:
-    """Create a one-time invite for a PROFILE item and return its token. Earlier invites stop working."""
+    """Create a one-time invite for a PROFILE item and return its token. Earlier invites stop working.
+    409 when the person joined, or got another email, a moment ago."""
     token = secrets.token_urlsafe(32)
     hashed = hash_token(token)
     expires = int(time.time()) + INVITE_SECONDS
+    changes = {"invite": hashed, "invite_expires": datetime.fromtimestamp(expires, UTC).isoformat()}
+    expect = {"status": "invited", "email": person["email"]}
+    if not store.update(f"U#{person['id']}", "PROFILE", changes, expect=expect):
+        raise ApiError(409, "not_invited")
     store.put(
         {
             "pk": f"INVITE#{hashed}",
@@ -70,8 +87,6 @@ def new_invite(store: Store, person: Item) -> str:
             "ttl": expires,
         }
     )
-    changes = {"invite": hashed, "invite_expires": datetime.fromtimestamp(expires, UTC).isoformat()}
-    store.update(f"U#{person['id']}", "PROFILE", changes)
     return token
 
 
@@ -87,44 +102,59 @@ def revoke_sessions(store: Store, user_id: str) -> None:
 
 
 def delete_user(store: Store, user: Item) -> None:
-    """Remove a user and everything they saved. Sessions die with the profile. Safe to run again."""
+    """Remove a user and everything they saved. The profile goes last: if something fails on the way, the
+    person is still in the owner's list, switched off, and can be deleted again. `deleting` also makes a
+    save that is under way take its item back."""
+    pk = f"U#{user['id']}"
+    store.update(pk, "PROFILE", {"status": "disabled", "deleting": True})
     delete_passkeys(store, user["id"])
     if user.get("invite"):
         store.delete(f"INVITE#{user['invite']}", "INVITE")
-    store.delete(f"CODE#{user['email']}", "CODE")
-    store.delete(f"EMAIL#{user['email']}", "USER")
-    store.delete_all(f"U#{user['id']}")
+    store.delete_all(f"CODE#{user['email']}")
+    store.delete_all(pk, keep="PROFILE")
+    link = store.get(f"EMAIL#{user['email']}", "USER")
+    if link and link["user_id"] == user["id"]:  # on a second run the address can have a new account
+        store.delete(link["pk"], "USER")
+    store.delete(pk, "PROFILE")
 
 
 # Sign in with a code
 
 
 @route("POST", "/api/auth/code", auth=None)
-def send_code(req: Request) -> None:
+def send_code(req: Request) -> Response:
     started = time.monotonic()
     email = _email(req)
     network = _network(req.ip)
-    _limit(f"code-ip#{network}", 20, 3600)
-    _limit(f"code-ip-day#{network}", 30, 86400)
+    _limit_networks("code-ip", req.ip, 20, 3600)
+    _limit_networks("code-ip-day", req.ip, 30, 86400)
     _limit(f"code#{email}#{network}", 5, 15 * 60)
     _limit(f"code-day#{email}#{network}", 10, 86400)
     user = _user_by_email(email)
     # Against mail bombing from many networks. It must not lock people out where they have signed in before.
-    if not user or not db.get(*_network_key(user, network)):
+    at_home = user is not None and db.get(*_network_key(user, network)) is not None
+    if not at_home:
         _limit(f"code-all#{email}", 30, 86400)
 
+    # A code works only in the browser that asked for it, so nobody can use up the guesses of someone else.
+    browser = req.cookies.get(cookie_name("code"), "")
+    if not _TOKEN.fullmatch(browser):
+        browser = secrets.token_urlsafe(32)
     code = f"{secrets.randbelow(10**6):06}"
-    _add_code(email, code)
+    _add_code(email, code, browser)
     if not user or user["status"] != "disabled":
         # The answer is the same for all, even when the mail fails or the day's mails are used up.
         with suppress(ApiError):
             if email != config.owner_email():
+                if not user:
+                    _limit_mails("new", MAX_MAILS_NEW)
+                elif not at_home:
+                    _limit_mails("away", MAX_MAILS_AWAY)
                 if user:
-                    _limit("code-mails-known", MAX_MAILS_KNOWN, 86400)
-                else:
-                    _limit("code-mails-new", MAX_MAILS_NEW, 86400)
+                    _limit_mails("known", MAX_MAILS_KNOWN)
             mail.send_code(email, code, user["lang"] if user else _lang(req))
     time.sleep(max(0, started + _CODE_ANSWER_SECONDS - time.monotonic()))
+    return Response(status=204, cookies=[cookie("code", browser, CODE_SECONDS)])
 
 
 @route("POST", "/api/auth/verify", auth=None)
@@ -133,8 +163,8 @@ def verify_code(req: Request) -> Response:
     code = req.json.get("code")
     if not isinstance(code, str) or not re.fullmatch(r"[0-9]{6}", code):
         raise ApiError(400, "wrong_code")
-    _limit(f"verify-ip#{_network(req.ip)}", 60, 3600)
-    if not _use_code(email, code):
+    _limit_networks("verify-ip", req.ip, 60, 3600)
+    if not _use_code(email, code, req.cookies.get(cookie_name("code"), "")):
         raise ApiError(400, "wrong_code")
 
     user = _user_by_email(email) or _create_user(email, _lang(req))
@@ -144,16 +174,35 @@ def verify_code(req: Request) -> Response:
     # While the owner corrects an invited address, its link can point to a profile with the other address.
     if not user or user["status"] != "active" or user["email"] != email:
         raise ApiError(400, "wrong_code")
-    return _signed_in(req, user)
+    if email == config.owner_email():
+        user = _as_owner(user)
+    response = _signed_in(req, user)
+    response.cookies.append(cookie("code", "", 0))
+    return response
 
 
-_ACTIVE = {"status": "active", "invite": None, "invite_expires": None}
+_ACTIVE = {"status": "active", "joined": True, "invite": None, "invite_expires": None}
 
 
-def _add_code(email: str, code: str) -> None:
-    """Add a code to the ones still valid. They share one attempt counter, which starts again only
-    together with a fresh list, so asking for more codes does not give more guesses per code."""
-    key = (f"CODE#{email}", "CODE")
+def _as_owner(user: Item) -> Item:
+    """The setting decides who the owner is, also when it was corrected or changed after they signed up.
+    There is only one: whoever was the owner before becomes an ordinary user."""
+    for other in db.query_users():
+        if other["role"] == "owner" and other["id"] != user["id"]:
+            db.update(other["pk"], "PROFILE", {"role": "user"})
+    if user["role"] == "owner":
+        return user
+    return db.update(user["pk"], "PROFILE", {"role": "owner"}) or user
+
+
+def _code_key(email: str, browser: str) -> tuple[str, str]:
+    return f"CODE#{email}", hash_token(browser)
+
+
+def _add_code(email: str, code: str, browser: str) -> None:
+    """Add a code to the ones this browser can still use. They share one attempt counter, which starts again
+    only together with a fresh list, so asking for more codes does not give more guesses per code."""
+    key = _code_key(email, browser)
     now = int(time.time())
     new = {"hash": hash_token(f"{email}:{code}"), "expires": now + CODE_SECONDS}
     for _ in range(10):
@@ -175,9 +224,9 @@ def _add_code(email: str, code: str) -> None:
     raise ApiError(429, "too_many")
 
 
-def _use_code(email: str, code: str) -> bool:
+def _use_code(email: str, code: str, browser: str) -> bool:
     """Count the attempt first, then compare, so parallel guesses cannot pass the limit."""
-    key = (f"CODE#{email}", "CODE")
+    key = _code_key(email, browser)
     while (item := db.get(*key)) and item["attempts"] < CODE_ATTEMPTS:
         seen = {"codes": item["codes"], "attempts": item["attempts"]}
         if db.update(*key, {"attempts": item["attempts"] + 1}, expect=seen):
@@ -262,19 +311,21 @@ def peek_invite(req: Request) -> dict[str, Any]:
 def accept_invite(req: Request) -> Response:
     name = _name(req.json.get("name"))
     invite, user = _invite(req)
-    if not db.take(invite["pk"], "INVITE"):
-        raise ApiError(400, "invite_invalid")
+    # This step works once: it needs the invite's hash in the profile, and removes it.
     expect = {"status": "invited", "invite": user["invite"], "email": invite["email"]}
     user = db.update(user["pk"], "PROFILE", _ACTIVE | {"name": name}, expect=expect)
     if not user:
         raise ApiError(400, "invite_invalid")
+    db.delete(invite["pk"], "INVITE")
     return _signed_in(req, user)
 
 
 def _invite(req: Request) -> tuple[Item, Item]:
     """The invite and its user. Only the newest invite counts, and only for the email it was sent to."""
     token = req.json.get("token")
-    if isinstance(token, str) and (invite := db.get(f"INVITE#{hash_token(token)}", "INVITE")):
+    if not isinstance(token, str) or not _TOKEN.fullmatch(token):
+        raise ApiError(400, "invite_invalid")
+    if invite := db.get(f"INVITE#{hash_token(token)}", "INVITE"):
         user = db.get(f"U#{invite['user_id']}", "PROFILE")
         if (
             user
@@ -296,9 +347,7 @@ def add_passkey_options(req: Request) -> dict[str, Any]:
     from webauthn.helpers import base64url_to_bytes, structs
 
     user = req.user
-    keys = db.query(user["pk"], "KEY#")
-    if len(keys) >= MAX_PASSKEYS:
-        raise ApiError(400, "too_many_passkeys")
+    keys = _passkeys_with_room(user)
     options = webauthn.generate_registration_options(
         rp_id=_rp_id(req),
         rp_name="Kolla",
@@ -316,6 +365,13 @@ def add_passkey_options(req: Request) -> dict[str, Any]:
         ],
     )
     return json.loads(webauthn.options_to_json(options))
+
+
+def _passkeys_with_room(user: Item) -> list[Item]:
+    keys = db.query(user["pk"], "KEY#")
+    if len(keys) >= MAX_PASSKEYS:
+        raise ApiError(400, "too_many_passkeys")
+    return keys
 
 
 @route("POST", "/api/passkey/verify")
@@ -339,6 +395,7 @@ def add_passkey(req: Request) -> dict[str, Any]:
     credential_id = bytes_to_base64url(verified.credential_id)
     if len(credential_id) > 1000:  # must fit in a DynamoDB sort key
         raise ApiError(400, "passkey_failed")
+    _passkeys_with_room(user)  # again: many options can have been asked for before the first was used
     credential = {
         "pk": f"CRED#{credential_id}",
         "sk": "USER",
@@ -349,11 +406,19 @@ def add_passkey(req: Request) -> dict[str, Any]:
     # This check comes first: nobody may list, and so later delete, a credential that belongs to someone else.
     if not db.put(credential, if_absent=True):
         raise ApiError(409, "passkey_exists")
-    db.put({"pk": user["pk"], "sk": f"KEY#{credential_id}", "created": int(time.time())})
-    user = db.update(user["pk"], "PROFILE", {"has_passkey": True}) or user
+    key = {"pk": user["pk"], "sk": f"KEY#{credential_id}", "created": int(time.time())}
+    db.put(key)
+    # Written first, then checked: signing out everywhere at this moment either finds the passkey or stops it.
+    expect = {"status": "active", "sessions_from": user.get("sessions_from")}
+    user = db.update(user["pk"], "PROFILE", {"has_passkey": True}, expect=expect)
+    if not user:
+        db.delete(credential["pk"], "USER")
+        db.delete(key["pk"], key["sk"])
+        raise ApiError(401, "unauthorized")
     # The passkey works either way, so a mail that fails does not fail the call.
     with suppress(ApiError):
-        _limit(f"passkey-mail#{user['id']}", 5, 86400)
+        _limit(f"passkey-mail#{user['id']}", 3, 86400)
+        _limit_mails("passkey", MAX_MAILS_PASSKEY)
         mail.send_passkey_added(user["email"], user["lang"])
     return me_json(user)
 
@@ -363,7 +428,7 @@ def passkey_options(req: Request) -> dict[str, Any]:
     import webauthn
     from webauthn.helpers.structs import UserVerificationRequirement
 
-    _limit(f"passkey-ip#{_network(req.ip)}", 60, 600)
+    _limit_networks("passkey-ip", req.ip, 60, 600)
     options = webauthn.generate_authentication_options(
         rp_id=_rp_id(req),
         challenge=_new_challenge(None),
@@ -498,8 +563,13 @@ def _lang(req: Request) -> str:
 
 
 def _name(value: Any) -> str:
+    """The name of a person or a cost: one line that shows something. Joined emoji and Persian need invisible
+    joiners, so those are fine; control characters, broken surrogates and turned text are not."""
     name = " ".join(value.split()) if isinstance(value, str) else ""
-    if not name or len(name) > 80 or not name.isprintable():
+    kinds = {unicodedata.category(c) for c in name if c not in _BLANK}
+    # Cn: an emoji newer than Python's own tables.
+    visible = any(kind[0] in "LNPS" or kind == "Cn" for kind in kinds)
+    if not visible or len(name) > 80 or kinds & {"Cc", "Cs"} or _TURNING.search(name):
         raise ApiError(400, "bad_name")
     return name
 
@@ -514,16 +584,29 @@ def _network(ip: str) -> str:
 
 
 def _limit(key: str, most: int, seconds: int) -> None:
-    """Allow `most` calls per window of `seconds`, counted without races. Then 429."""
-    pk = f"RATE#{key}"
-    for _ in range(10):
-        item = db.get(pk, "RATE")
-        if not item:
-            new = {"pk": pk, "sk": "RATE", "count": 1, "ttl": int(time.time()) + seconds}
-            if db.put(new, if_absent=True):
-                return
-        elif item["count"] >= most:
-            break
-        elif db.update(pk, "RATE", {"count": item["count"] + 1}, expect={"count": item["count"]}):
+    """Allow `most` calls per window of `seconds`, counted without races. Then 429.
+    Hashed: keys hold emails and networks, and we keep neither."""
+    pk = f"RATE#{hash_token(key)}"
+    for _ in range(2):  # the second time for when others start the window at the same moment
+        if db.increment(pk, "RATE", "count", below=most):
+            return
+        new = {"pk": pk, "sk": "RATE", "count": 1, "ttl": int(time.time()) + seconds}
+        if db.put(new, if_absent=True):
             return
     raise ApiError(429, "too_many")
+
+
+def _limit_networks(name: str, ip: str, most: int, seconds: int) -> None:
+    """Per network. An IPv6 line often gets 256 networks (a /56), so those are also counted together."""
+    network = _network(ip)
+    _limit(f"{name}#{network}", most, seconds)
+    if ":" in network:
+        _limit(f"{name}#{ip_network(network).supernet(new_prefix=56)}", most, seconds)
+
+
+def _limit_mails(share: str, most: int) -> None:
+    try:
+        _limit(f"mails-{share}", most, 86400)
+    except ApiError:
+        print(f"mail failed: no {share} mails left today")  # an alarm looks for "mail failed"
+        raise

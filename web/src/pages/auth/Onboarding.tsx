@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { api, ApiFail, newId } from "../../lib/api";
 import { dayString } from "../../lib/date";
 import { money } from "../../lib/format";
@@ -132,9 +132,17 @@ export function Onboarding() {
   }
 }
 
+/** For a step with one field: ready to type in at once. The label says what is asked. */
+function useFirstField() {
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => form.current!.querySelector("input")!.focus({ preventScroll: true }), []);
+  return form;
+}
+
 function NameStep({ onDone }: { onDone: () => void }) {
   const [name, setName] = useState("");
   const { busy, error, save } = useSave();
+  const form = useFirstField();
   const submit = (event: Event) => {
     event.preventDefault();
     void save(async () => {
@@ -144,7 +152,7 @@ function NameStep({ onDone }: { onDone: () => void }) {
   };
   return (
     <Frame title={t("nameTitle")}>
-      <form class="auth-actions" onSubmit={submit}>
+      <form class="auth-actions" ref={form} onSubmit={submit}>
         <Field label={t("name")} error={error}>
           <TextInput value={name} onInput={setName} autocomplete="given-name" maxLength={80} enterkeyhint="done" />
         </Field>
@@ -187,6 +195,7 @@ function StepNumber({ step }: { step: number }) {
 function IncomeStep({ onDone }: { onDone: () => void }) {
   const [income, setIncome] = useState(me.value?.income ?? null);
   const { busy, error, save } = useSave();
+  const form = useFirstField();
   const submit = (event: Event) => {
     event.preventDefault();
     void save(async () => {
@@ -196,7 +205,7 @@ function IncomeStep({ onDone }: { onDone: () => void }) {
   };
   return (
     <Frame title={t("incomeTitle")} text={t("incomeText")} corner={<StepNumber step={1} />}>
-      <form class="auth-actions" onSubmit={submit}>
+      <form class="auth-actions" ref={form} onSubmit={submit}>
         <Field label={t("income")} hint={t("incomeHint")} error={error}>
           <MoneyInput value={income} onInput={setIncome} />
         </Field>
@@ -245,7 +254,9 @@ function CostStep({ leaving, onSkip, onAdded }: CostStepProps) {
     <Frame title={t("costTitle")} text={t("costText")} corner={<StepNumber step={2} />}>
       <form class="welcome-form" onSubmit={submit}>
         <Choice label={t("what")} value={pick} onChange={setPick}
-          options={(Object.keys(picks) as Pick[]).map((value) => ({ value, label: pickName(value), icon: picks[value] }))} />
+          options={(Object.keys(picks) as Pick[]).map((value) => ({
+            value, label: pickName(value), icon: picks[value], service: value === "netflix" ? value : undefined,
+          }))} />
         {pick === "other" && (
           <Field label={t("costName")}>
             <TextInput value={ownName} onInput={setOwnName} maxLength={80} autocomplete="off" />

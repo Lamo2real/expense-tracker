@@ -219,6 +219,12 @@ const phone: Entry[] = [
   ["arduino", "Arduino", "fun", "arduino.cc", "arduno,ardino,arduino uno,arduino cloud,elektronik,mikrokontroller,electronics,programmering,bygga,maker,diy"],
   ["adafruit", "Adafruit", "other", "adafruit.com", "ada fruit,elektronik,arduino,raspberry pi,sensorer,komponenter,electronics,maker,diy"],
   ["zsa", "ZSA", "other", "zsa.io", "zsa technology labs,zsa keyboard,moonlander,ergodox,ergodox ez,voyager,tangentbord,keyboard,ergonomiskt tangentbord,ergonomic keyboard,mekaniskt tangentbord"],
+  ["kumbro", "Kumbro", "phone", "kumbro.se", "kumbro stadsnät,kumbro fiber,örebro stadsnät,kumla stadsnät,örebro,kumla,bredband,internet,wifi,fiber,broadband,stadsnät,öppet nät,hemma"],
+  ["wexnet", "Wexnet", "phone", "wexnet.se", "wexnet stadsnät,växjö stadsnät,växjö,bredband,internet,wifi,fiber,broadband,stadsnät,öppet nät,hemma"],
+  ["servanet", "ServaNet", "phone", "servanet.se", "serva net,sundsvall,härnösand,timrå,bredband,internet,wifi,fiber,broadband,stadsnät,öppet nät,hemma"],
+  ["fiberstaden", "Fiberstaden", "phone", "fiberstaden.se", "fiber staden,hudiksvall,bredband,internet,wifi,fiber,broadband,stadsnät,öppet nät,hemma"],
+  ["gastabudstaden", "Gästabudstaden", "phone", "gastabudstaden.se", "gästabud staden,nyköping,bredband,internet,wifi,fiber,broadband,stadsnät,öppet nät,hemma"],
+  ["itux", "iTUX", "phone", "itux.se", "i tux,itux öppen fiber,bredband,internet,wifi,fiber,broadband,stadsnät,öppet nät,hemma"],
 ];
 
 export default phone;

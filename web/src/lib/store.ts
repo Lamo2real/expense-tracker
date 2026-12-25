@@ -44,11 +44,30 @@ function show(next: State) {
 // Raised by every load and by signing out, so that a slow, older answer never replaces a newer one.
 let latest = 0;
 
-function wipe() {
+function forget(next: "loading" | "out") {
   latest++;
   state.value = null;
-  session.value = "out";
+  session.value = next;
   return cache("readwrite", (store) => store.delete(KEY));
+}
+
+// Every tab and window shares one sign-in. They tell each other who it is, null for nobody, so that none keeps showing someone else.
+const tabs = new BroadcastChannel("kolla");
+let shared: string | null | undefined; // the last thing said or heard, so that nobody repeats it
+tabs.onmessage = ({ data: user }: MessageEvent<string | null>) => {
+  shared = user;
+  if (user === null) void forget("out");
+  else if (user !== me.value?.id) void signedIn();
+};
+
+function tell(user: string | null) {
+  if (user !== shared) tabs.postMessage(user);
+  shared = user;
+}
+
+function wipe() {
+  tell(null);
+  return forget("out");
 }
 onSignedOut(wipe);
 
@@ -56,6 +75,7 @@ export async function loadState(): Promise<void> {
   const load = ++latest;
   const next = await api.get<State>("/api/state");
   if (load !== latest) return;
+  if (next.me.id !== me.value?.id) tell(next.me.id);
   show(next);
   await cache("readwrite", (store) => store.put(next, KEY));
 }
@@ -65,17 +85,27 @@ export function refresh(): Promise<void> {
   return loadState().catch(() => {});
 }
 
+/** Waits for the newest load. One that was overtaken says nothing about the next. */
+async function settle(work: Promise<void>, load: number) {
+  await work;
+  if (load === latest && session.value === "loading") session.value = "failed";
+}
+
 /** Shows the saved copy at once, then the fresh one. */
 export async function start(): Promise<void> {
   session.value = "loading";
-  const saved = cache<State>("readonly", (store) => store.get(KEY)).then((copy) => {
-    // Skip the copy if the server has already answered.
-    if (copy && session.value === "loading") show(copy);
-  });
   const fresh = refresh();
-  await saved;
-  await fresh;
-  if (session.value === "loading") session.value = "failed";
+  const load = latest;
+  const copy = await cache<State>("readonly", (store) => store.get(KEY));
+  // Skip the copy if the server has already answered, or someone else has signed in.
+  if (copy && load === latest && session.value === "loading") show(copy);
+  await settle(fresh, load);
+}
+
+/** Someone has just signed in. Whoever was here before is forgotten first, also when the new person's data cannot be loaded. */
+export function signedIn(): Promise<void> {
+  void forget("loading");
+  return settle(refresh(), latest);
 }
 
 /** Runs a change, then refreshes. A failed refresh is not a failed change, so it must not invite a second try. */

@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { Person } from "../../lib/types";
 import { Button, SendButton } from "../../ui";
 import { t } from "./copy";
@@ -20,6 +20,14 @@ export function PersonDetails({ person, status, onResend, onSave, onSwitch, onRe
   const [editing, setEditing] = useState(false);
   const [switching, setSwitching] = useState(false);
 
+  // Back from the form, the keyboard continues at the button that opened it.
+  const actions = useRef<HTMLDivElement>(null);
+  const edited = useRef(false);
+  useEffect(() => {
+    if (!editing && edited.current) actions.current!.querySelector("button")!.focus();
+    edited.current = editing;
+  }, [editing]);
+
   if (editing) return <EditForm person={person} onSave={onSave} onDone={() => setEditing(false)} />;
 
   const switchAccess = async () => {
@@ -36,7 +44,7 @@ export function PersonDetails({ person, status, onResend, onSave, onSwitch, onRe
         <p>{t(`${status}Text`)}</p>
       </div>
       {person.status === "invited" && <SendButton label={t("resend")} sentLabel={t("sent")} onSend={onResend} />}
-      <div class="people-actions">
+      <div class="people-actions" ref={actions}>
         <Button icon="edit" full onClick={() => setEditing(true)}>{t("edit")}</Button>
         {person.status !== "invited" && (
           <Button icon={person.status === "active" ? "pause" : "play"} full busy={switching} onClick={switchAccess}>
@@ -55,6 +63,8 @@ function EditForm({ person, onSave, onDone }: Pick<PersonDetailsProps, "person" 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const invited = person.status === "invited"; // after that, the address belongs to the person
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => form.current!.querySelector("input")!.focus(), []);
   const ready = name.trim() !== "" && isEmail(email);
 
   const save = async (event: Event) => {
@@ -72,7 +82,7 @@ function EditForm({ person, onSave, onDone }: Pick<PersonDetailsProps, "person" 
   };
 
   return (
-    <form class="people-form" onSubmit={save}>
+    <form class="people-form" ref={form} onSubmit={save}>
       <PersonFields name={name} email={email} onName={setName} onEmail={invited ? setEmail : undefined} />
       {error && <p class="people-error" role="alert">{error}</p>}
       <div class="people-actions">

@@ -63,7 +63,7 @@ resource "aws_iam_role_policy" "api" {
   })
 }
 
-# IAM answers before a new permission works everywhere, and a snapshot that cannot read the table fails the deploy.
+# IAM answers before a new permission works everywhere, and a snapshot that cannot read the table fails.
 # Runs only when the role or its policy changes.
 resource "terraform_data" "api_permissions_ready" {
   triggers_replace = [aws_iam_role.api.unique_id, aws_iam_role_policy.api.policy]
@@ -76,6 +76,7 @@ resource "terraform_data" "api_permissions_ready" {
 # No reserved concurrency: new accounts have a limit of 10 and AWS refuses to reserve any of it.
 resource "aws_lambda_function" "api" {
   function_name    = local.api_name
+  description      = var.release # a new one publishes a new version, also when the last one failed
   role             = aws_iam_role.api.arn
   filename         = var.lambda_zip
   source_code_hash = filebase64sha256(var.lambda_zip)
@@ -107,10 +108,24 @@ resource "aws_lambda_function" "api" {
   depends_on = [terraform_data.api_permissions_ready]
 }
 
+# Terraform does not notice a failed snapshot. This stops the deploy before the alias moves to a broken version.
+resource "terraform_data" "api_version_ready" {
+  triggers_replace = [aws_lambda_function.api.version]
+
+  provisioner "local-exec" {
+    command = join(" ", [
+      "aws lambda wait published-version-active --region ${aws_lambda_function.api.region}",
+      "--function-name ${aws_lambda_function.api.function_name} --qualifier ${aws_lambda_function.api.version}",
+    ])
+  }
+}
+
 resource "aws_lambda_alias" "live" {
   name             = "live"
   function_name    = aws_lambda_function.api.function_name
   function_version = aws_lambda_function.api.version
+
+  depends_on = [terraform_data.api_version_ready]
 }
 
 resource "aws_lambda_function_url" "api" {

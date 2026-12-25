@@ -4,7 +4,7 @@ import { exactMoney, money, month, percent } from "../../lib/format";
 import type { Loan, LoanRow } from "../../lib/types";
 import { Button, Skeleton } from "../../ui";
 import { t } from "./copy";
-import { scheduleByYear } from "./logic";
+import { interestAhead, scheduleByYear } from "./logic";
 
 const W = 320;
 const H = 120;
@@ -80,13 +80,27 @@ function Schedule({ rows, now }: { rows: LoanRow[]; now: string }) {
   );
 }
 
-function YearBar({ year, amount, max }: { year: number; amount: number; max: number }) {
+function InterestBar({ label, amount, max }: { label: string; amount: number; max: number }) {
   return (
     <div class="costs-year-bar">
-      <span>{year}</span>
+      <span>{label}</span>
       <span class="costs-bar"><span style={{ transform: `scaleX(${max ? amount / max : 0})` }} /></span>
       <strong>{money(amount)}</strong>
     </div>
+  );
+}
+
+function InterestAhead({ by, from, to }: NonNullable<ReturnType<typeof interestAhead>>) {
+  const saved = from[1] - to[1];
+  const word = saved === 0 ? "same" : saved > 0 ? "less" : "more";
+  return (
+    <section class="costs-block">
+      <h3>{t(by === "year" ? "interestYears" : "interestMonths")}</h3>
+      {[from, to].map(([when, amount]) => (
+        <InterestBar key={when} label={by === "year" ? when : month(when)} amount={amount} max={Math.max(from[1], to[1])} />
+      ))}
+      <p>{t(by === "year" ? word : `${word}Month`, { amount: money(Math.abs(saved)) })}</p>
+    </section>
   );
 }
 
@@ -105,9 +119,7 @@ export function LoanDetail({ loan, now }: { loan: Loan; now: string }) {
 
   const s = loan.summary;
   const paidShare = loan.principal ? Math.min(1, s.paid_off / loan.principal) : 1;
-  const saved = s.this_year_interest - s.next_year_interest;
-  const year = Number(now.slice(0, 4));
-  const maxInterest = Math.max(s.this_year_interest, s.next_year_interest);
+  const ahead = interestAhead(loan, Array.isArray(rows) ? rows : [], now);
 
   return (
     <>
@@ -133,12 +145,7 @@ export function LoanDetail({ loan, now }: { loan: Loan; now: string }) {
         ) : <p>{t("noPayment")}</p>}
       </section>
 
-      <section class="costs-block">
-        <h3>{t("interestYears")}</h3>
-        <YearBar year={year} amount={s.this_year_interest} max={maxInterest} />
-        <YearBar year={year + 1} amount={s.next_year_interest} max={maxInterest} />
-        <p>{saved === 0 ? t("same") : t(saved > 0 ? "less" : "more", { amount: money(Math.abs(saved)) })}</p>
-      </section>
+      {ahead && <InterestAhead {...ahead} />}
 
       <dl class="costs-facts">
         <div><dt>{t("done")}</dt><dd>{month(s.payoff_month)}</dd></div>

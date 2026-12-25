@@ -5,13 +5,12 @@ Tenant isolation: every key starts with _pk(req), built from the signed-in user 
 
 import re
 import secrets
-import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from app import loans
+from app import auth, loans
 from app.auth import _limit, me_json
 from app.http import ApiError, Request, route
 from app.overview import overview, price_at
@@ -24,7 +23,6 @@ CATEGORIES = {
 INTERVALS = (1, 2, 3, 6, 12)
 YEARS = range(1950, 2101)
 MAX_AMOUNT = 100_000_000_000  # a billion kronor, in öre
-MAX_NAME = 80
 
 # Far more than anyone needs, but one account must not be able to keep the API busy.
 MAX_RECURRING = 300
@@ -58,7 +56,7 @@ def state(req: Request) -> dict[str, Any]:
     return {
         "me": me_json(req.user),
         "recurring": recurring,
-        "loans": [_with_summary(loan, month) for loan in owned_loans],
+        "loans": [_with_summary(loan, now) for loan in owned_loans],
         "purchases": purchases,
         "budgets": budgets,
         "overview": overview(year, month, recurring, owned_loans, purchases),
@@ -82,8 +80,8 @@ def add_recurring(req: Request) -> dict[str, Any]:
         "pauses": [],
         "prices": [{"from": start[:7], "amount": _amount(req.json), "every": every}],
     }
-    _make_room(req, "REC#", MAX_RECURRING)
-    db.put({"pk": _pk(req), "sk": f"REC#{cost['id']}"} | cost)
+    _make_room(req, cost["id"], db.query(_pk(req), "REC#"), MAX_RECURRING)
+    _save(req, f"REC#{cost['id']}", cost)
     return _with_every(cost)
 
 
@@ -92,16 +90,28 @@ def change_recurring(req: Request) -> dict[str, Any]:
     checks = {"name": _name, "category": _category, "service": _service}
     changes: Item = {field: check(req.json) for field, check in checks.items() if field in req.json}
     expect = None
-    if req.json.keys() & {"amount", "every", "from"}:
+    if req.json.keys() & {"amount", "every", "from", "start"}:
         cost = _found(db.get(_pk(req), _recurring_sk(req)))
-        changes["prices"] = _new_prices(req.json, cost)
         expect = {"prices": cost["prices"]}  # two devices at once must not lose a price
+        if "start" in req.json:
+            expect |= {field: cost[field] for field in ("start", "end", "pauses")}
+            changes |= _new_start(req.json, cost)
+            cost |= changes
+        if req.json.keys() & {"amount", "every", "from"}:
+            changes["prices"] = _new_prices(req.json, cost)
     if not changes:
         raise ApiError(400, "nothing_to_change")
-    changed = db.update(_pk(req), _recurring_sk(req), changes, expect=expect)
-    if changed is None and expect:
-        raise ApiError(409, "conflict")
-    return _with_every(_public(_found(changed)))
+    return _with_every(_public(_change(req, _recurring_sk(req), changes, expect)))
+
+
+def _new_start(data: dict[str, Any], cost: Item) -> Item:
+    """Another first payment. The first price moves along, and must stay before every later change."""
+    start = _date(data, "start")
+    first, *later = cost["prices"]
+    changed = [price["from"] for price in later[:1]] + [pause["from"] for pause in cost["pauses"][:1]]
+    if any(start[:7] >= month for month in changed) or (cost["end"] and start[:7] > cost["end"]):
+        raise ApiError(400, "bad_start")
+    return {"start": start, "prices": [first | {"from": start[:7]}, *later]}
 
 
 def _new_prices(data: dict[str, Any], cost: Item) -> list[Item]:
@@ -136,6 +146,8 @@ def _new_prices(data: dict[str, Any], cost: Item) -> list[Item]:
 def stop_recurring(req: Request) -> dict[str, Any]:
     end = _month(req.json, "month")
     cost = _found(db.get(_pk(req), _recurring_sk(req)))
+    if end < cost["start"][:7]:
+        raise ApiError(400, "bad_month")
     # A pause after the end means nothing any more. This also undoes a resume.
     return _set_end(req, cost, end, [pause for pause in cost["pauses"] if pause["from"] <= end])
 
@@ -160,11 +172,9 @@ def delete_recurring(req: Request) -> None:
 
 
 def _set_end(req: Request, cost: Item, end: str | None, pauses: list[Item]) -> dict[str, Any]:
-    expect = {"end": cost["end"], "pauses": cost["pauses"]}
-    changed = db.update(_pk(req), _recurring_sk(req), {"end": end, "pauses": pauses}, expect=expect)
-    if not changed:
-        raise ApiError(409, "conflict")
-    return _with_every(_public(changed))
+    expect = {field: cost[field] for field in ("start", "end", "pauses")}
+    changes = {"end": end, "pauses": pauses}
+    return _with_every(_public(_change(req, _recurring_sk(req), changes, expect)))
 
 
 def _with_every(cost: Item) -> dict[str, Any]:
@@ -182,21 +192,21 @@ def _recurring_sk(req: Request) -> str:
 @route("POST", "/api/loans")
 def add_loan(req: Request) -> dict[str, Any]:
     loan = {"id": _new_id(req.json)} | _loan_input(req)
-    answer = _with_summary(loan, _this_month())
-    _make_room(req, "LOAN#", MAX_LOANS)
-    db.put({"pk": _pk(req), "sk": f"LOAN#{loan['id']}"} | loan)
+    answer = _with_summary(loan, today())
+    _make_room(req, loan["id"], db.query(_pk(req), "LOAN#"), MAX_LOANS)
+    _save(req, f"LOAN#{loan['id']}", loan)
     return answer
 
 
 @route("POST", "/api/loans/preview")
 def preview_loan(req: Request) -> dict[str, Any]:
-    return loans.summary(_loan_input(req), _this_month())
+    return loans.summary(_loan_input(req), today().isoformat())
 
 
 @route("PUT", "/api/loans/:id")
 def change_loan(req: Request) -> dict[str, Any]:
     loan = _loan_input(req)
-    summary = loans.summary(loan, _this_month())
+    summary = loans.summary(loan, today().isoformat())
     return _public(_found(db.update(_pk(req), _loan_sk(req), loan))) | {"summary": summary}
 
 
@@ -214,8 +224,8 @@ def _loan_input(req: Request) -> Item:
     return loans.normalize(req.json) | {"name": _name(req.json), "service": _service(req.json)}
 
 
-def _with_summary(loan: Item, month: str) -> dict[str, Any]:
-    return loan | {"summary": loans.summary(loan, month)}
+def _with_summary(loan: Item, day: date) -> dict[str, Any]:
+    return loan | {"summary": loans.summary(loan, day.isoformat())}
 
 
 def _loan_sk(req: Request) -> str:
@@ -227,23 +237,28 @@ def _loan_sk(req: Request) -> str:
 
 @route("POST", "/api/purchases")
 def add_purchase(req: Request) -> dict[str, Any]:
-    new_id = _new_id(req.json)
-    return _put_purchase(req, new_id, _find_purchase(req, new_id))
+    return _put_purchase(req, _new_id(req.json), db.query(_pk(req), "BUY#"))
 
 
 @route("PUT", "/api/purchases/:id")
 def change_purchase(req: Request) -> dict[str, Any]:
-    old = _found(_find_purchase(req, req.params["id"]))
-    return _put_purchase(req, old["id"], old)
+    saved = db.query(_pk(req), "BUY#")
+    if not _with_id(saved, req.params["id"]):
+        raise ApiError(404, "not_found")
+    return _put_purchase(req, req.params["id"], saved)
 
 
 @route("DELETE", "/api/purchases/:id")
 def delete_purchase(req: Request) -> None:
-    if old := _find_purchase(req, req.params["id"]):
-        db.delete(old["pk"], old["sk"])
+    found = _with_id(db.query(_pk(req), "BUY#"), req.params["id"])
+    # Look again when one is gone already: it can have been moved to another date a moment ago.
+    while not all([db.take(item["pk"], item["sk"]) for item in found]):
+        found = _with_id(db.query(_pk(req), "BUY#"), req.params["id"])
 
 
-def _put_purchase(req: Request, purchase_id: str, old: Item | None) -> dict[str, Any]:
+def _put_purchase(req: Request, purchase_id: str, saved: list[Item]) -> dict[str, Any]:
+    """Save a new purchase, or change the one with this id. `saved` is all the person has."""
+    old = next(iter(_with_id(saved, purchase_id)), None)
     purchase = {
         "id": purchase_id,
         "name": _name(req.json),
@@ -254,15 +269,17 @@ def _put_purchase(req: Request, purchase_id: str, old: Item | None) -> dict[str,
     }
     year = purchase["date"][:4]
     if not old or old["date"][:4] != year:
-        _make_room(req, f"BUY#{year}-", MAX_PURCHASES)
-    db.put({"pk": _pk(req), "sk": f"BUY#{purchase['date']}#{purchase_id}"} | purchase)
-    if old and old["date"] != purchase["date"]:
-        db.delete(old["pk"], old["sk"])
+        _make_room(req, purchase_id, [i for i in saved if i["date"][:4] == year], MAX_PURCHASES)
+    sk = f"BUY#{purchase['date']}#{purchase_id}"
+    if old and old["sk"] == sk:
+        _change(req, sk, purchase)
+    else:
+        _save(req, sk, purchase, instead_of=old)
     return purchase
 
 
-def _find_purchase(req: Request, purchase_id: str) -> Item | None:
-    return next((i for i in db.query(_pk(req), "BUY#") if i["id"] == purchase_id), None)
+def _with_id(items: list[Item], wanted: str) -> list[Item]:
+    return [item for item in items if item["id"] == wanted]
 
 
 # Budgets
@@ -283,6 +300,7 @@ def set_budgets(req: Request) -> dict[str, Any]:
             saved = db.update(**key, changes={"limits": limits}, expect={"limits": item["limits"]})
         else:
             saved = db.put(key | {"limits": limits}, if_absent=True)
+            _keep(req, key["sk"])
         if saved:
             return limits
     raise ApiError(409, "conflict")
@@ -295,11 +313,39 @@ def _pk(req: Request) -> str:
     return f"U#{req.user['id']}"
 
 
-def _make_room(req: Request, prefix: str, most: int) -> None:
-    """Before something new is saved: neither too much at once nor too much in all."""
+def _make_room(req: Request, new_id: str, saved: list[Item], most: int) -> None:
+    """Before something new is saved: neither too much at once nor too much in all. Saving the same id
+    again takes no room."""
     _limit(f"add#{req.user['id']}", 300, 3600)
-    if len(db.query(_pk(req), prefix)) >= most:
+    if len(saved) >= most and not _with_id(saved, new_id):
         raise ApiError(409, "too_many_items")
+
+
+def _save(req: Request, sk: str, values: Item, *, instead_of: Item | None = None) -> None:
+    item = {"pk": _pk(req), "sk": sk} | values
+    if not instead_of:
+        db.put(item)
+    elif not db.move(instead_of, item):
+        raise ApiError(409, "conflict")  # changed or deleted on another device a moment ago
+    _keep(req, sk)
+
+
+def _keep(req: Request, sk: str) -> None:
+    """After a write: take it back if the account was deleted meanwhile, or it would stay for good."""
+    user = db.get(_pk(req), "PROFILE")
+    if not user or user.get("deleting"):
+        db.delete(_pk(req), sk)
+        raise ApiError(401, "unauthorized")
+
+
+def _change(req: Request, sk: str, changes: Item, expect: Item | None = None) -> Item:
+    if changed := db.update(_pk(req), sk, changes, expect=expect):
+        return changed
+    # When DynamoDB's answer is lost, the library sends the change again and the first one is in its way.
+    item = _found(db.get(_pk(req), sk))
+    if changes.items() <= item.items():
+        return item
+    raise ApiError(409, "conflict")
 
 
 def _new_id(data: dict[str, Any]) -> str:
@@ -330,13 +376,7 @@ def _this_month() -> str:
 
 
 def _name(data: dict[str, Any]) -> str:
-    value = data.get("name")
-    if isinstance(value, str):
-        value = " ".join(value.split())
-        # No control characters or broken surrogates (which cannot be stored).
-        if 0 < len(value) <= MAX_NAME and not any(unicodedata.category(c) in ("Cc", "Cs") for c in value):
-            return value
-    raise ApiError(400, "bad_name")
+    return auth._name(data.get("name"))
 
 
 def _category(data: dict[str, Any]) -> str:

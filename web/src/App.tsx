@@ -4,7 +4,7 @@ import { useEffect, useErrorBoundary, useRef, useState } from "preact/hooks";
 import { dayString, today } from "./lib/date";
 import { lang, t } from "./lib/i18n";
 import { go, Link, path } from "./lib/router";
-import { me, refresh, session, start } from "./lib/store";
+import { me, refresh, session, start, state } from "./lib/store";
 import { Button, Icon, toast, Toasts, type IconName } from "./ui";
 
 type Page = "home" | "costs" | "stats" | "profile" | "people" | "login" | "invite";
@@ -45,12 +45,16 @@ async function loadAddSheet() {
   return sheet;
 }
 
+const opening = signal(false);
+
 async function openAdd() {
+  opening.value = true;
   try {
     (await loadAddSheet()).addOpen.value = {};
   } catch {
     toast(t("failedText"));
   }
+  opening.value = false;
 }
 
 const offline = signal(!navigator.onLine);
@@ -105,7 +109,16 @@ export function App() {
       if (session.value === "in") void refresh();
       return true;
     };
-    const clock = setInterval(newDay, 60_000);
+    // Around midnight the server can be a little behind, and then answers with the old month. Ask again until it is the new one.
+    let asked = 0;
+    const tick = () => {
+      if (newDay()) asked = Date.now();
+      else if (session.value === "in" && state.value!.overview.current_month < today.value.slice(0, 7) && Date.now() - asked > 5 * 60_000) {
+        asked = Date.now();
+        void refresh();
+      }
+    };
+    const clock = setInterval(tick, 60_000);
     const visible = () => {
       if (document.hidden) hiddenAt = Date.now();
       else if (newDay()) return;
@@ -214,7 +227,8 @@ function Nav({ current }: { current: string }) {
         {item("/", "home", t("home"))}
         {item("/costs", "costs", t("costs"))}
       </ul>
-      <button class="app-nav-add" type="button" aria-label={t("add")} title={t("add")} onClick={openAdd}>
+      <button class="app-nav-add" type="button" aria-label={t("add")} title={t("add")}
+        aria-busy={opening.value} onClick={openAdd}>
         <Icon name="plus" size={28} />
       </button>
       <ul class="app-nav-side">

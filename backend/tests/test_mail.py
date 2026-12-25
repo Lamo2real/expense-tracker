@@ -85,6 +85,25 @@ def test_sends_over_tls_with_a_timeout(monkeypatch):
     assert seen["login"] == ("sender@example.com", "abcdefgh") and seen["to"] == "a@example.com"
 
 
+def test_a_password_with_odd_letters_is_a_clean_error(monkeypatch, capsys):
+    class Smtp:
+        def __init__(self, *_, **__): ...
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_): ...
+
+        def login(self, user, password):
+            password.encode("ascii")  # what smtplib does
+
+    monkeypatch.setattr(smtplib, "SMTP_SSL", Smtp)
+    config.use(gmail_user="sender@example.com", gmail_password="l\u00f6senord")
+    with pytest.raises(ApiError, match="mail_failed"):
+        mail.send_code("a@example.com", "123456", "sv")
+    assert "mail failed: UnicodeEncodeError" in capsys.readouterr().out
+
+
 def test_failure_is_a_clean_error_without_the_address(monkeypatch, capsys):
     def refuse(*_, **__):
         raise smtplib.SMTPRecipientsRefused({"a@example.com": (550, b"no")})

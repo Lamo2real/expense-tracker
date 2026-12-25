@@ -4,8 +4,8 @@ import { Button, Icon, Sheet } from "../../ui";
 import { t } from "./copy";
 
 const DOWNLOADS = {
-  mac: { href: "/downloads/Kolla.dmg", label: "downloadMac", warning: "warnMac" },
-  windows: { href: "/downloads/Kolla-Setup.exe", label: "downloadWindows", warning: "warnWindows" },
+  mac: { href: "/downloads/Kolla.dmg", name: "Kolla.dmg", label: "downloadMac", warning: "warnMac" },
+  windows: { href: "/downloads/Kolla-Setup.exe", name: "Kolla-Setup.exe", label: "downloadWindows", warning: "warnWindows" },
 } as const;
 
 /** The Mac and Windows apps are built separately, so the file may not be there yet. */
@@ -33,7 +33,7 @@ export function Install() {
   const file = available ? download : null;
   if (installed || (!phone && !file && !canPrompt)) return null;
   if (file && again) {
-    return <p class="profile-install-again"><a href={file.href} download>{t("downloadAgain")}</a></p>;
+    return <p class="profile-install-again"><a href={file.href} download={file.name}>{t("downloadAgain")}</a></p>;
   }
 
   return (
@@ -44,7 +44,7 @@ export function Install() {
       </div>
       <div class="profile-install-action">
         {file ? (
-          <a class="btn btn-cta btn-full" href={file.href} download onClick={markDownloaded}>
+          <a class="btn btn-cta btn-full" href={file.href} download={file.name} onClick={markDownloaded}>
             <Icon name="download" size={22} />
             <span>{t(file.label)}</span>
           </a>

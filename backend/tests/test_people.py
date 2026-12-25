@@ -3,7 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from app import mail, people
+from app import auth, mail, people
 from app.http import ApiError, start_session
 from app.store import USERS
 
@@ -149,6 +149,44 @@ def test_enabling_someone_who_never_joined_keeps_them_invited(owner):
     assert owner.put(path, {"status": "active"}).json["status"] == "invited"
     assert owner.put(path, {"status": "disabled"}).json["status"] == "disabled"
     assert owner.put(path, {"status": "active"}).json["status"] == "invited"
+
+
+def test_someone_who_joined_is_never_invited_again(store, owner, client, outbox):
+    person = owner.post("/api/people", ANNA).json
+    path = f"/api/people/{person['id']}"
+    client.post("/api/invite/accept", {"token": token_in(outbox[0]), "name": "Anna"})
+    store.update(f"U#{person['id']}", "PROFILE", {"invite": "left behind"})
+    owner.put(path, {"status": "disabled"})
+    assert owner.put(path, {"status": "active"}).json["status"] == "active"
+    assert owner.put(path, {"email": "new@example.com"}).json == {"error": "already_joined"}
+
+
+def test_a_deletion_that_fails_can_be_run_again(store, owner, user, monkeypatch):
+    for n in range(3):
+        store.put({"pk": "U#bo", "sk": f"REC#{n}", "id": str(n)})
+    real = store.delete_all
+
+    def fails(pk, **options):
+        if pk == "U#bo":
+            store.delete(pk, "REC#0")
+            raise RuntimeError
+        real(pk, **options)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(store, "delete_all", fails)
+        assert owner.delete("/api/people/bo").status == 500
+    assert user.get("/api/state").status == 401
+    assert [p["status"] for p in owner.get("/api/people").json["people"] if p["id"] == "bo"] == ["disabled"]
+    assert owner.put("/api/people/bo", {"status": "active"}).json == {"error": "conflict"}
+    assert owner.delete("/api/people/bo").status == 204
+    assert store.query("U#bo") == []
+
+
+def test_a_second_deletion_leaves_the_new_account_of_that_address(store, owner, user):
+    old = store.get("U#bo", "PROFILE")
+    store.put({"pk": "EMAIL#bo@example.com", "sk": "USER", "user_id": "new"})
+    auth.delete_user(store, old)
+    assert store.get("EMAIL#bo@example.com", "USER")["user_id"] == "new"
 
 
 def test_owner_cannot_lock_themself_out(owner):

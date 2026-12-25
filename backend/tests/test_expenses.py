@@ -2,7 +2,7 @@ from datetime import UTC, date, datetime
 
 import pytest
 
-from app import expenses
+from app import auth, expenses
 from app.http import start_session
 
 RENT = {
@@ -127,6 +127,32 @@ def test_the_months_between_stop_and_resume_stay_unpaid(anna):
     assert (undone["end"], undone["pauses"]) == ("2026-03", [])
 
 
+def test_the_first_payment_can_move_but_not_past_what_came_later(anna):
+    path = "/api/recurring/" + anna.post("/api/recurring", RENT).json["id"]
+    moved = anna.put(path, {"start": "2025-11-05"}).json
+    assert (moved["start"], moved["prices"][0]["from"]) == ("2025-11-05", "2025-11")
+    assert anna.get("/api/state?year=2025").json["overview"]["months"][10]["total"] == 900_000
+
+    both = anna.put(path, {"start": "2026-02-28", "amount": 950_000, "from": "2026-04"}).json
+    assert [(p["from"], p["amount"]) for p in both["prices"]] == [("2026-02", 900_000), ("2026-04", 950_000)]
+    assert anna.put(path, {"start": "2026-03-31"}).status == 200
+    assert anna.put(path, {"start": "2026-04-01"}).json == {"error": "bad_start"}
+    assert anna.put(path, {"start": "2026-02-30"}).json == {"error": "bad_start"}
+
+    assert anna.post(f"{path}/stop", {"month": "2026-02"}).json == {"error": "bad_month"}
+    assert anna.post(f"{path}/stop", {"month": "2026-03"}).status == 200
+    assert anna.put(path, {"start": "2026-04-01"}).json == {"error": "bad_start"}
+
+
+def test_the_first_payment_stays_before_the_first_pause_and_the_end(anna):
+    path = "/api/recurring/" + anna.post("/api/recurring", RENT).json["id"]
+    anna.post(f"{path}/stop", {"month": "2026-03"})
+    assert anna.put(path, {"start": "2026-04-01"}).json == {"error": "bad_start"}
+    anna.post(f"{path}/resume")
+    assert anna.put(path, {"start": "2026-04-01"}).json == {"error": "bad_start"}
+    assert anna.put(path, {"start": "2026-03-31"}).status == 200
+
+
 def test_a_new_interval_keeps_history(anna):
     path = "/api/recurring/" + anna.post("/api/recurring", RENT).json["id"]
     anna.put(path, {"amount": 950_000, "from": "2026-09"})
@@ -166,6 +192,72 @@ def test_saving_twice_makes_one_item_with_the_latest_values(anna):
 
     anna.post("/api/purchases", SHOES | same | {"date": "2026-05-03"})
     assert [p["date"] for p in anna.get("/api/state").json["purchases"]] == ["2026-05-03"]
+
+
+def test_the_last_one_can_be_sent_again_when_the_answer_was_lost(anna, monkeypatch):
+    monkeypatch.setattr(expenses, "MAX_RECURRING", 1)
+    monkeypatch.setattr(expenses, "MAX_LOANS", 1)
+    monkeypatch.setattr(expenses, "MAX_PURCHASES", 1)
+    for path, item in (("recurring", RENT), ("loans", LOAN), ("purchases", SHOES)):
+        first, other = {"id": "0" * 16}, {"id": "1" * 16}
+        sent = [anna.post(f"/api/{path}", item | one).status for one in (first, first, other)]
+        assert sent == [200, 200, 409]
+
+
+def between(monkeypatch, store, name, action):
+    """Run something else just before the first call of a store method."""
+    real = getattr(store, name)
+
+    def call(*args, **options):
+        monkeypatch.setattr(store, name, real)
+        action()
+        return real(*args, **options)
+
+    monkeypatch.setattr(store, name, call)
+
+
+def test_two_moves_at_once_leave_one_purchase(anna, store, monkeypatch):
+    path = "/api/purchases/" + anna.post("/api/purchases", SHOES).json["id"]
+    between(monkeypatch, store, "move", lambda: anna.put(path, SHOES | {"date": "2026-05-03"}))
+    assert anna.put(path, SHOES | {"date": "2026-05-04"}).json == {"error": "conflict"}
+    assert [p["date"] for p in anna.get("/api/state").json["purchases"]] == ["2026-05-03"]
+
+
+def test_a_change_never_brings_a_deleted_purchase_back(anna, store, monkeypatch):
+    for method, changes, status in (("move", {"date": "2026-05-04"}, 409), ("update", {"amount": 1}, 404)):
+        path = "/api/purchases/" + anna.post("/api/purchases", SHOES).json["id"]
+        between(monkeypatch, store, method, lambda path=path: anna.delete(path))
+        assert anna.put(path, SHOES | changes).status == status
+        assert anna.get("/api/state").json["purchases"] == []
+
+
+def test_deleting_wins_over_a_move_at_the_same_moment(anna, store, monkeypatch):
+    path = "/api/purchases/" + anna.post("/api/purchases", SHOES).json["id"]
+    between(monkeypatch, store, "take", lambda: anna.put(path, SHOES | {"date": "2026-05-04"}))
+    assert anna.delete(path).status == 204
+    assert anna.get("/api/state").json["purchases"] == []
+
+
+@pytest.mark.parametrize(("path", "item"), [("recurring", RENT), ("loans", LOAN), ("purchases", SHOES)])
+def test_a_save_during_the_deletion_of_the_account_leaves_nothing(anna, store, monkeypatch, path, item):
+    user = store.get("U#anna", "PROFILE")
+    anna.post(f"/api/{path}", item)  # starts the rate counter, so that the next put is the item itself
+    between(monkeypatch, store, "put", lambda: auth.delete_user(store, user))
+    assert anna.post(f"/api/{path}", item).status == 401
+    assert store.query("U#anna") == []
+
+
+def test_a_change_whose_answer_was_lost_is_not_a_conflict(anna, store, monkeypatch):
+    path = "/api/recurring/" + anna.post("/api/recurring", RENT).json["id"]
+    real = store.update
+
+    def sent_twice(*args, **options):
+        real(*args, **options)
+        return real(*args, **options)
+
+    monkeypatch.setattr(store, "update", sent_twice)
+    assert anna.put(path, {"amount": 950_000, "from": "2026-04"}).json["prices"][1]["amount"] == 950_000
+    assert anna.post(f"{path}/stop", {"month": "2026-06"}).json["end"] == "2026-06"
 
 
 def test_purchase_can_move_to_another_year(anna):

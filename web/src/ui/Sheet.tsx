@@ -20,6 +20,7 @@ export function Sheet({ open, onClose, title, children }: SheetProps) {
   const pressedBackdrop = useRef(false);
   const typedIn = useRef<Element | null>(null);
   const [asking, setAsking] = useState(false);
+  const typingIn = useRef<Element | null>(null); // where to go on after "keep typing"
   // A tap beside the sheet is easily a mistake, so it must not throw away a half-filled form.
   // A form that has been saved or left is no longer in the page.
   const leave = () => (typedIn.current?.isConnected ? setAsking(true) : onClose());
@@ -40,11 +41,16 @@ export function Sheet({ open, onClose, title, children }: SheetProps) {
       return () => clearTimeout(timer);
     }
     typedIn.current = null;
+    typingIn.current = null;
     setAsking(false);
     el.showModal();
     if (!el.querySelector("[autofocus]")) heading.current?.focus();
     return followKeyboard(el);
   }, [open]);
+
+  useEffect(() => {
+    if (!asking && typingIn.current instanceof HTMLElement) typingIn.current.focus();
+  }, [asking]);
 
   useEffect(() => {
     const el = dialog.current!;
@@ -56,6 +62,7 @@ export function Sheet({ open, onClose, title, children }: SheetProps) {
       onCancel={(e) => {
         if (e.target !== e.currentTarget) return;
         e.preventDefault();
+        typingIn.current = document.activeElement;
         leave();
       }}
       onClose={(e) => {
@@ -65,7 +72,10 @@ export function Sheet({ open, onClose, title, children }: SheetProps) {
         const field = e.target as HTMLInputElement;
         if (field.type !== "search") typedIn.current = field.form ?? field;
       }}
-      onPointerDown={(e) => { pressedBackdrop.current = e.target === e.currentTarget; }}
+      onPointerDown={(e) => {
+        pressedBackdrop.current = e.target === e.currentTarget;
+        if (pressedBackdrop.current) typingIn.current = document.activeElement; // the press itself moves the focus
+      }}
       onClick={(e) => {
         if (pressedBackdrop.current && e.target === e.currentTarget) leave();
       }}>

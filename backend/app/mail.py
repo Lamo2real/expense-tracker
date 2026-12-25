@@ -3,6 +3,7 @@
 import html
 import smtplib
 import ssl
+from email.errors import MessageError
 from email.headerregistry import Address
 from email.message import EmailMessage
 from email.utils import localtime, make_msgid
@@ -120,18 +121,26 @@ def _message(template: str, copy: dict, to: str, lang: str, values: dict[str, st
     safe = {key: html.escape(value) for key, value in text.items()}
     content = _TEMPLATES[f"{template}.html"].substitute(safe, bars=_BARS)
 
-    sender = config.gmail_user().strip()
+    sender = _sender()
     message = EmailMessage()
     message["Subject"] = text["subject"]
-    message["From"] = Address("Kolla", addr_spec=sender)
+    message["From"] = sender
     message["To"] = Address(addr_spec=to)  # raises on anything but one plain address
     message["Date"] = localtime()
-    message["Message-ID"] = make_msgid(domain=sender.rpartition("@")[2])
+    message["Message-ID"] = make_msgid(domain=sender.domain)
     message["Auto-Submitted"] = "auto-generated"
     message.set_content(_TEMPLATES[f"{template}.txt"].substitute(text))
     page = _TEMPLATES["layout.html"].substitute(safe, lang=lang, content=content)
     message.add_alternative(page, subtype="html")
     return message
+
+
+def _sender() -> Address:
+    try:
+        return Address("Kolla", addr_spec=config.gmail_user().strip())
+    except (ValueError, MessageError):  # still "unset", or not an address
+        print("mail failed: not configured")
+        raise ApiError(502, "mail_failed") from None
 
 
 def _one_line(value: str) -> str:
@@ -149,6 +158,6 @@ def _send(message: EmailMessage) -> None:
             # Google shows app passwords in groups of four; the spaces are not part of it.
             smtp.login(config.gmail_user().strip(), "".join(config.gmail_password().split()))
             smtp.send_message(message)
-    except (smtplib.SMTPException, OSError) as error:
+    except (smtplib.SMTPException, OSError, ValueError) as error:  # ValueError: letters no password has
         print(f"mail failed: {type(error).__name__}")  # the error text can hold the address
         raise ApiError(502, "mail_failed") from None

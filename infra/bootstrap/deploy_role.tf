@@ -70,6 +70,9 @@ locals {
   logs       = "arn:aws:logs:${local.regional}:log-group:/aws/lambda/kolla-*"
   app_role   = "arn:aws:iam::${local.account}:role/kolla-api"
   cloudfront = "arn:aws:cloudfront::${local.account}"
+
+  distributions = [for part in var.cloudfront_parts : "${local.cloudfront}:${part}" if startswith(part, "distribution/")]
+  other_parts   = [for part in var.cloudfront_parts : "${local.cloudfront}:${part}" if !startswith(part, "distribution/")]
 }
 
 # Everything infra/app needs, and no more. Deleting the table or the secrets is left out on purpose.
@@ -210,7 +213,10 @@ resource "aws_iam_role_policy" "deploy" {
         Action = [
           "logs:CreateLogGroup",
           "logs:DeleteLogGroup",
+          "logs:DeleteMetricFilter",
+          "logs:DescribeMetricFilters",
           "logs:ListTagsForResource",
+          "logs:PutMetricFilter",
           "logs:PutRetentionPolicy",
           "logs:TagResource",
           "logs:UntagResource",
@@ -271,11 +277,12 @@ resource "aws_iam_role_policy" "deploy" {
         Condition = { StringEquals = { "aws:RequestTag/Project" = "kolla" } }
       },
       {
-        # Creating with tags needs this too. Something already tagged for another project cannot be taken over.
+        # Creating with tags needs this too. A distribution tagged for another project cannot be taken over, but one
+        # without a Project tag can, until cloudfront_parts names ours.
         Sid      = "TagOurs"
         Effect   = "Allow"
         Action   = "cloudfront:TagResource"
-        Resource = ["${local.cloudfront}:distribution/*", "${local.cloudfront}:function/kolla-*"]
+        Resource = concat(local.distributions, ["${local.cloudfront}:function/kolla-*"])
         Condition = {
           StringEquals         = { "aws:RequestTag/Project" = "kolla" }
           StringEqualsIfExists = { "aws:ResourceTag/Project" = "kolla" }
@@ -285,11 +292,11 @@ resource "aws_iam_role_policy" "deploy" {
         Sid       = "OurDistribution"
         Effect    = "Allow"
         Action    = ["cloudfront:CreateInvalidation", "cloudfront:DeleteDistribution", "cloudfront:UpdateDistribution"]
-        Resource  = "${local.cloudfront}:distribution/*"
+        Resource  = local.distributions
         Condition = { StringEquals = { "aws:ResourceTag/Project" = "kolla" } }
       },
       {
-        # These have random ids and no tags, so they cannot be narrowed to one project.
+        # These have random ids and no tags, so only cloudfront_parts can narrow them to this project.
         Sid    = "CloudFrontParts"
         Effect = "Allow"
         Action = [
@@ -300,11 +307,7 @@ resource "aws_iam_role_policy" "deploy" {
           "cloudfront:UpdateOriginRequestPolicy",
           "cloudfront:UpdateResponseHeadersPolicy",
         ]
-        Resource = [
-          "${local.cloudfront}:origin-access-control/*",
-          "${local.cloudfront}:origin-request-policy/*",
-          "${local.cloudfront}:response-headers-policy/*",
-        ]
+        Resource = local.other_parts
       },
       {
         # AWS has no narrower form of the create actions, and the rest only read.

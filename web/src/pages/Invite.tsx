@@ -2,7 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import { api, ApiFail } from "../lib/api";
 import { defineCopy, setLang } from "../lib/i18n";
 import { go } from "../lib/router";
-import { me, refresh, session, start } from "../lib/store";
+import { me, session, signedIn, start } from "../lib/store";
 import type { Lang, Me } from "../lib/types";
 import { Button, Skeleton } from "../ui";
 import { Frame } from "./auth/Frame";
@@ -93,20 +93,17 @@ export default function Invite() {
 
   // Without a link that works, someone who is signed in just continues.
   const user = me.value;
-  const signedIn = session.value === "in" && user;
   useEffect(() => {
-    if (token || welcome || !signedIn) return;
+    if (token || welcome || !user) return;
     if (user.onboarded) go("/", { replace: true });
     else setWelcome(true);
-  }, [token, welcome, signedIn, user]);
+  }, [token, welcome, user]);
 
-  if (welcome) return <Onboarding />;
+  if (welcome && user) return <Onboarding key={user.id} />;
 
   if (error) return <Failed key="failed" text={problem(error)} onRetry={() => setError(null)} />;
   if (token && invitation) {
-    return (
-      <Hello key="hello" token={token} invitation={invitation} onGone={() => setToken(null)} onAccepted={() => setWelcome(true)} />
-    );
+    return <Hello key="hello" token={token} invitation={invitation} onUsed={() => setToken(null)} />;
   }
   if (!token && session.value === "failed") {
     return <Failed key="failed" text={problem(new ApiFail("offline", 0))} onRetry={() => void start()} />;
@@ -130,11 +127,11 @@ export default function Invite() {
 interface HelloProps {
   token: string;
   invitation: Invitation;
-  onGone: () => void;
-  onAccepted: () => void;
+  /** The link is used up, just now or before. What comes next depends on who is signed in. */
+  onUsed: () => void;
 }
 
-function Hello({ token, invitation, onGone, onAccepted }: HelloProps) {
+function Hello({ token, invitation, onUsed }: HelloProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -143,10 +140,10 @@ function Hello({ token, invitation, onGone, onAccepted }: HelloProps) {
     setError("");
     try {
       await api.post<Me>("/api/invite/accept", { token, name: invitation.name });
-      await refresh();
-      onAccepted();
+      await signedIn();
+      onUsed();
     } catch (cause) {
-      if (isGone(cause)) return onGone();
+      if (isGone(cause)) return onUsed();
       setError(problem(cause));
       setBusy(false);
     }

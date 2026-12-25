@@ -1,4 +1,6 @@
-import type { Category, Loan, LoanInput, LoanMethod, Purchase, Recurring } from "../../lib/types";
+import { shiftMonth } from "../../lib/date";
+import { lang } from "../../lib/i18n";
+import type { Category, Loan, LoanInput, LoanMethod, LoanRow, Purchase, Recurring } from "../../lib/types";
 
 export type AddKind = "subscription" | "bill" | "loan" | "purchase";
 export type Editable = Recurring | Loan | Purchase;
@@ -17,6 +19,11 @@ export function parsePercent(text: string): number | null {
   if (!/^(\d+\.?\d*|\.\d+)$/.test(clean)) return null;
   const bp = Math.round(Number(clean) * 100);
   return bp <= 10_000 ? bp : null;
+}
+
+/** The month that a new first payment must come before: that of the first later change. Null without any. */
+export function startLimit({ prices, pauses, end }: Recurring): string | null {
+  return [prices[1]?.from, pauses[0]?.from, end && shiftMonth(end, 1)].filter((month) => !!month).sort()[0] ?? null;
 }
 
 export function parseWhole(text: string): number | null {
@@ -49,7 +56,7 @@ export function draftFromLoan(loan: Loan | undefined, today: string): LoanDraft 
       payment: null, start: today, rates: [], extras: [],
     };
   }
-  const percent = (bp: number) => String(bp / 100).replace(".", ",");
+  const percent = (bp: number) => String(bp / 100).replace(".", lang.value === "sv" ? "," : ".");
   return {
     name: loan.name,
     service: loan.service,
@@ -118,6 +125,13 @@ export function firstMonth(loan: LoanInput): FirstMonth {
   return { payment, interest, principal: payment - interest, shrink: 0 };
 }
 
+/** The normal payment of a month apart from the extra money that was paid in it. */
+export function withoutExtra(row: LoanRow, extras: LoanInput["extras"]) {
+  const planned = extras.filter((e) => e.month === row.month).reduce((sum, e) => sum + e.amount, 0);
+  const extra = Math.min(planned, row.principal);
+  return { payment: row.payment - extra, interest: row.interest, principal: row.principal - extra, extra };
+}
+
 export type BillId =
   | "rent" | "avgift" | "electricity" | "water" | "heating" | "insurance"
   | "phone" | "internet" | "transport" | "childcare" | "savings" | "otherBill";
@@ -138,5 +152,9 @@ export const BILLS: { id: BillId; category: Category }[] = [
 ];
 
 export const BUY_CATEGORIES: Category[] = [
-  "food", "fun", "transport", "home", "health", "family", "phone", "electricity", "water", "heating", "other",
+  "food", "fun", "transport", "home", "health", "family", "phone", "other",
 ];
+
+/** What a purchase from this company is. Null when it may be anything: lenders and subscriptions sell nothing by themselves. */
+export const buyCategory = (company: Category | undefined): Category | null =>
+  company && company !== "loans" && company !== "subscriptions" ? company : null;

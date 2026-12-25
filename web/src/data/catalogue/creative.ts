@@ -515,6 +515,11 @@ const creative: Entry[] = [
   ["tokina", "Tokina", "fun", "tokinalens.com", "tokina lens,tokina objektiv,objektiv,kameraobjektiv,camera lens,lens,kamera,camera,foto,photography"],
   ["shotdeck", "ShotDeck", "subscriptions", "shotdeck.com", "shot deck,shotdek,film stills,film references,moodboard,filmskapare,filmmaking,filmfoto,cinematography,inspiration"],
   ["zight", "Zight", "subscriptions", "zight.com", "cloudapp,cloud app,zight cloudapp,getcloudapp,zite,screen recorder,skärminspelning,screenshot,skärmdump,skärmbild,gif"],
+  ["paperdesign", "Paper", "subscriptions", "paper.design", "paper design,paper.design,design,ui,ux,app design,webbdesign,web design,prototyp"],
+  ["lummi", "Lummi", "subscriptions", "lummi.ai", "lummi ai,lumi ai,stockbilder,stock photos,bilder,ai bilder,ai images,images"],
+  ["womp", "Womp", "subscriptions", "womp.com", "womp 3d,3d,3d design,3d modellering,3d modeling,3d program"],
+  ["bezi", "Bezi", "subscriptions", "bezi.com", "bezi ai,bezzi,3d,3d design,unity,game development,spelutveckling"],
+  ["shiftnudge", "Shift Nudge", "subscriptions", "shiftnudge.com", "shiftnudge,ui design kurs,ui design,kurs,course"],
 ];
 
 export default creative;

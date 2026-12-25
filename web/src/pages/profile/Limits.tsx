@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { api } from "../../lib/api";
 import { categoryName, money, month, percent } from "../../lib/format";
 import { t as common } from "../../lib/i18n";
@@ -22,6 +22,11 @@ function setLimit(category: Category, amount: number | null) {
 export function Limits({ data }: { data: State }) {
   const [editing, setEditing] = useState<Category | null>(null);
   const [all, setAll] = useState(false);
+  const tiles = useRef<HTMLUListElement>(null);
+  // "Show more" is gone once pressed, so the keyboard continues at the first new tile.
+  useEffect(() => {
+    if (all) tiles.current?.children[FIRST]?.querySelector("button")?.focus();
+  }, [all]);
   const { budgets, overview, me } = data;
   const spent = overview.months.find((m) => m.month === overview.current_month)?.by_category ?? {};
 
@@ -59,7 +64,7 @@ export function Limits({ data }: { data: State }) {
       {free.length > 0 && (
         <div class="profile-add">
           {used.length > 0 && <h3>{t("addLimit")}</h3>}
-          <ul class="profile-tiles">
+          <ul class="profile-tiles" ref={tiles}>
             {(all ? free : free.slice(0, FIRST)).map((category) => (
               <li key={category}>
                 <button type="button" class="profile-tile" onClick={() => setEditing(category)}>

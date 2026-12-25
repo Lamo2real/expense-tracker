@@ -83,6 +83,8 @@ export function DetailSheet({ cost, now, onClose }: { cost: Cost | null; now: st
   const recurring = cost && cost.kind !== "loan" && cost.kind !== "purchase" ? cost.item : null;
 
   const ends = recurring?.end?.slice(0, 7);
+  // One that has not begun has nothing to stop, only to remove.
+  const canStop = recurring && (ends || recurring.start.slice(0, 7) <= now);
   const action = !ends ? "stop" : ends < now ? "resume" : "cancelStop";
 
   const edit = () => {
@@ -139,7 +141,7 @@ export function DetailSheet({ cost, now, onClose }: { cost: Cost | null; now: st
 
             <div class="costs-actions">
               <Button variant="cta" full icon="edit" onClick={edit} disabled={busy}>{t("edit")}</Button>
-              {recurring && (
+              {canStop && (
                 <Button variant="quiet" icon={recurring.end ? "play" : "pause"} busy={busy} onClick={() => void setRunning(recurring, recurring.end !== null)}>
                   {t(action)}
                 </Button>
@@ -154,7 +156,7 @@ export function DetailSheet({ cost, now, onClose }: { cost: Cost | null; now: st
               </Button>
             </div>
             <div class="costs-help">
-              {recurring && <p>{t(`${action}Help`, { month: month(ends ?? now, "long") })}</p>}
+              {canStop && <p>{t(`${action}Help`, { month: month(ends ?? now, "long") })}</p>}
               {cost.kind === "loan" && <p>{t("loanEndHelp")}</p>}
               <p>
                 {cost.kind === "purchase"
@@ -173,7 +175,8 @@ export function DetailSheet({ cost, now, onClose }: { cost: Cost | null; now: st
           setConfirming(null);
         }}
         title={t("confirmTitle", { name: confirming?.item.name ?? "" })}
-        text={t(confirming && confirming.kind !== "loan" && confirming.kind !== "purchase" && !confirming.item.end ? "confirmText" : "confirmTextOver")}
+        text={t(confirming && confirming.kind !== "loan" && confirming.kind !== "purchase" && !confirming.item.end
+          && confirming.item.start.slice(0, 7) <= now ? "confirmText" : "confirmTextOver")}
         confirmLabel={t("remove")}
       />
     </>
