@@ -1,6 +1,6 @@
 """Router, JSON, errors, sessions and cookies for Lambda payload format 2.0.
 
-@route("PUT", "/api/loans/:id")          # auth="user" (default), "owner" or None
+@route("PUT", "/api/loans/:id")          # auth="user" (default), "owner", "key" or None
 def change(req): return {...}            # dict, None (204) or Response
 """
 
@@ -27,6 +27,7 @@ MAX_BODY = 64 * 1024
 COMPRESS_FROM = 1024  # bytes; less is not worth the work
 
 _TOKEN = re.compile(r"([A-Za-z0-9_-]{1,64})\.([A-Za-z0-9_-]{22})\.([A-Za-z0-9_-]{43})")
+_KEY = re.compile(r"kolla_([A-Za-z0-9_-]{1,64})\.([A-Za-z0-9_-]{43})")
 
 
 class ApiError(Exception):
@@ -54,7 +55,9 @@ class Request:
     cookies: dict[str, str]
     params: dict[str, str] = field(default_factory=dict)
     json: dict[str, Any] = field(default_factory=dict)
+    text: str = ""  # the body of a call with a key: plain text, not JSON
     user: dict[str, Any] = field(default_factory=dict)  # the PROFILE item when signed in
+    key: dict[str, Any] = field(default_factory=dict)  # the WAITKEY item when a phone called with its key
 
 
 Handler = Callable[[Request], dict[str, Any] | Response | None]
@@ -125,13 +128,16 @@ def _dispatch(event: dict[str, Any], method: str, log: dict[str, Any], renewed: 
         cookies=dict(c.split("=", 1) for c in event.get("cookies") or [] if "=" in c),
         params=match.groupdict(),
     )
-    if method != "GET":
+    if found.auth == "key":
+        _load_key(req, headers.get("x-kolla-key", ""))
+        req.text = _text(event)
+    elif method != "GET":
         scheme = "http" if config.DEV else "https"
         if not req.host or headers.get("origin") != f"{scheme}://{req.host}":
             raise ApiError(403, "bad_origin")
         req.json = _body(event)
 
-    if found.auth:
+    if found.auth and found.auth != "key":
         renewed += _load_session(req)
         # An earlier owner keeps the role until the new one signs in, but must not keep the owner's pages.
         if found.auth == "owner" and (
@@ -143,14 +149,23 @@ def _dispatch(event: dict[str, Any], method: str, log: dict[str, Any], renewed: 
     return result if isinstance(result, Response) else Response(result, 204 if result is None else 200)
 
 
-def _body(event: dict[str, Any]) -> dict[str, Any]:
+def _raw(event: dict[str, Any]) -> bytes:
     raw = event.get("body") or ""
     if len(raw) > MAX_BODY:
         raise ApiError(413, "too_large")
+    return base64.b64decode(raw) if event.get("isBase64Encoded") else raw.encode("utf-8", "ignore")
+
+
+def _text(event: dict[str, Any]) -> str:
+    return _raw(event).decode("utf-8", "replace")
+
+
+def _body(event: dict[str, Any]) -> dict[str, Any]:
+    raw = _raw(event)
     if not raw:
         return {}
     try:
-        data = json.loads(base64.b64decode(raw) if event.get("isBase64Encoded") else raw)
+        data = json.loads(raw)
     except (ValueError, RecursionError):
         raise ApiError(400, "bad_json") from None
     if not isinstance(data, dict):
@@ -293,6 +308,37 @@ def _load_session(req: Request) -> list[str]:
         if db.update(pk, sk, changes, expect={"refresh": session["refresh"]}):
             return _session_cookies(named.user_id, named.session_id, new_access, new_refresh)
     raise RuntimeError("the session could not be renewed")
+
+
+# The phone's key: "kolla_<user id>.<secret>" in x-kolla-key, because CloudFront puts its own signature in
+# Authorization. It opens only routes with auth="key". They need no Origin check: they ignore cookies, and
+# another site cannot send this header.
+
+
+def new_key(user: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+    """A key to show once, and the item that recognises it. One per person: it replaces the one before."""
+    secret = secrets.token_urlsafe(32)
+    item = {"pk": f"U#{user['id']}", "sk": "WAITKEY", "hash": hash_token(secret), "used": False}
+    return f"kolla_{user['id']}.{secret}", item | {"sessions_from": user.get("sessions_from")}
+
+
+def key_works(user: dict[str, Any], key: dict[str, Any]) -> bool:
+    """Signing out everywhere and being turned off set a new sessions_from, which ends the key for good.
+    Also a key that a call already under way saves a moment later."""
+    return user["status"] == "active" and key["sessions_from"] == user.get("sessions_from")
+
+
+def _load_key(req: Request, sent: str) -> None:
+    """Set req.user and req.key, or raise 401."""
+    if not sent:
+        raise ApiError(401, "no_key")
+    if match := _KEY.fullmatch(sent):
+        user_id, secret = match.groups()
+        user, key = db.get_many([(f"U#{user_id}", "PROFILE"), (f"U#{user_id}", "WAITKEY")])
+        if user and key and hmac.compare_digest(hash_token(secret), key["hash"]) and key_works(user, key):
+            req.user, req.key = user, key
+            return
+    raise ApiError(401, "bad_key")
 
 
 def _matches(token: _Token, hashed: str | None) -> bool:

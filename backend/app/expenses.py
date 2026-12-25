@@ -12,7 +12,7 @@ from typing import Any
 from app import auth, counts, loans
 from app.auth import _limit, me_json
 from app.counts import today
-from app.http import ApiError, Request, route
+from app.http import ApiError, Request, key_works, route
 from app.overview import overview, price_at
 from app.store import Item, db
 
@@ -41,10 +41,11 @@ def state(req: Request) -> dict[str, Any]:
     month = f"{now:%Y-%m}"
 
     # Side by side, and only the year that is shown: the time does not grow with the years of purchases.
-    with ThreadPoolExecutor(6) as pool:
+    with ThreadPoolExecutor(7) as pool:
         allowed = pool.submit(_limit, f"state#{req.user['id']}", 120, 60)
         found = [pool.submit(db.query, _pk(req), prefix) for prefix in ("REC#", "LOAN#", f"BUY#{year}-")]
         limits = pool.submit(db.get, _pk(req), "BUDGETS")
+        from_phone = pool.submit(db.query, _pk(req), "WAIT")  # the payments, and the key that sends them
         pool.submit(counts.seen, req.user, now)
     allowed.result()
     costs, owned_loans, purchases = ([_public(item) for item in query.result()] for query in found)
@@ -57,6 +58,17 @@ def state(req: Request) -> dict[str, Any]:
         "purchases": purchases,
         "budgets": budgets,
         "overview": overview(year, month, recurring, owned_loans, purchases),
+    } | _phone(req.user, from_phone.result())
+
+
+def _phone(user: Item, items: list[Item]) -> dict[str, Any]:
+    """The payments that wait for a yes, newest first, and whether the phone is set up to send them."""
+    key = next((item for item in items if item["sk"] == "WAITKEY"), None)
+    fields = ("id", "from", "title", "text", "date", "at")
+    waiting = [{field: item[field] for field in fields} for item in items if item is not key]
+    return {
+        "waiting": sorted(waiting, key=lambda item: item["at"], reverse=True),
+        "phone": "off" if not key or not key_works(user, key) else "on" if key["used"] else "new",
     }
 
 
@@ -237,7 +249,10 @@ def _loan_sk(req: Request) -> str:
 
 @route("POST", "/api/purchases")
 def add_purchase(req: Request) -> dict[str, Any]:
-    return _put_purchase(req, _new_id(req.json), db.query(_pk(req), "BUY#"))
+    purchase = _put_purchase(req, _new_id(req.json), db.query(_pk(req), "BUY#"))
+    # A payment sent by the phone is added under its own id, and then waits no more.
+    db.delete(_pk(req), f"WAIT#{purchase['id']}")
+    return purchase
 
 
 @route("PUT", "/api/purchases/:id")

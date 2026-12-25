@@ -1,6 +1,7 @@
-// Makes Kolla open fast and offline. Only the app itself is cached here, never anyone's data.
+// Makes Kolla open fast and offline. Only the app itself is cached here, never anyone's data, apart from text just shared to it.
 const SHELL = "kolla-shell-v2";
 const ASSETS = "kolla-assets-v1";
+const SHARED = "kolla-share-v1"; // the same name as in src/lib/share.ts
 const MAX_ASSETS = 150;
 const TIMEOUT_MS = 400; // then the saved copy opens, and the fresh one is there next time
 
@@ -16,6 +17,7 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   const { origin, pathname } = new URL(request.url);
+  if (request.method === "POST" && origin === self.location.origin && pathname === "/share") return event.respondWith(share(request));
   if (request.method !== "GET" || origin !== self.location.origin) return;
   if (/^\/(api|downloads)(\/|$)/.test(pathname)) return;
 
@@ -25,8 +27,21 @@ self.addEventListener("fetch", (event) => {
 
 async function removeOldCaches() {
   const names = await caches.keys();
-  const old = names.filter((name) => name.startsWith("kolla-") && name !== SHELL && name !== ASSETS);
+  const old = names.filter((name) => name.startsWith("kolla-") && ![SHELL, ASSETS, SHARED].includes(name));
   await Promise.all(old.map((name) => caches.delete(name)));
+}
+
+/** Another Android app shares text. The page cannot read a POST, so it is kept until the app takes it. */
+async function share(request) {
+  try {
+    const form = await request.formData();
+    const [title, text] = ["title", "text"].map((field) => String(form.get(field) ?? ""));
+    const cache = await caches.open(SHARED);
+    await cache.put("/share", new Response(JSON.stringify({ title, text, at: Date.now() })));
+  } catch {
+    // Kolla opens as usual.
+  }
+  return Response.redirect("/", 303);
 }
 
 // The main script names the files of every page. Of the fonts, only the one for Swedish and English is worth saving.

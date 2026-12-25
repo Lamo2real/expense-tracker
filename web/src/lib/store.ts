@@ -2,6 +2,7 @@ import { computed, signal } from "@preact/signals";
 import { api, ApiFail, newSignIn, onSignedOut } from "./api";
 import { onAppleHomeScreen, remember, remembered } from "./device";
 import { setLang } from "./i18n";
+import { forgetShared } from "./share";
 import type { State } from "./types";
 
 export const state = signal<State | null>(null);
@@ -165,5 +166,6 @@ export async function logout(everywhere = false): Promise<void> {
     // Only the server can end the session. If it was not reached, the user is still signed in.
     if (!(error instanceof ApiFail && error.status === 401)) throw error;
   }
+  await forgetShared(); // not at a 401: whoever shares while signed out signs in and goes on
   await wipe();
 }

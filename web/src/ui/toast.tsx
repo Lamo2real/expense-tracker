@@ -3,12 +3,14 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { failed } from "../lib/sound";
 import { t } from "./copy";
 
-interface Toast { message: string; undo?: () => void }
+interface Toast { message: string; undo?: () => void; gone?: () => void }
 const current = signal<Toast | null>(null);
 
-/** One at a time: a new message replaces the old one. */
-export function toast(message: string, { undo }: { undo?: () => void } = {}) {
-  current.value = { message, undo };
+/** One at a time: a new message replaces the old one. `gone` runs when it is too late for undo. */
+export function toast(message: string, { undo, gone }: Omit<Toast, "message"> = {}) {
+  const before = current.value;
+  current.value = { message, undo, gone };
+  before?.gone?.();
 }
 
 /** For something that went wrong: the same message box, with the fail sound. */
@@ -37,7 +39,7 @@ export function Toasts() {
 
   useEffect(() => {
     if (!item || held) return;
-    const timer = setTimeout(() => { current.value = null; }, item.undo ? 12_000 : 5000);
+    const timer = setTimeout(() => { current.value = null; item.gone?.(); }, item.undo ? 12_000 : 5000);
     return () => clearTimeout(timer);
   }, [item, held]);
 

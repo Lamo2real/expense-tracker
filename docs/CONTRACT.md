@@ -40,12 +40,12 @@ Phone (<900px): bottom nav bar. Computer: left sidebar. Nav is icons only, with 
 
 ## Backend: Python 3.13, arm64 Lambda, `backend/app`
 One function behind CloudFront `/api/*` (Lambda Function URL, AWS_IAM + OAC). Entry `app.main.handler`. Payload format 2.0. boto3 from runtime; only extra dependency `webauthn` (lazy import).
-- `http.py` router, JSON, errors, cookies; `store.py` `Store` protocol + `DynamoStore` + `MemoryStore`; `auth.py`, `people.py`, `mail.py`, `mail_templates/`, `expenses.py`, `loans.py` (pure), `overview.py` (pure), `counts.py` (counting, never raises), `stats.py` (owner statistics), `config.py`, `dev.py` (local server on :8000, MemoryStore, mail printed to console). `backend/restore.py` is not in the Lambda: an admin runs it to copy lost costs back from a restored table.
+- `http.py` router, JSON, errors, cookies; `store.py` `Store` protocol + `DynamoStore` + `MemoryStore`; `auth.py`, `people.py`, `mail.py`, `mail_templates/`, `expenses.py`, `loans.py` (pure), `overview.py` (pure), `counts.py` (counting, never raises), `stats.py` (owner statistics), `waiting.py` (payments the phone sends), `config.py`, `dev.py` (local server on :8000, MemoryStore, mail printed to console). `backend/restore.py` is not in the Lambda: an admin runs it to copy lost costs back from a restored table.
 - `store.py`: `get(pk, sk)`, `put(item, *, if_absent=False)`, `delete(pk, sk)`, `query(pk, prefix="")`, `query_users()` (GSI1, only the fields the owner's pages need, never `income`), `update(pk, sk, changes, *, expect=None)`, `take(pk, sk)` (atomic delete returning the item, for one-time tokens),
   `increment(pk, sk, field, *, below)` (atomic counter), `move(old, new)` (delete and write in one step), `delete_all(pk, *, keep=None)`, `get_many(keys)` and `add(pk, sk, field)` (see the amendment on statistics and sign-in).
 - JSON answers of 1 KB or more are gzipped when the browser accepts it.
-- Router: `@route("POST", "/api/loans", auth="user"|"owner"|None)` on `def f(req) -> dict | Response`; `req.user` (dict: id,email,name,role,lang...), `req.json`, `req.params`, `req.query`, `req.host`, `req.ip`; `raise ApiError(status, code)`.
-- Table env `TABLE`; keys `pk`,`sk`,`gsi1pk`,`gsi1sk`, TTL `ttl`. Items: `U#<id>`/`PROFILE|REC#<id>|LOAN#<id>|BUY#<yyyy-mm-dd>#<id>|BUDGETS|KEY#<credid>|NET#<hash>|S#<session id>|SEEN#<yyyy-mm>|STARTED|BRANDQ#<hash of the search>` (`NET#`: networks the person has signed in from, hashed, 90 days; `BRANDQ#`: see live lookup below; `S#`, `SEEN#` and `STARTED`: see the amendment on statistics and sign-in); `EMAIL#<email>`/`USER`; `CRED#<credid>`/`USER`; `STATS`/`START|MONTH#<yyyy-mm>|SHOWN#<yyyy-mm>`; `INVITE#<sha256>`/`INVITE`; `CODE#<email>`/`<hash of the browser cookie>`; `CHAL#<id>`/`CHAL`; `RATE#<hash of the key>`/`RATE`.
+- Router: `@route("POST", "/api/loans", auth="user"|"owner"|"key"|None)` on `def f(req) -> dict | Response`; `req.user` (dict: id,email,name,role,lang...), `req.json`, `req.params`, `req.query`, `req.host`, `req.ip`; `raise ApiError(status, code)`.
+- Table env `TABLE`; keys `pk`,`sk`,`gsi1pk`,`gsi1sk`, TTL `ttl`. Items: `U#<id>`/`PROFILE|REC#<id>|LOAN#<id>|BUY#<yyyy-mm-dd>#<id>|BUDGETS|KEY#<credid>|NET#<hash>|S#<session id>|SEEN#<yyyy-mm>|STARTED|BRANDQ#<hash of the search>|WAITKEY|WAIT#<id>` (`NET#`: networks the person has signed in from, hashed, 90 days; `BRANDQ#`: see live lookup below; `S#`, `SEEN#` and `STARTED`: see the amendment on statistics and sign-in; `WAITKEY`, `WAIT#`: see the amendment on payments from the phone); `EMAIL#<email>`/`USER`; `CRED#<credid>`/`USER`; `STATS`/`START|MONTH#<yyyy-mm>|SHOWN#<yyyy-mm>`; `INVITE#<sha256>`/`INVITE`; `CODE#<email>`/`<hash of the browser cookie>`; `CHAL#<id>`/`CHAL`; `RATE#<hash of the key>`/`RATE`.
 - Env: `TABLE`, `OWNER_EMAIL_PARAM`, `GMAIL_USER_PARAM`, `GMAIL_PASSWORD_PARAM` (SSM SecureString names). Public host is header `x-app-host`, set by a CloudFront Function, never trusted from elsewhere.
 - **Tenant isolation**: every financial key is built from `req.user["id"]` only. No endpoint accepts a user id for financial data. Owner endpoints return `Person` only and `people.py` never reads financial items (deleting a person uses `delete_all`).
 
@@ -218,3 +218,44 @@ Days and months are Europe/Stockholm. The owner is never counted.
 9. The limits on sign-in codes can answer 429 for one address. That can hint that someone recently asked for a code for it, or has signed in from the same network. A silent 204 would leave people waiting for a mail that never comes.
 10. `/brand/<number>` remembers icons for everyone. A stranger who tries app numbers can get a weak hint that an app has been looked up or found in somebody's search, never by whom. Unknown numbers are limited to 10 an hour per network.
 11. Renewal has no lock between tabs. If one tab renews an old session at the same moment as someone else signs in in another tab, the old cookies can win. Signing in again fixes it.
+
+## Amendment (binding): payments from the phone
+A payment made on the phone comes to Kolla by itself and waits on Home until the person taps Add. Nothing is added without that tap: refunds, declined payments and doubles would end up in the totals.
+
+| Endpoint | Auth | Answer |
+|---|---|---|
+| `POST /api/waiting?from=tap\|bank`, plain text: the title on the first line, the text below | `key` | 200 `{}`. 401 `no_key` or `bad_key`, 400 `bad_from`, 409 `too_many_items`, 429 `too_many` |
+| `DELETE /api/waiting/:id` | `user` | 204, also when it is gone already |
+| `POST /api/waiting/key` | `user` | `{key}`, shown once. Replaces the old key |
+| `DELETE /api/waiting/key` | `user` | 204 |
+
+- `State` gains `waiting: {id, from, title, text, date, at}[]`, newest first (`at` in epoch seconds), and `phone: "off"|"new"|"on"`: no key that works, a key never used, a key that has been used.
+- `POST /api/purchases` with the id of a waiting payment also removes it from the waiting ones. So adding is one call, and a retry or a second phone saves the same purchase again instead of a second one.
+
+### The key
+- `kolla_<user id>.<43 characters>`, sent in `x-kolla-key`. Not in `Authorization`: CloudFront signs every call to the API and puts its own there. Bodies need their SHA-256 in `x-amz-content-sha256`, also from the phone.
+- One per person, for all their shortcuts. Only the hash of the secret is saved, and `/api/state` never returns it.
+- It opens `POST /api/waiting` and nothing else. It reads, changes and removes nothing the person has saved, and that route ignores cookies and never sets any.
+- **That route skips the Origin check.** The check protects calls that a browser signs with cookies; another site cannot send this header without permission from Kolla, which it never gives. Every other route keeps the check.
+- It ends when it is turned off or replaced, on "Sign out everywhere", when the owner turns the person off (for good, also if they are turned on again) and with the account. The key works only while its `sessions_from` is still the profile's, so a key made by a call under way at that moment is dead too. It has no last day: payments would then stop without a word.
+
+### Data
+| pk / sk | Fields | Life |
+|---|---|---|
+| `U#<id>` / `WAITKEY` | `hash`, `used`, `sessions_from` (the profile's, when the key was made) | until it is turned off |
+| `U#<id>` / `WAIT#<id>` | `id`, `from`, `title`, `text`, `date` (Stockholm), `at`, `ttl` | until added or removed, at most 30 days |
+
+- `title` is cut at 120 characters and `text` at 400, never refused: a refused payment is lost. Both empty means that the person tries the shortcut: the key counts as used and nothing is saved.
+- `bank`: a text with a one-time code is not saved, and an amount straight after a word for balance is taken out first.
+- The same payment within 60 seconds is one. The id follows from the payment and the minute, so two calls at the same moment write one item.
+- Limits per person: 60 calls an hour, 50 waiting, 10 new keys a day.
+- The title, the text and the key are never logged and never in an address. A name read from a payment goes to `/api/brands` (Apple) only after the person has edited it: it can be a friend's name. `people.py` and `stats.py` never read `WAIT`.
+- Plain text and not JSON, because a shortcut cannot escape a quote in a shop's name. Sent as a File with "Generate Hash" over the same text, it arrives byte for byte (tried in the iOS 27.2 simulator, with å, ä, ö and emoji).
+- In `State` from an older saved copy both fields are missing. While `phone` is not `off`, the app refreshes after 5 seconds away instead of 60.
+- Android: Kolla is in the share menu (`share_target`). `sw.js` answers `POST /share`, keeps the text in the cache `kolla-share-v1`, and the app reads it once, within 10 minutes, into a filled-in add form. It never reaches the server unless the person saves.
+- The two shortcuts are made by `scripts/make-shortcuts.sh` and signed with the owner's Apple account. While the links in `pages/profile/shortcuts.ts` are empty, nobody is offered to turn this on, and the privacy page leaves it out.
+
+### Known limits
+1. A text from a bank is saved as it was sent, apart from the codes and balances we recognise. Whoever runs the AWS account can read it, and backups keep it for up to 35 days after it is removed.
+2. Whoever gets hold of a key can add up to 50 false payments that wait, and sees nothing. Turning it off ends that.
+3. A tap where the phone gives neither shop nor amount looks like a try and is lost. So is a payment made without internet.

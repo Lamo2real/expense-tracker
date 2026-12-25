@@ -14,8 +14,9 @@ export const shouldAskLive = ({ q, good }: Hits) => good < FEW || (/\s/.test(q) 
  * Hits from the catalogue, a moment after each letter. Until they come the last ones stay, or the companies whose name
  * begins so, and `waiting` is true. When they are few, more companies follow in `live`, to be shown below them.
  * Only one with exactly the name that was typed goes first in `found`. `looking` is true until the live search has answered.
+ * Without `asks` there is no live search, so the name stays on the device.
  */
-export function useCompanies(query: string, kinds: Category[]): { found: Service[]; live: Service[]; waiting: boolean; looking: boolean } {
+export function useCompanies(query: string, kinds: Category[], asks = true): { found: Service[]; live: Service[]; waiting: boolean; looking: boolean } {
   const q = query.trim();
   const kindsKey = kinds.join();
   const all = useMemo(() => searchServices("", kinds), [kindsKey]);
@@ -44,19 +45,19 @@ export function useCompanies(query: string, kinds: Category[]): { found: Service
     // While the next letter is on its way, companies that still fit stay where they are.
     setLive((before) => before.filter((s) => compact(s.name).includes(compact(q))));
     if (hits?.q !== q) return;
-    if (!shouldAskLive(hits)) return setLive([]);
+    if (!asks || !shouldAskLive(hits)) return setLive([]);
     return askLive(q, (brands) => {
       setLive(brands);
       setAnswered(q);
     });
-  }, [q, hits]);
+  }, [q, hits, asks]);
 
   return useMemo(() => {
     if (!q) return { found: all, live: [], waiting, looking: false };
     const found = hits?.found ?? all.filter((s) => s.name.toLowerCase().startsWith(q.toLowerCase()));
-    const looking = !waiting && hits !== null && shouldAskLive(hits) && answered !== q;
+    const looking = asks && !waiting && hits !== null && shouldAskLive(hits) && answered !== q;
     return { ...joinLive(q, found, live), waiting, looking };
-  }, [q, all, hits, live, waiting, answered]);
+  }, [q, all, hits, live, waiting, answered, asks]);
 }
 
 /** Asks the live search a moment after the last letter, and again when the server was busy. The returned function stops it. */
