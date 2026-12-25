@@ -1,0 +1,10 @@
+# Alerts from GitHub do not cover actions pinned to a commit. The other packages have alerts instead, see docs/DEPLOY.md.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

@@ -39,7 +39,7 @@ Phone (<900px): bottom nav bar. Computer: left sidebar. Nav is icons only, with 
 
 ## Backend: Python 3.13, arm64 Lambda, `backend/app`
 One function behind CloudFront `/api/*` (Lambda Function URL, AWS_IAM + OAC). Entry `app.main.handler`. Payload format 2.0. boto3 from runtime; only extra dependency `webauthn` (lazy import).
-- `http.py` router, JSON, errors, cookies; `store.py` `Store` protocol + `DynamoStore` + `MemoryStore`; `auth.py`, `people.py`, `mail.py`, `mail_templates/`, `expenses.py`, `loans.py` (pure), `overview.py` (pure), `counts.py` (counting, never raises), `stats.py` (owner statistics), `config.py`, `dev.py` (local server on :8000, MemoryStore, mail printed to console).
+- `http.py` router, JSON, errors, cookies; `store.py` `Store` protocol + `DynamoStore` + `MemoryStore`; `auth.py`, `people.py`, `mail.py`, `mail_templates/`, `expenses.py`, `loans.py` (pure), `overview.py` (pure), `counts.py` (counting, never raises), `stats.py` (owner statistics), `config.py`, `dev.py` (local server on :8000, MemoryStore, mail printed to console). `backend/restore.py` is not in the Lambda: an admin runs it to copy lost costs back from a restored table.
 - `store.py`: `get(pk, sk)`, `put(item, *, if_absent=False)`, `delete(pk, sk)`, `query(pk, prefix="")`, `query_users()` (GSI1, only the fields the owner's pages need, never `income`), `update(pk, sk, changes, *, expect=None)`, `take(pk, sk)` (atomic delete returning the item, for one-time tokens),
   `increment(pk, sk, field, *, below)` (atomic counter), `move(old, new)` (delete and write in one step), `delete_all(pk, *, keep=None)`, `get_many(keys)` and `add(pk, sk, field)` (see the amendment on statistics and sign-in).
 - JSON answers of 1 KB or more are gzipped when the browser accepts it.
@@ -103,7 +103,7 @@ The audience is Gen Z in Sweden, and the app is open to everyone. Search works b
   ("burger,hamburgare,snabbmat,fast food"). Ids are `[a-z0-9-]{1,40}`, permanent once released.
 - **Search order**: exact name, start of a name word, start of an alias, start of a meaning word, inside a name, then one-typo matches; popular first within each. "burgers" shows McDonald's, Max, Burger King, then Foodora, Uber Eats, Bolt Food.
 - **Live lookup**: when the catalogue gives few or no results, `GET /api/brands?q=` (signed in, rate limited) asks the iTunes Search API (country se, then us) and returns `{brands: {id: "app:<number>", name, category}[]}`;
-  only the search text leaves our servers, never anything about the user. A search is remembered per person, never shared: a quick answer would tell others that somebody had searched for that company.
+  only the search text leaves our servers, never who the user is. The name fields for costs ask too, so `/privacy` says that what is typed there can go to Apple. A search is remembered per person, never shared: a quick answer would tell others that somebody had searched for that company.
   It is saved as `U#<id>`/`BRANDQ#<hash of the search>` for 90 days (1 day when nothing was found) and goes away with the account. Icons are shared by everyone (`BRAND#<number>`/`BRAND`).
   So the same word from two people asks Apple twice, and all share 14 searches a minute; above that, live search gives nothing for a moment.
 - **Live logo**: `GET /brand/<number>` returns the official app icon as an image. The backend looks the number up itself, fetches only from `https://*.mzstatic.com`, limits size and type; CloudFront caches it for a year. No sign-in, no cookies, no query strings.
@@ -199,12 +199,12 @@ Days and months are Europe/Stockholm. The owner is never counted.
 - `desktop.yml` uploads `Kolla.deb` before the `.exe`. `deploy.yml` checks every file, and starts a new build when one is missing or has another address.
 
 ### Known limits
-1. **The sender mailbox can open accounts.** Whoever reads it can probably find sign-in codes and invite links in Sent, and see who signed in when. Code cannot fix this; see [DEPLOY.md](DEPLOY.md#5-turn-on-email).
+1. **The sender mailbox can open accounts.** Whoever reads it can probably find sign-in codes and invite links in Sent, and see who signed in when. Code cannot fix this; see [DEPLOY.md](DEPLOY.md#6-turn-on-email).
 2. Whoever runs the AWS account can read the table, its logs and its backups.
 3. **Fake accounts get around the 20.** An owner who makes about 19 accounts of their own can find out whether one other person used Kolla in a finished month, got started, or tapped Download. So the app never promises that nobody can be singled out.
 4. "Came back" and "Got started" stay locked until at least 20 people qualify. People, new, closed and "is it working" work from the first day.
 5. Everyone signs in again once at the release, and after that only on a device not used for a month.
-6. The privacy page does not name who runs Kolla or give a contact address, because the repository is public. The owner decides how to add them.
+6. The privacy page has a contact address, but does not name who runs Kolla, because the repository is public. The owner decides how to add that.
 7. The Linux app has no passkeys.
 8. **Ranges are approximate.** `returning` also counts people who later left or were turned off, `of` does not. Lowering the count when somebody is turned off would let the owner watch one person's effect on it.
 9. The limits on sign-in codes can answer 429 for one address. That can hint that someone recently asked for a code for it, or has signed in from the same network. A silent 204 would leave people waiting for a mail that never comes.

@@ -3,7 +3,7 @@ import type { IconName } from "../../ui";
 import type { Person } from "../../lib/types";
 import { t } from "./copy";
 
-/** unsent: the invite mail failed. moved: no link is out, because the address changed after the invite. */
+/** unsent: the invite mail failed. moved: no link is out, because the address changed or an earlier mail failed. */
 export type Status = Person["status"] | "expired" | "unsent" | "moved";
 
 export const statusIcon: Record<Status, IconName> = {

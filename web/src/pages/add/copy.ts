@@ -9,7 +9,7 @@ export const t = defineCopy({
     purchase: "Något jag köpt", purchaseText: "Mat, bio, en biljett",
     editTitle: "Ändra {name}",
     back: "Tillbaka", save: "Spara", add: "Lägg till",
-    added: "{name} är tillagt", saved: "{name} är sparat", removed: "{name} är borttaget",
+    added: "{name} har lagts till", saved: "{name} har sparats", removed: "{name} har tagits bort",
 
     search: "Sök", searchHint: "Till exempel Netflix",
     popular: "Vanliga", results: "Träffar", hits: "{count} träffar", hit: "1 träff", noHits: "Inga träffar", none: "Vi hittar inte ”{name}”. Du kan lägga till det själv.",
@@ -22,7 +22,7 @@ export const t = defineCopy({
     every: "Hur ofta betalar du?",
     every1: "Varje månad", every2: "Varannan månad", every3: "Var tredje månad", every6: "Varje halvår", every12: "En gång om året",
     firstDay: "Första betalningen", firstDayHint: "Välj ett äldre datum för att räkna med det du redan betalat.",
-    name: "Namn", nameOptional: "Namn (valfritt)", company: "Företag eller namn (valfritt)", category: "Sort",
+    name: "Namn", nameOptional: "Namn (valfritt)", company: "Företag eller namn (valfritt)", category: "Kategori",
     priceFrom: "Ändringen gäller från", priceBefore: "Månaderna innan kostar {amount}.", priceAfter: "Från {month} är priset {amount}. Välj den månaden för att ändra det.",
     month: "Månad", year: "År",
 
@@ -83,7 +83,7 @@ export const t = defineCopy({
     every: "How often do you pay?",
     every1: "Every month", every2: "Every 2 months", every3: "Every 3 months", every6: "Every 6 months", every12: "Once a year",
     firstDay: "First payment", firstDayHint: "Pick an older date to count what you have already paid.",
-    name: "Name", nameOptional: "Name (optional)", company: "Company or name (optional)", category: "Type",
+    name: "Name", nameOptional: "Name (optional)", company: "Company or name (optional)", category: "Category",
     priceFrom: "The change counts from", priceBefore: "Months before that cost {amount}.", priceAfter: "From {month} the price is {amount}. Choose that month to change it.",
     month: "Month", year: "Year",
 
