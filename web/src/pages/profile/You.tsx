@@ -1,9 +1,10 @@
 import { useState } from "preact/hooks";
 import { api } from "../../lib/api";
 import { lang, setLang } from "../../lib/i18n";
+import { setSounds, soundsOn } from "../../lib/sound";
 import { mutate, state } from "../../lib/store";
 import type { Lang, Me } from "../../lib/types";
-import { Choice, Field, MoneyInput, TextInput, toast } from "../../ui";
+import { Choice, Field, MoneyInput, TextInput, toastFail } from "../../ui";
 import { t } from "./copy";
 
 function saveMe(change: Partial<Pick<Me, "name" | "lang" | "income">>) {
@@ -53,7 +54,7 @@ export function You({ me }: { me: Me }) {
       await saveMe({ lang: next });
     } catch {
       setLang(before);
-      toast(t("failed"));
+      toastFail(t("failed"));
     }
   };
 
@@ -95,6 +96,10 @@ export function You({ me }: { me: Me }) {
         value={lang.value}
         onChange={changeLang}
       />
+      <label class="profile-switch">
+        <span>{t("sounds")}</span>
+        <input type="checkbox" role="switch" checked={soundsOn.value} onChange={(event) => setSounds(event.currentTarget.checked)} />
+      </label>
     </section>
   );
 }

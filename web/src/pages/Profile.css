@@ -56,10 +56,11 @@
   font-weight: 620; text-decoration: underline; text-underline-offset: 0.25em;
 }
 a.profile-link { display: flex; align-items: center; }
-.profile-switch { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); min-height: 48px; font-weight: 560; cursor: pointer; }
+.profile-delete { margin-top: var(--s4); color: var(--danger); }
+.profile-switch { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); min-height: 48px; font-weight: 560; }
 .profile-switch input {
   flex: none; display: flex; align-items: center; width: 56px; height: 32px; margin: 0; padding: 4px;
-  border-radius: var(--r-full); background: var(--muted); appearance: none; cursor: pointer;
+  border-radius: var(--r-full); background: var(--muted); appearance: none;
   transition: background-color var(--fast) var(--ease);
 }
 .profile-switch input::before {
@@ -72,7 +73,6 @@ a.profile-link { display: flex; align-items: center; }
   .profile-switch input { border: 1px solid; padding: 3px; }
   .profile-switch input::before { background: CanvasText; }
 }
-.profile-delete { margin-top: var(--s4); color: var(--danger); }
 
 /* Limits */
 .profile-total { font-size: clamp(2.5rem, 11vw, 4rem); font-weight: 800; line-height: 1; margin-bottom: var(--s2); overflow-wrap: anywhere; }

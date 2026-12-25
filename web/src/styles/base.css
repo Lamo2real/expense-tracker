@@ -1,5 +1,6 @@
 @import "@fontsource-variable/archivo/wdth.css";
 @import "./tokens.css";
+@import "./pointer.css";
 
 *, *::before, *::after { box-sizing: border-box; }
 * { margin: 0; }
@@ -32,8 +33,7 @@ img, svg { display: block; max-width: 100%; }
 a { color: inherit; text-underline-offset: 0.2em; }
 
 button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
-button { padding: 0; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
-button:disabled { cursor: default; }
+button { padding: 0; border: 0; background: none; touch-action: manipulation; }
 fieldset { min-width: 0; padding: 0; border: 0; }
 legend { padding: 0; }
 table { border-collapse: collapse; width: 100%; }

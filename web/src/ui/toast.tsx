@@ -1,5 +1,6 @@
 import { signal } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { failed } from "../lib/sound";
 import { t } from "./copy";
 
 interface Toast { message: string; undo?: () => void }
@@ -8,6 +9,12 @@ const current = signal<Toast | null>(null);
 /** One at a time: a new message replaces the old one. */
 export function toast(message: string, { undo }: { undo?: () => void } = {}) {
   current.value = { message, undo };
+}
+
+/** For something that went wrong: the same message box, with the fail sound. */
+export function toastFail(message: string) {
+  toast(message);
+  failed();
 }
 
 /** Read aloud by screen readers. Every open sheet has its own, because nothing outside the sheet can be heard. */

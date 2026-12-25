@@ -1,0 +1,35 @@
+/* The mouse pointer is the normal arrow everywhere, also over links, text and fields. The owner wants it so.
+   What is pointed at or clicked reacts instead. This is the only file that may set "cursor". */
+*, *::before, *::after, *::backdrop { cursor: default !important; }
+/* Parts inside date, month and search fields. On its own, so a browser that does not know them keeps the rule above. */
+::-webkit-calendar-picker-indicator, ::-webkit-datetime-edit, ::-webkit-search-cancel-button { cursor: default !important; }
+
+/* Pressing is instant and letting go springs back slowly, so even the quickest click is seen. */
+:where(a, button, summary, select, label:has(input:is([type="radio"], [type="checkbox"]))) {
+  transition:
+    scale 420ms cubic-bezier(0.3, 1.9, 0.5, 1), transform var(--fast) var(--ease), background-color var(--fast) var(--ease),
+    background-image var(--fast) var(--ease), box-shadow var(--fast) var(--ease), color var(--fast) var(--ease),
+    opacity var(--fast) var(--ease) !important;
+}
+:where(a, button, summary, select, label:has(input:is([type="radio"], [type="checkbox"]))):where(:not(:disabled, [aria-disabled="true"], :has(:disabled))):active {
+  scale: 0.96;
+  transition-duration: 0s !important;
+}
+
+:where(a):active { opacity: 0.7; } /* a link inside a sentence cannot be scaled */
+
+/* A thin veil over whatever colour the control has, a darker edge on fields, and a soft tile behind whole rows.
+   Nothing changes size or place. */
+@media (hover: hover) {
+  :where(a, button, summary, select:not(.input), label:has(input:is([type="radio"], [type="checkbox"]))):where(:not(:disabled, [aria-disabled="true"], :has(:disabled), .home-row, .costs-row, .people-row, .profile-row, summary)):hover {
+    background-image: linear-gradient(var(--veil), var(--veil)) !important;
+  }
+  .input:not(:disabled, :focus):hover { border-color: var(--ink); }
+
+  :is(.home-row, .costs-row, .people-row, .profile-row, summary) { position: relative; isolation: isolate; }
+  :is(.home-row, .costs-row, .people-row, .profile-row, summary)::before {
+    content: ""; position: absolute; z-index: -1; inset: 2px calc(-1 * var(--s2)); border-radius: var(--r-m);
+    background: var(--surface-2); opacity: 0; transition: opacity var(--fast) var(--ease);
+  }
+  :is(a, button, summary):is(.home-row, .costs-row, .people-row, .profile-row, summary):hover::before { opacity: 0.6; }
+}

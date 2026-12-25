@@ -86,7 +86,7 @@
 .add-methods { display: grid; gap: var(--s2); }
 .add-method {
   display: flex; gap: var(--s3); padding: var(--s4); border-radius: var(--r-m); background: var(--surface);
-  box-shadow: inset 0 0 0 1.5px var(--line); cursor: pointer;
+  box-shadow: inset 0 0 0 1.5px var(--line);
 }
 .add-method input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--burgundy); }
 .add-method > span { display: grid; gap: var(--s1); min-width: 0; }
@@ -95,7 +95,7 @@
 .add-method:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
 
 .add-more { border-block: 1.5px solid var(--line); }
-.add-more summary { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 72px; padding: var(--s3) 0; cursor: pointer; list-style: none; }
+.add-more summary { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 72px; padding: var(--s3) 0; list-style: none; }
 .add-more summary::-webkit-details-marker { display: none; }
 .add-more summary > span { display: grid; }
 .add-more summary .icon { transition: transform var(--fast) var(--ease); }

@@ -3,7 +3,7 @@ import { api } from "../../lib/api";
 import { Link } from "../../lib/router";
 import { mutate, state } from "../../lib/store";
 import type { Me } from "../../lib/types";
-import { toast } from "../../ui";
+import { toastFail } from "../../ui";
 import { t } from "./copy";
 
 export function Counting({ me }: { me: Me }) {
@@ -29,7 +29,7 @@ function CountMe({ me }: { me: Me }) {
         if (state.value) state.value = { ...state.value, me: saved };
       });
     } catch {
-      toast(t("failed"));
+      toastFail(t("failed"));
     } finally {
       setSaving(null);
     }

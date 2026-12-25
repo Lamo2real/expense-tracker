@@ -15,7 +15,7 @@ const t = defineCopy({
     cookies:
       "Kakor håller dig inloggad tills du har varit borta i 1 månad. För det sparar vi när inloggningen senast förnyades. Inga kakor för reklam.",
     others:
-      "Koder och inbjudningar skickas med Gmail. Söker du efter ett företag vi inte känner till skickas sökordet till Apple, men inget om dig.",
+      "Koder och inbjudningar skickas med Gmail. Söker du efter ett företag vi inte känner till skickas sökordet till Apple, men inget om dig. Kolla minns dina sökningar i upp till 90 dagar.",
     deleting: "Raderar du kontot försvinner allt. Säkerhetskopior finns kvar i upp till 35 dagar.",
   },
   en: {
@@ -28,7 +28,7 @@ const t = defineCopy({
     cookies:
       "Cookies keep you signed in until you have been away for 1 month. For that we save when your sign-in was last renewed. No cookies for ads.",
     others:
-      "Codes and invites are sent with Gmail. If you search for a company we do not know, the search word goes to Apple, but nothing about you.",
+      "Codes and invites are sent with Gmail. If you search for a company we do not know, the search word goes to Apple, but nothing about you. Kolla remembers your searches for up to 90 days.",
     deleting: "If you delete your account, everything goes. Backups stay for up to 35 days.",
   },
 });

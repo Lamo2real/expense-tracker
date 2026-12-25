@@ -5,6 +5,7 @@ import { today } from "../lib/date";
 import { day } from "../lib/format";
 import { t as common } from "../lib/i18n";
 import { go, Link } from "../lib/router";
+import { failed as failSound } from "../lib/sound";
 import { me, state } from "../lib/store";
 import type { OwnerStats as Stats } from "../lib/types";
 import { Button, Empty, Icon, Skeleton } from "../ui";
@@ -115,7 +116,11 @@ function Page() {
     setBusy(true);
     api.get<Stats>("/api/owner/stats").then(
       (next) => { if (!stale) setStats(next); },
-      () => { if (!stale) setFailed(true); },
+      () => {
+        if (stale) return;
+        setFailed(true);
+        if (attempt > 0) failSound(); // the person pressed "Try again"
+      },
     ).then(() => { if (!stale) setBusy(false); });
     return () => { stale = true; };
   }, [attempt, today.value, state.value?.overview.current_month]);

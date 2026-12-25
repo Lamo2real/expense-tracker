@@ -32,6 +32,8 @@ Phone (<900px): bottom nav bar. Computer: left sidebar. Nav is icons only, with 
 - `lib/install.ts`: `installState` signal: `{installed: boolean, canPrompt: boolean, platform: "ios"|"android"|"mac"|"windows"|"linux"|"other"}`, `promptInstall()`. The platform comes from `platformOf()` in `lib/platform.ts`. Desktop shell sets `window.__DESKTOP__ = true`, which means installed.
 - `lib/passkey.ts`: `createPasskey()`, `signInWithPasskey()`.
 - `data/services.ts`: `Service{id,name,aliases,category,rank}`, `findServices(q, kinds?)` (async, in a worker: for what a person types), `searchServices(q, kinds?): Service[]` (sync, only quick for an empty search), `serviceById(id)`; see the amendments on logos and search below.
+- `lib/sound.ts`: click sounds. `startSounds()` listens to the whole page once, so controls need no sound code. A failure message uses `toastFail`; other failures call `failed()`, unless they show as `role=alert` or `aria-invalid`, which are heard by themselves. The mute switch is in Profile and is kept on the device.
+- `styles/pointer.css` is the only file that may set `cursor`: the mouse pointer is always the normal arrow.
 - Pages default-export a component: `pages/Home.tsx, Costs.tsx, Stats.tsx, Profile.tsx, People.tsx, Login.tsx, Invite.tsx, OwnerStats.tsx, Privacy.tsx`. `pages/AddSheet.tsx` exports `addOpen: Signal<null | {kind?: "subscription"|"bill"|"loan"|"purchase", edit?: Recurring|Loan|Purchase}>` and `AddSheet` (mounted once in the shell).
 - Strict CSP: no inline script or inline `<style>`; styles set through the DOM by Preact are fine. Each page has its own `.css` next to it; class names prefixed by page.
 
