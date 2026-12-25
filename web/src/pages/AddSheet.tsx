@@ -36,7 +36,8 @@ export function AddSheet() {
 
   const { edit, draft } = request ?? {};
   const recurring = kind === "subscription" || kind === "bill";
-  const back = () => (picked ? setPicked(null) : setKind(undefined));
+  // A new request, so that a form left while it saves counts as closed: it says so if it fails, and does not close this step.
+  const back = () => { addOpen.value = { kind: picked ? kind : undefined }; };
 
   const ready = steps.value;
   let content;

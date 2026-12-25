@@ -40,16 +40,14 @@ export function useSave(waiting?: Waiting) {
 
   const save = async ({ path, id, body, name }: Saving) => {
     const request = addOpen.value;
-    if (id && !Object.keys(body).length) { // nothing was changed
-      addOpen.value = null;
-      toast(t("saved", { name }));
-      return;
-    }
     setBusy(true);
     setError(null);
     try {
       const item = await mutate(async () => {
-        if (id) return api.put<{ id: string }>(`${path}/${id}`, body);
+        if (id) {
+          if (Object.keys(body).length) await api.put(`${path}/${id}`, body); // the server refuses an empty change
+          return { id };
+        }
         const added = await api.post<{ id: string }>(path, { ...body, id: fresh });
         // Both also when the refresh after it is slow or fails.
         if (waiting) setRemoved(waiting.id, true);

@@ -100,9 +100,11 @@ test("a failed save says nothing to someone who has signed out", async () => {
   expect(toastFail).not.toHaveBeenCalled();
 });
 
-test("saving without a change closes the sheet and calls nothing", async () => {
+test("saving without a change sends nothing, and closes the sheet after the refresh", async () => {
   addOpen.value = { edit: { id: "b2" } } as AddRequest;
-  await useSave().save({ path: "/api/recurring", id: "b2", body: {}, name: "Telia" });
+  const saving = useSave().save({ path: "/api/recurring", id: "b2", body: {}, name: "Telia" });
+  expect(addOpen.value).not.toBeNull(); // at once, a double tap would press what is behind the sheet
+  await saving;
   expect(addOpen.value).toBeNull();
   expect(calls).toEqual([]);
   expect(toast).toHaveBeenCalledExactlyOnceWith(t("saved", { name: "Telia" }));
