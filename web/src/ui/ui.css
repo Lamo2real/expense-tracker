@@ -106,6 +106,12 @@
 .choice-option:has(:checked) { background: var(--surface-2); color: var(--burgundy); box-shadow: inset 0 0 0 2.5px var(--burgundy); }
 .choice-option:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
 
+/* Forced colours remove backgrounds and shadows, which are all that show the edges and the choice. */
+@media (forced-colors: active) {
+  .btn, .choice-option { border: 1px solid; }
+  .choice-option:has(:checked) { background: Highlight; color: HighlightText; box-shadow: none; forced-color-adjust: none; }
+}
+
 /* Sheet */
 .sheet {
   --off: translateY(100%);
