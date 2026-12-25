@@ -4,7 +4,7 @@ import { useEffect, useErrorBoundary, useRef, useState } from "preact/hooks";
 import { dayString, today } from "./lib/date";
 import { lang, t } from "./lib/i18n";
 import { go, Link, path } from "./lib/router";
-import { me, refresh, session, start, state } from "./lib/store";
+import { me, refresh, session, stale, start, state } from "./lib/store";
 import { Button, Icon, toastFail, Toasts, type IconName } from "./ui";
 
 type Page = "home" | "costs" | "stats" | "profile" | "people" | "users" | "privacy" | "login" | "invite";
@@ -65,6 +65,7 @@ async function openAdd() {
 }
 
 const offline = signal(!navigator.onLine);
+const TRY_AGAIN_MS = 15_000;
 
 /** Where this visitor may be: the path itself, or the page to send them to. */
 function allowed(current: string): string {
@@ -144,6 +145,20 @@ export function App() {
     };
   }, []);
 
+  // The device can say it is online while Kolla cannot be reached, so ask until it can.
+  const unreachable = signedIn && stale.value;
+  useEffect(() => {
+    if (!unreachable) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const later = () => { timer = setTimeout(again, TRY_AGAIN_MS); };
+    const again = async () => {
+      if (!document.hidden) await refresh();
+      if (stale.value) later();
+    };
+    later();
+    return () => clearTimeout(timer);
+  }, [unreachable]);
+
   let content;
   if (page && (open || signedIn)) content = <Screen key={page} page={page} />;
   else if (session.value === "failed") content = <Failed onRetry={start} />;
@@ -155,9 +170,9 @@ export function App() {
     <div class={nav ? "app app-with-nav" : "app"}>
       {nav && <Nav current={target} />}
       <div class="app-body">
-        {offline.value && (
+        {(offline.value || unreachable) && (
           <p class="app-offline" role="status">
-            {t("offline")}
+            {t(offline.value ? "offline" : "unreachable")}
           </p>
         )}
         {content}
