@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { platformOf, type Platform } from "./platform";
+import { appleUnlock, platformOf, type Platform } from "./platform";
 
 const CHROME = "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
 const SAFARI = "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Safari/605.1.15";
@@ -27,4 +27,18 @@ const devices: [name: string, ua: string, touchPoints: number, finePointer: bool
 
 test.each(devices)("%s", (_name, ua, touchPoints, finePointer, platform) => {
   expect(platformOf({ ua, touchPoints, finePointer })).toBe(platform);
+});
+
+test.each([
+  ["iPhone SE", 375, 667, "touch"],
+  ["iPhone 8 Plus", 414, 736, "touch"],
+  ["iPhone SE with larger text", 320, 568, "touch"],
+  ["iPhone 13 mini", 375, 812, "face"],
+  ["iPhone 17 Pro Max", 440, 956, "face"],
+  ["iPhone Pro with larger text", 320, 693, "face"],
+  ["iPhone on its side", 852, 393, "face"],
+  ["iPad mini", 744, 1133, "either"],
+  ["iPad Pro", 1024, 1366, "either"],
+] as const)("%s unlocks with %s x %s", (_name, width, height, unlock) => {
+  expect(appleUnlock({ width, height })).toBe(unlock);
 });

@@ -77,7 +77,9 @@ The app is free and anyone may join; invites stay as the owner's way to bring pe
 - `POST /api/auth/verify`: a correct code for an unknown email creates an active `user` (name empty, onboarded false) atomically. An invited email that signs in with a code is activated the same way, and its invite is consumed. Disabled people still get no session, with one exception: a correct code for the configured owner address turns its account on again, unless its deletion was cut short. Nobody else could turn a new owner on.
 - `POST /api/auth/code` sends a code to any valid address, answers the same for all, with limits per email and network, per network (30 a day) and per day: 120 mails for new addresses, 240 for existing accounts
   (at most 180 of them to people asking from a network new to them) and 40 notes about new passkeys (Gmail allows about 500; the rest is for the owner's sign-in and invites).
-- Login page: one flow for both ("Sign in or create a free account"). A person who is not onboarded gets the same welcome steps as an invited one, starting with their name.
+- Login page: "Log in" and "Create account" are two choices on the same page. Creating asks for a name and an email. A code signs in or creates the account, whichever is right, so the wrong choice still works and nobody learns whether an address has an account. The typed name is saved only for an account without one.
+- Face ID, Touch ID, Windows Hello or the screen lock is the first button wherever the device has it. After every sign-in with a code on such a device, Kolla offers to turn it on, and it can be skipped. The code by email stays: it is needed to create an account, on a new device and after a lost phone.
+- A person who is not onboarded gets the same welcome steps as an invited one, starting with their name if it is missing.
 - People page also lists people who joined by themselves; the owner still never sees expenses.
 
 ## Amendment (binding): existing OIDC provider

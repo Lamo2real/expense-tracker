@@ -12,3 +12,10 @@ export function platformOf({ ua, touchPoints, finePointer }: { ua: string; touch
   }
   return "other"; // Chromebooks too: they say CrOS
 }
+
+/** How an iPhone or iPad unlocks. The browser does not say, but every iPhone with a home button has a 16:9 screen. */
+export function appleUnlock({ width, height }: { width: number; height: number }): "face" | "touch" | "either" {
+  const [short, long] = width < height ? [width, height] : [height, width];
+  if (short >= 700) return "either"; // iPads come with both
+  return long / short < 1.9 ? "touch" : "face";
+}

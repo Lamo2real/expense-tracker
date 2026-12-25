@@ -8,7 +8,7 @@ import { signedIn } from "../lib/store";
 import type { Me } from "../lib/types";
 import { Button, Field, SendButton, TextInput, toast } from "../ui";
 import { codeDigits, looksLikeEmail } from "./auth/code";
-import { canUsePasskey, passkeyIcon, passkeyName } from "./auth/device";
+import { canUsePasskey, offerPasskey, passkeyIcon, passkeyName } from "./auth/device";
 import { Frame } from "./auth/Frame";
 import { problem } from "./auth/problem";
 import "./Login.css";
@@ -16,11 +16,18 @@ import "./Login.css";
 const t = defineCopy({
   sv: {
     title: "Se vad allt kostar.",
-    text: "Logga in eller skapa ett gratis konto.",
+    back: "Tillbaka",
+    choose: "Logga in eller skapa konto",
+    signInText: "Välkommen tillbaka.",
+    join: "Skapa konto",
+    joinText: "Det är gratis.",
+    name: "Ditt namn",
+    nameMissing: "Skriv ditt namn.",
+    joinHint: "Vi skickar en kod med 6 siffror hit.",
     passkey: "Logga in med {name}",
     useEmail: "Fortsätt med e-post",
     emailTitle: "Vad är din e-post?",
-    emailText: "Logga in eller skapa ett gratis konto. Vi skickar en kod med 6 siffror.",
+    emailText: "Vi skickar en kod med 6 siffror.",
     email: "E-post",
     send: "Skicka kod",
     sent: "Skickad",
@@ -35,15 +42,21 @@ const t = defineCopy({
     change: "Byt e-post",
     stay: "Du är inloggad här tills du har varit borta i 1 månad. Det sparas i en kaka.",
     privacy: "Så skyddar vi dig",
-    back: "Tillbaka",
   },
   en: {
     title: "See what it all costs.",
-    text: "Sign in or create a free account.",
+    back: "Back",
+    choose: "Sign in or create an account",
+    signInText: "Welcome back.",
+    join: "Create account",
+    joinText: "It is free.",
+    name: "Your name",
+    nameMissing: "Write your name.",
+    joinHint: "We send a code with 6 digits here.",
     passkey: "Sign in with {name}",
     useEmail: "Continue with email",
     emailTitle: "What is your email?",
-    emailText: "Sign in or create a free account. We send you a code with 6 digits.",
+    emailText: "We send you a code with 6 digits.",
     email: "Email",
     send: "Send code",
     sent: "Sent",
@@ -58,7 +71,6 @@ const t = defineCopy({
     change: "Change email",
     stay: "You stay signed in here until you have been away for 1 month. A cookie remembers it.",
     privacy: "How we protect you",
-    back: "Back",
   },
 });
 
@@ -70,28 +82,46 @@ const sendCode = (email: string) => api.post<void>("/api/auth/code", { email, la
 /** Loads the app. The first time, the short welcome on the invite page comes before it. */
 function enter(user: Me) {
   void signedIn();
-  go(user.onboarded ? "/" : "/invite", { replace: true });
+  go(user.onboarded && !offerPasskey.value ? "/" : "/invite", { replace: true });
 }
 
 // Kept while the person reads the privacy page, so that the code they were sent still has its place to go.
 const step = signal<"start" | "email" | "code">("start");
+const joining = signal(false); // "Create account" is chosen
 const email = signal("");
+const name = signal("");
+const sending = signal(false); // a code is on its way to `email`, so nothing may change until the next step
+const fixing = signal(false); // came back to correct the address
 
+/** A code signs in or creates the account, whichever is right, so nobody is stopped by the wrong choice. */
 export default function Login() {
-  const able = canUsePasskey.value;
-
   useEffect(() => () => {
     if (path.value === "/privacy") return;
     step.value = "start";
+    joining.value = false;
     email.value = "";
+    name.value = "";
   }, []);
 
-  if (able === null) return null; // The browser answers within a few milliseconds.
-  if (step.value === "code") return <CodeStep key="code" email={email.value} onChange={() => (step.value = "email")} />;
-  if (step.value === "start" && able) return <StartStep key="start" onEmail={() => (step.value = "email")} />;
+  if (canUsePasskey.value === null) return null; // The browser answers within a few milliseconds.
+  if (step.value === "code") return <CodeStep key="code" onChange={() => {
+    fixing.value = true;
+    step.value = joining.value || !canUsePasskey.value ? "start" : "email";
+  }} />;
+  if (step.value === "email") {
+    return (
+      <Frame key="email" title={t("emailTitle")} text={t("emailText")} corner={<Language />}>
+        <EmailForm onBack={() => (step.value = "start")} />
+        <Privacy />
+      </Frame>
+    );
+  }
   return (
-    <EmailStep key="email" email={email.value} onEmail={(text) => (email.value = text)} onSent={() => (step.value = "code")}
-      onBack={able ? () => (step.value = "start") : undefined} />
+    <Frame key="start" title={t("title")} text={t(joining.value ? "joinText" : "signInText")} corner={<Language />}>
+      <Modes />
+      {joining.value ? <EmailForm key="join" join /> : canUsePasskey.value ? <PasskeyButtons /> : <EmailForm key="email" />}
+      <Privacy />
+    </Frame>
   );
 }
 
@@ -106,7 +136,19 @@ function Language() {
   );
 }
 
-function StartStep({ onEmail }: { onEmail: () => void }) {
+function Modes() {
+  const mode = (join: boolean, label: string) => (
+    <button type="button" aria-pressed={joining.value === join} disabled={sending.value} onClick={() => (joining.value = join)}>{label}</button>
+  );
+  return (
+    <div class="login-modes" role="group" aria-label={t("choose")}>
+      {mode(false, t("signIn"))}
+      {mode(true, t("join"))}
+    </div>
+  );
+}
+
+function PasskeyButtons() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -114,7 +156,9 @@ function StartStep({ onEmail }: { onEmail: () => void }) {
     setBusy(true);
     setError("");
     try {
-      enter(await signInWithPasskey());
+      const user = await signInWithPasskey();
+      offerPasskey.value = false;
+      enter(user);
     } catch (cause) {
       setError(problem(cause));
       setBusy(false);
@@ -122,69 +166,93 @@ function StartStep({ onEmail }: { onEmail: () => void }) {
   };
 
   return (
-    <Frame title={t("title")} text={t("text")} corner={<Language />} low>
-      <div class="auth-actions">
-        {error && <p class="auth-error" role="alert">{error}</p>}
-        <Button variant="cta" icon={passkeyIcon()} full busy={busy} onClick={signIn}>{t("passkey", { name: passkeyName() })}</Button>
-        <Button full onClick={onEmail}>{t("useEmail")}</Button>
-      </div>
-    </Frame>
+    <div class="auth-actions">
+      {error && <p class="auth-error" role="alert">{error}</p>}
+      <Button variant="cta" icon={passkeyIcon()} full busy={busy} onClick={signIn}>{t("passkey", { name: passkeyName() })}</Button>
+      <Button full disabled={busy} onClick={() => (step.value = "email")}>{t("useEmail")}</Button>
+    </div>
   );
 }
 
-interface EmailStepProps {
-  email: string;
-  onEmail: (email: string) => void;
-  onSent: () => void;
+interface EmailFormProps {
+  /** Also asks for a name. */
+  join?: boolean;
   onBack?: () => void;
 }
 
-function EmailStep({ email, onEmail, onSent, onBack }: EmailStepProps) {
+function EmailForm({ join, onBack }: EmailFormProps) {
+  const [nameError, setNameError] = useState("");
   const [error, setError] = useState("");
-  const [locked, setLocked] = useState(false);
+  const locked = sending.value;
   const form = useRef<HTMLFormElement>(null);
+  const sent = useRef(false);
   const timer = useRef<number | undefined>(undefined);
 
+  const next = () => {
+    sending.value = false;
+    step.value = "code";
+  };
+
   useEffect(() => {
-    form.current?.querySelector("input")?.focus({ preventScroll: true });
-    return () => clearTimeout(timer.current);
+    if (onBack || fixing.value) form.current?.querySelector<HTMLInputElement>("[name=email]")?.focus({ preventScroll: true });
+    fixing.value = false;
+    return () => {
+      clearTimeout(timer.current);
+      form.current = null;
+      sending.value = false;
+      if (sent.current && path.value === "/privacy") next(); // the code waits when they come back
+    };
   }, []);
 
   const send = async () => {
-    if (!looksLikeEmail(email)) {
-      const cause = new ApiFail("bad_email", 0);
-      setError(problem(cause));
-      form.current?.querySelector("input")?.focus();
-      throw cause;
+    const noName = join && !name.value.trim();
+    const cause = looksLikeEmail(email.value) ? null : new ApiFail("bad_email", 0);
+    setNameError(noName ? t("nameMissing") : "");
+    setError(cause ? problem(cause) : "");
+    if (noName || cause) {
+      form.current?.querySelector<HTMLInputElement>(noName ? "[name=name]" : "[name=email]")?.focus();
+      throw cause ?? new ApiFail("bad_name", 0);
     }
-    setError("");
-    setLocked(true);
+    sending.value = true;
     try {
-      await sendCode(email.trim());
-      timer.current = window.setTimeout(onSent, PLANE_MS);
+      await sendCode(email.value.trim());
+      sent.current = true;
+      if (form.current) timer.current = window.setTimeout(next, PLANE_MS);
+      else if (path.value === "/privacy") next();
     } catch (cause) {
       setError(problem(cause));
-      setLocked(false);
+      sending.value = false;
       throw cause;
     }
   };
 
+  // Enter in the name goes on to the email, as the phone's key says.
+  const toEmail = (event: KeyboardEvent) => {
+    if (event.key !== "Enter" || event.isComposing || email.value) return;
+    event.preventDefault();
+    form.current?.querySelector<HTMLInputElement>("[name=email]")?.focus();
+  };
+
   return (
-    <Frame title={t("emailTitle")} text={t("emailText")} corner={<Language />}>
-      <form class="auth-actions" ref={form} onSubmit={(event) => event.preventDefault()} noValidate>
-        <Field label={t("email")} error={error}>
-          <TextInput type="email" name="email" value={email} onInput={onEmail} readOnly={locked} autocomplete="email"
-            autocapitalize="none" spellcheck={false} enterkeyhint="send" />
+    <form class="auth-actions" ref={form} onSubmit={(event) => event.preventDefault()} noValidate>
+      {join && (
+        <Field label={t("name")} error={nameError}>
+          <TextInput name="name" value={name.value} onInput={(text) => { name.value = text; setNameError(""); }} readOnly={locked}
+            autocomplete="given-name" maxLength={80} enterkeyhint="next" onKeyDown={toEmail} />
         </Field>
-        <SendButton label={t("send")} sentLabel={t("sent")} onSend={send} ownError />
-        {onBack && <Button full disabled={locked} onClick={onBack}>{t("back")}</Button>}
-      </form>
-      <Privacy />
-    </Frame>
+      )}
+      <Field label={t("email")} hint={join ? t("joinHint") : undefined} error={error}>
+        <TextInput type="email" name="email" value={email.value} onInput={(text) => { email.value = text; setError(""); }} readOnly={locked}
+          autocomplete="email" autocapitalize="none" spellcheck={false} enterkeyhint="send" />
+      </Field>
+      <SendButton label={t("send")} sentLabel={t("sent")} onSend={send} ownError />
+      {onBack && <Button full disabled={locked} onClick={onBack}>{t("back")}</Button>}
+    </form>
   );
 }
 
-function CodeStep({ email, onChange }: { email: string; onChange: () => void }) {
+function CodeStep({ onChange }: { onChange: () => void }) {
+  const address = email.value.trim();
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -199,7 +267,11 @@ function CodeStep({ email, onChange }: { email: string; onChange: () => void }) 
     setBusy(true);
     setError("");
     try {
-      enter(await api.signIn<Me>("/api/auth/verify", { email: email.trim(), code: digits, lang: lang.value }));
+      const user = await api.signIn<Me>("/api/auth/verify", { email: address, code: digits, lang: lang.value });
+      // An account that has a name keeps it. If this fails, the welcome asks for the name.
+      if (joining.value && !user.name) await api.put("/api/me", { name: name.value.trim() }).catch(() => {});
+      offerPasskey.value = canUsePasskey.value === true;
+      enter(user);
     } catch (cause) {
       // Keep the digits when the code itself was not the problem, so one tap tries again.
       if (cause instanceof ApiFail && cause.code === "wrong_code") setCode("");
@@ -221,7 +293,7 @@ function CodeStep({ email, onChange }: { email: string; onChange: () => void }) 
     setResending(true);
     setError("");
     try {
-      await sendCode(email.trim());
+      await sendCode(address);
       setCode("");
       restart();
       toast(t("resent"));
@@ -238,7 +310,7 @@ function CodeStep({ email, onChange }: { email: string; onChange: () => void }) 
   };
 
   return (
-    <Frame title={t("codeTitle")} text={t("codeText", { email: email.trim() })}>
+    <Frame title={t("codeTitle")} text={t("codeText", { email: address })}>
       <form class="auth-actions" onSubmit={submit}>
         <Field label={t("code")} error={error}>
           <TextInput ref={input} class="input login-code" name="code" inputMode="numeric" autocomplete="one-time-code"
