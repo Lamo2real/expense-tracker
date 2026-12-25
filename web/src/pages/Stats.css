@@ -148,6 +148,9 @@
 .stats-track { grid-column: 1 / -1; height: 8px; overflow: hidden; border-radius: var(--r-full); background: var(--accent-soft); }
 .stats-track span { display: block; height: 100%; border-radius: inherit; background: var(--accent-ink); }
 .stats-categories .stats-track span { min-width: 4px; }
+.stats-behind { margin-top: var(--s5); }
+.stats-behind h3 { font-size: var(--t-m); }
+.stats-behind ul { margin-top: var(--s2); }
 .stats-quiet { margin-top: var(--s2); color: var(--muted); }
 
 /* More */
@@ -167,7 +170,8 @@
   line-height: 1.1; letter-spacing: -0.03em; white-space: nowrap;
 }
 .stats-block ul { margin-top: var(--s2); }
-.stats-block li + li { border-top: 1px solid var(--line); }
+.stats-save { justify-self: start; }
+:is(.stats-block, .stats-behind) li + li { border-top: 1px solid var(--line); }
 .stats-item, .stats-limit {
   display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: var(--s2) var(--s3);
   min-height: 60px; padding: var(--s3) 0;

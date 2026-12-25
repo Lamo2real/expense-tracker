@@ -1,6 +1,7 @@
 import { ApiFail } from "../../lib/api";
 import type { IconName } from "../../ui";
 import type { Person } from "../../lib/types";
+import { fold } from "../costs/logic";
 import { t } from "./copy";
 
 /** unsent: the invite mail failed. moved: no link is out, because the address changed or an earlier mail failed. */
@@ -24,6 +25,12 @@ export function statusOf(person: Person, mailFailed = false, now = Date.now()): 
 
 /** Someone who has just joined by themselves has not told us their name yet. */
 export const nameOf = (person: Person) => person.name || person.email;
+
+/** Every typed word is somewhere in the name or the address. */
+export function isFound(person: Person, query: string): boolean {
+  const text = fold(`${person.name} ${person.email}`);
+  return fold(query).split(/\s+/).every((word) => text.includes(word));
+}
 
 /** Forgives spaces and capitals, which phone keyboards like to add. */
 export const cleanEmail = (text: string) => text.replace(/\s/g, "").toLowerCase();

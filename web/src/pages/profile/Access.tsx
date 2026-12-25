@@ -1,5 +1,6 @@
 import { useState } from "preact/hooks";
 import { api, ApiFail } from "../../lib/api";
+import { inDesktopApp } from "../../lib/install";
 import { createPasskey } from "../../lib/passkey";
 import { logout, mutate } from "../../lib/store";
 import type { Me } from "../../lib/types";
@@ -100,6 +101,7 @@ function DeleteForm() {
       }}
     >
       <p>{t("deleteText")}</p>
+      {!inDesktopApp && <p>{t("deleteSave")}</p>}
       <Field label={t("deleteLabel", { word })} error={failed ? t("failed") : null}>
         <TextInput value={typed} onInput={setTyped} autocomplete="off" autocapitalize="characters" spellcheck={false} />
       </Field>
