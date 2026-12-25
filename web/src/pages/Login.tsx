@@ -8,6 +8,7 @@ import { signedIn } from "../lib/store";
 import type { Me } from "../lib/types";
 import { Button, Field, SendButton, TextInput, toast } from "../ui";
 import { codeDigits, looksLikeEmail } from "./auth/code";
+import { Contact } from "./contact/Contact";
 import { PhoneInstall } from "./install/PhoneInstall";
 import { canUsePasskey, offerPasskey, passkeyIcon, passkeyName } from "./auth/device";
 import { Frame } from "./auth/Frame";
@@ -127,7 +128,12 @@ export default function Login() {
   );
 }
 
-const Privacy = () => <Link class="auth-link login-privacy" href="/privacy">{t("privacy")}</Link>;
+const Privacy = () => (
+  <>
+    <Link class="auth-link login-privacy" href="/privacy">{t("privacy")}</Link>
+    <Contact />
+  </>
+);
 
 function Language() {
   const other = lang.value === "sv" ? "en" : "sv";

@@ -1,0 +1,6 @@
+.contact { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--s3); }
+.contact .icon { color: var(--accent-ink); }
+.contact a {
+  display: inline-flex; align-items: center; min-height: 48px; max-width: 100%;
+  font-weight: 600; text-decoration: underline; text-underline-offset: 0.25em; overflow-wrap: anywhere;
+}

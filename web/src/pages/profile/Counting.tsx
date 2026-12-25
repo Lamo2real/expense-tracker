@@ -4,6 +4,7 @@ import { Link } from "../../lib/router";
 import { mutate, state } from "../../lib/store";
 import type { Me } from "../../lib/types";
 import { toastFail } from "../../ui";
+import { Contact } from "../contact/Contact";
 import { t } from "./copy";
 
 export function Counting({ me }: { me: Me }) {
@@ -12,6 +13,7 @@ export function Counting({ me }: { me: Me }) {
       <h2 id="profile-counting">{t("privacy")}</h2>
       {me.role !== "owner" && <CountMe me={me} />}
       <Link class="profile-link" href="/privacy">{t("privacyLink")}</Link>
+      <Contact />
     </section>
   );
 }

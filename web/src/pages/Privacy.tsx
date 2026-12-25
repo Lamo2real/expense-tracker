@@ -1,6 +1,7 @@
 import { defineCopy } from "../lib/i18n";
 import { Link } from "../lib/router";
 import { Icon, type IconName } from "../ui";
+import { Contact } from "./contact/Contact";
 import { Frame } from "./auth/Frame";
 import "./Privacy.css";
 
@@ -54,6 +55,7 @@ export default function Privacy() {
           </li>
         ))}
       </ul>
+      <Contact />
     </Frame>
   );
 }
