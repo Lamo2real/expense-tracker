@@ -16,9 +16,9 @@ interface FrameProps {
 export function Frame({ title, text, corner, low, children }: FrameProps) {
   const heading = useRef<HTMLHeadingElement>(null);
 
-  // The button that opened this step is gone, so start reading from the title.
+  // The button that opened this step is gone, or only the page around it has the focus, so start reading from the title.
   useEffect(() => {
-    if (document.activeElement === document.body) heading.current?.focus({ preventScroll: true });
+    if (document.activeElement?.matches("body, main")) heading.current?.focus({ preventScroll: true });
     scrollTo(0, 0);
   }, []);
 

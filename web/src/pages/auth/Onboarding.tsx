@@ -21,7 +21,7 @@ const t = defineCopy({
     nameTitle: "Vad heter du?",
     name: "Ditt namn",
     passkeyTitle: "Slipp koder.",
-    passkeyText: "Nästa gång loggar du in med {name}.",
+    passkeyText: "Nästa gång loggar du in med {name}. Gör det bara på din egen enhet.",
     passkey: "Använd {name}",
     passkeyFailed: "Det gick inte. Försök igen eller tryck på Hoppa över.",
     incomeTitle: "Vad får du varje månad?",
@@ -51,7 +51,7 @@ const t = defineCopy({
     nameTitle: "What is your name?",
     name: "Your name",
     passkeyTitle: "Skip the codes.",
-    passkeyText: "Next time you sign in with {name}.",
+    passkeyText: "Next time you sign in with {name}. Only do this on your own device.",
     passkey: "Use {name}",
     passkeyFailed: "That did not work. Try again, or press Skip.",
     incomeTitle: "What do you get each month?",
@@ -165,7 +165,8 @@ function NameStep({ onDone }: { onDone: () => void }) {
 const passkeyProblem = (cause: unknown) =>
   cause instanceof ApiFail && ["cancelled", "passkey_failed"].includes(cause.code) ? t("passkeyFailed") : problem(cause);
 
-function PasskeyStep({ onDone }: { onDone: () => void }) {
+/** Also shown on its own, after a sign-in with a code. */
+export function PasskeyStep({ onDone }: { onDone: () => void }) {
   const { busy, error, save } = useSave(passkeyProblem);
   const add = () =>
     save(async () => {

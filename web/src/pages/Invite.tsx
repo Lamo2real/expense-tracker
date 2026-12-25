@@ -1,12 +1,13 @@
 import { useEffect, useState } from "preact/hooks";
 import { api, ApiFail } from "../lib/api";
-import { defineCopy, setLang } from "../lib/i18n";
+import { defineCopy, setLang, t as common } from "../lib/i18n";
 import { go } from "../lib/router";
 import { me, session, signedIn, start } from "../lib/store";
 import type { Lang, Me } from "../lib/types";
 import { Button, Skeleton } from "../ui";
+import { offerPasskey } from "./auth/device";
 import { Frame } from "./auth/Frame";
-import { Onboarding } from "./auth/Onboarding";
+import { Onboarding, PasskeyStep } from "./auth/Onboarding";
 import { problem } from "./auth/problem";
 import "./Invite.css";
 
@@ -94,12 +95,17 @@ export default function Invite() {
   // Without a link that works, someone who is signed in just continues.
   const user = me.value;
   useEffect(() => {
-    if (token || welcome || !user) return;
+    if (token || welcome || !user || (offerPasskey.value && user.onboarded)) return;
     if (user.onboarded) go("/", { replace: true });
-    else setWelcome(true);
-  }, [token, welcome, user]);
+    else {
+      offerPasskey.value = false; // the welcome asks
+      setWelcome(true);
+    }
+  }, [token, welcome, user, offerPasskey.value]);
 
   if (welcome && user) return <Onboarding key={user.id} />;
+  // The effect above sends them on.
+  if (!token && user?.onboarded && offerPasskey.value) return <PasskeyStep onDone={() => (offerPasskey.value = false)} />;
 
   if (error) return <Failed key="failed" text={problem(error)} onRetry={() => setError(null)} />;
   if (token && invitation) {
@@ -108,6 +114,7 @@ export default function Invite() {
   if (!token && session.value === "failed") {
     return <Failed key="failed" text={problem(new ApiFail("offline", 0))} onRetry={() => void start()} />;
   }
+  if (!token && session.value === "out" && offerPasskey.value) return <ToLogin />;
   if (!token && session.value === "out") {
     return (
       <Frame key="gone" title={t("goneTitle")} text={t("goneText")} low>
@@ -116,12 +123,21 @@ export default function Invite() {
     );
   }
   return (
-    <div class="invite-loading" role="status" aria-label={t("loading")}>
+    <div class="invite-loading" role="status" aria-label={token ? t("loading") : common("loading")}>
       <Skeleton width="70%" height="3.5rem" />
       <Skeleton width="90%" />
       <Skeleton width="60%" />
     </div>
   );
+}
+
+/** Signed out while Face ID or Touch ID was offered. No invite was opened, so it has nothing to say about one. */
+function ToLogin() {
+  useEffect(() => {
+    offerPasskey.value = false;
+    go("/login", { replace: true });
+  }, []);
+  return null;
 }
 
 interface HelloProps {
