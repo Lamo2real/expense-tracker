@@ -12,7 +12,7 @@ import { t as costsText } from "./costs/copy";
 import { costKey, termsAt } from "./costs/logic";
 import { Chart } from "./stats/Chart";
 import { t } from "./stats/copy";
-import { bars, type Behind, change, type Filter, inCategory, joinYears, type Kind, normalMonth, periodTotal, ranked } from "./stats/logic";
+import { bars, type Behind, change, type Filter, inCategory, joinYears, type Kind, normalMonth, periodTotal, ranked, usualFor } from "./stats/logic";
 import { Item, More } from "./stats/More";
 import { SaveYear } from "./stats/SaveYear";
 import { StatsTabs } from "./stats/Tabs";
@@ -82,24 +82,39 @@ function Select<T extends string>({ label, value, options, onChange }: {
   );
 }
 
-function Categories({ list, chosen, onChoose }: {
-  list: { category: Category; amount: number }[]; chosen: Category | null; onChoose: (category: Category | null) => void;
+function Categories({ list, usual, finished, chosen, onChoose }: {
+  list: { category: Category; amount: number }[];
+  usual: Map<Category, number> | null; // what each costs in a normal month; null when that says nothing
+  finished: boolean; // an unfinished month is not "less" than usual yet
+  chosen: Category | null; onChoose: (category: Category | null) => void;
 }) {
   const [all, setAll] = useState(false);
   const shown = list.filter((c, i) => all || i < SHORT_LIST || c.category === chosen);
+  const most = Math.max(...list.map((c) => Math.max(c.amount, usual?.get(c.category) ?? 0)));
   return (
     <>
       <ol class="stats-categories">
-        {shown.map(({ category, amount }) => (
-          <li key={category}>
+        {shown.map(({ category, amount }) => {
+          const normal = usual?.get(category);
+          // Whole kronor, so that the words and the amount never disagree.
+          const apart = normal === undefined ? 0 : Math.round((amount - normal) / 100);
+          return (
+          <li key={category} class={apart > 0 ? "stats-above" : undefined}>
             <button type="button" aria-pressed={category === chosen} onClick={() => onChoose(category === chosen ? null : category)}>
               <Icon name={category} />
               <span class="stats-category-name">{categoryName(category)}</span>
               <strong>{money(amount)}</strong>
-              <span class="stats-track"><span style={{ width: `${(amount / list[0]!.amount) * 100}%` }} /></span>
+              <span class="stats-track">
+                <span style={{ width: `${(amount / most) * 100}%` }} />
+                {normal !== undefined && normal > 0 && <i style={{ left: `${(normal / most) * 100}%` }} />}
+              </span>
+              {normal !== undefined && (apart > 0 || finished) && (
+                <small>{t(apart > 0 ? "aboveUsual" : apart < 0 ? "belowUsual" : "asUsual", { amount: money(Math.abs(apart) * 100) })}</small>
+              )}
             </button>
           </li>
-        ))}
+          );
+        })}
       </ol>
       {list.length > SHORT_LIST && (
         <button type="button" class="stats-text-button" aria-expanded={all} onClick={() => setAll(!all)}>
@@ -165,6 +180,8 @@ function Year({ now, data }: { now: State; data: State }) {
   const known = before ? joinYears(before, data) : data;
   const normal = normalMonth(known, before ? bars(known, filter) : all);
   const list = ranked(data, kind, period);
+  // Against the other months: compared with itself, a month is always as usual.
+  const usual = period && period <= current ? usualFor(known, list.map((c) => c.category), kind, period) : null;
   const behind = category && category !== "loans" ? inCategory(data, filter, period) : []; // a loan's months are not in the state
   const where = useRef<HTMLHeadingElement>(null);
   const clear = () => {
@@ -216,7 +233,8 @@ function Year({ now, data }: { now: State; data: State }) {
           selected={period} onSelect={setPeriod} period={{ name: title, ...chosen }} />
         <section class="stats-where">
           <h2 ref={where} tabIndex={-1}>{t("where")}</h2>
-          {list.length > 0 ? <Categories list={list} chosen={category} onChoose={setCategory} /> : <p class="stats-quiet">{t("nothing")}</p>}
+          {usual && list.length > 0 && <p class="stats-quiet">{t("usualHelp")}</p>}
+          {list.length > 0 ? <Categories list={list} usual={usual} finished={period !== current} chosen={category} onChoose={setCategory} /> : <p class="stats-quiet">{t("nothing")}</p>}
           {chosen.total === 0 && (category || kind !== "all") && (
             <button type="button" class="stats-text-button" onClick={clear}>{t("clear")}</button>
           )}

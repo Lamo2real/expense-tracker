@@ -1,6 +1,7 @@
 import { signal } from "@preact/signals";
 import type { ComponentType } from "preact";
 import { useEffect, useErrorBoundary, useRef, useState } from "preact/hooks";
+import { keepAnswer, syncBanks } from "./lib/bank";
 import { dayString, today } from "./lib/date";
 import { lang, t } from "./lib/i18n";
 import { go, Link, path } from "./lib/router";
@@ -70,6 +71,8 @@ async function openAdd(prepare: () => Promise<AddRequest> | AddRequest = () => (
   opening.value = false;
 }
 
+keepAnswer(); // before the address changes
+
 const offline = signal(!navigator.onLine);
 const TRY_AGAIN_MS = 15_000;
 
@@ -121,6 +124,12 @@ export function App() {
     });
   }, [nav]);
 
+  // Back from the bank, perhaps by way of the sign-in. Then, and at every start, new purchases are fetched.
+  useEffect(() => {
+    if (!nav) return;
+    void import("./pages/bank/finish").then(({ finishBank }) => finishBank()).then(() => syncBanks()).catch(() => {});
+  }, [nav]);
+
   useEffect(() => {
     let hiddenAt = Date.now();
     const update = () => {
@@ -148,7 +157,7 @@ export function App() {
     const visible = () => {
       if (document.hidden) hiddenAt = Date.now();
       else if (newDay()) return;
-      else if (Date.now() - hiddenAt > awayMs() && session.value === "in") void refresh();
+      else if (Date.now() - hiddenAt > awayMs() && session.value === "in") void refresh().then(() => syncBanks()).catch(() => {});
     };
     addEventListener("online", update);
     addEventListener("offline", update);

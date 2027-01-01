@@ -1,6 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { api } from "../lib/api";
+import { hasEnded } from "../lib/bank";
 import { dayString, today } from "../lib/date";
 import { categoryName, day, exactMoney, money, month } from "../lib/format";
 import { defineCopy, t as common } from "../lib/i18n";
@@ -9,6 +10,7 @@ import { state } from "../lib/store";
 import type { Budgets, Category, MonthTotal, Purchase, State } from "../lib/types";
 import { Button, Empty, Icon, ServiceLogo } from "../ui";
 import { addOpen } from "./add/open";
+import { t as bankText } from "./bank/copy";
 import { DetailSheet } from "./costs/DetailSheet";
 import { comingUp, type Cost, costKey, needsLastYear, type Payment, recurringCost } from "./costs/logic";
 import { PhoneInstall } from "./install/PhoneInstall";
@@ -170,6 +172,19 @@ function Suggestion({ kind }: { kind: "addIncome" | "addBudget" }) {
       <span>
         <strong>{t(kind)}</strong>
         <span>{t(`${kind}Text`)}</span>
+      </span>
+      <Icon name="chevron-right" />
+    </Link>
+  );
+}
+
+/** The law lets an approval last half a year at most. */
+function EndedBank({ bank }: { bank: string }) {
+  return (
+    <Link href="/profile#profile-banks" class="home-suggestion">
+      <span>
+        <strong>{bankText("homeEnded", { bank })}</strong>
+        <span>{bankText("homeEndedText")}</span>
       </span>
       <Icon name="chevron-right" />
     </Link>
@@ -345,11 +360,13 @@ export default function Home() {
     ...loans.map((item): Cost => ({ kind: "loan", item })),
     ...(latest ?? purchases).map((item): Cost => ({ kind: "purchase", item })),
   ];
+  const ended = data.banks?.find((bank) => hasEnded(bank.until));
   const open = (cost: Cost) => setOpenKey(costKey(cost));
 
   return (
     <div class="home">
       {waits ? <Waiting purchases={latest} /> : <PhoneInstall />}
+      {ended && <EndedBank bank={ended.bank} />}
       <Hero income={me.income} budgets={budgets} now={now} planned={planned} />
       {me.income === null ? <Suggestion kind="addIncome" /> : budgets.length === 0 && <Suggestion kind="addBudget" />}
       <div class="home-sections">

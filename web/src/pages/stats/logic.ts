@@ -60,10 +60,10 @@ export function periodTotal(all: Bar[], month: string | null, current: string) {
  * so a category bought once a year does not look like a monthly habit. Extra loan repayments are not normal and stay out.
  * Null until a month is finished.
  */
-export function normalMonth({ overview }: Year, all: Bar[]): { amount: number; count: number } | null {
+export function normalMonth({ overview }: Year, all: Bar[], without?: string): { amount: number; count: number } | null {
   const first = overview.months.findIndex((m) => m.total > 0);
   if (first < 0) return null;
-  const finished = all.slice(first).filter((b) => b.month < overview.current_month);
+  const finished = all.slice(first).filter((b) => b.month < overview.current_month && b.month !== without);
   if (finished.length === 0) return null;
   return { amount: Math.round(sum(finished.map((b) => b.total - b.extra)) / finished.length), count: finished.length };
 }
@@ -154,4 +154,15 @@ export function priceRises(recurring: Recurring[], month: string) {
     })
     .sort((a, b) => b.from.localeCompare(a.from))
     .slice(0, 5);
+}
+
+/** What each category costs in a normal month, without the one that is looked at. Null when there is no other finished month. */
+export function usualFor(year: Year, categories: Category[], kind: Kind, month: string): Map<Category, number> | null {
+  const usual = new Map<Category, number>();
+  for (const category of categories) {
+    const others = normalMonth(year, bars(year, { category, kind }), month);
+    if (!others) return null;
+    usual.set(category, others.amount);
+  }
+  return usual;
 }

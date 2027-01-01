@@ -148,6 +148,11 @@
 .stats-track { grid-column: 1 / -1; height: 8px; overflow: hidden; border-radius: var(--r-full); background: var(--accent-soft); }
 .stats-track span { display: block; height: 100%; border-radius: inherit; background: var(--accent-ink); }
 .stats-categories .stats-track span { min-width: 4px; }
+.stats-categories .stats-track { position: relative; overflow: visible; }
+.stats-track i { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--ink); }
+.stats-above .stats-track span { background: var(--burgundy); }
+.stats-categories small { grid-column: 1 / -1; color: var(--muted); font-size: var(--t-s); }
+.stats-above small { color: var(--burgundy); font-weight: 620; }
 .stats-behind { margin-top: var(--s5); }
 .stats-behind h3 { font-size: var(--t-m); }
 .stats-behind ul { margin-top: var(--s2); }

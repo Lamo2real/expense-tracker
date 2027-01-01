@@ -61,6 +61,8 @@ resource "aws_ssm_parameter" "secret" {
     OWNER_EMAIL_PARAM    = "/kolla/owner-email"
     GMAIL_USER_PARAM     = "/kolla/gmail-user"
     GMAIL_PASSWORD_PARAM = "/kolla/gmail-password"
+    BANK_APP_PARAM       = "/kolla/bank-app"
+    BANK_KEY_PARAM       = "/kolla/bank-key"
   }
 
   name             = each.value

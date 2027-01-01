@@ -61,11 +61,17 @@ export interface Overview {
   year: number; current_month: string; // months: Jan..Dec of the year; future months hold planned fixed costs
   months: MonthTotal[];
 }
-/** A payment the phone sent, which the person has not added yet. "tap": title is the shop, text the amount. "bank": a notification. */
+/**
+ * A payment that the person has not added yet. "tap": sent by the phone, title is the shop, text the amount. "bank": a
+ * notification. "account": from the bank itself, written like "tap".
+ */
 export interface Waiting {
-  id: string; from: "tap" | "bank"; title: string; text: string; date: string;
+  id: string; from: "tap" | "bank" | "account"; title: string; text: string; date: string;
   at: number; // seconds since 1970
+  category?: Category; // what the bank says it was, for shops that Kolla does not know
 }
+/** `until`: when the approval ends, in seconds since 1970, or 0 when the bank has ended it. */
+export interface LinkedBank { id: string; bank: string; until: number }
 /** GET /api/state: everything the app needs, in one call. */
 export interface State {
   me: Me; recurring: Recurring[]; loans: Loan[]; purchases: Purchase[]; // purchases of the year
@@ -73,6 +79,7 @@ export interface State {
   // Both are missing in a copy saved by an older version.
   waiting?: Waiting[]; // newest first
   phone?: "off" | "new" | "on"; // the phone's key: none, never used, used
+  banks?: LinkedBank[]; // missing for those who cannot connect a bank
 }
 
 /** Owner only. Never contains any financial field. */

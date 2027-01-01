@@ -44,6 +44,7 @@ export const t = defineCopy({
     table: "Visa som tabell",
 
     where: "Hit går pengarna",
+    usualHelp: "Strecket visar en vanlig månad.", aboveUsual: "{amount} mer än vanligt", belowUsual: "{amount} mindre än vanligt", asUsual: "Som vanligt",
     showAll: "Visa alla",
     showFewer: "Visa färre",
     nothing: "Inga kostnader här.",
@@ -133,6 +134,7 @@ export const t = defineCopy({
     table: "Show as a table",
 
     where: "Where the money goes",
+    usualHelp: "The line shows a normal month.", aboveUsual: "{amount} more than usual", belowUsual: "{amount} less than usual", asUsual: "As usual",
     showAll: "Show all",
     showFewer: "Show fewer",
     nothing: "No costs here.",

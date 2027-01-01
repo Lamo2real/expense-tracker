@@ -2,6 +2,7 @@ import { useEffect } from "preact/hooks";
 import { state } from "../lib/store";
 import { Access } from "./profile/Access";
 import { t } from "./profile/copy";
+import { Banks } from "./profile/Banks";
 import { Counting } from "./profile/Counting";
 import { Devices } from "./profile/Devices";
 import { Install } from "./profile/Install";
@@ -31,6 +32,7 @@ export default function Profile() {
         <Install />
         <Devices />
       </div>
+      <Banks banks={data.banks} />
       <PhonePayments phone={data.phone} role={me.role} />
       <You me={me} />
       <Limits data={data} />
