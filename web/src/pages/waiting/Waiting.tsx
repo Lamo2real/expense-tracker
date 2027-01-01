@@ -5,13 +5,14 @@ import { dayString, today } from "../../lib/date";
 import { categoryName, day, exactMoney } from "../../lib/format";
 import { readPayment } from "../../lib/payment";
 import { mutate, session, state } from "../../lib/store";
-import type { Purchase, Waiting as Item } from "../../lib/types";
-import { Button, ServiceLogo, Skeleton, toast, toastFail } from "../../ui";
+import type { Category, Purchase, Waiting as Item } from "../../lib/types";
+import { Button, Icon, ServiceLogo, Skeleton, toast, toastFail } from "../../ui";
 import { errorText } from "../add/copy";
 import { toastAdded } from "../add/form";
 import { addOpen } from "../add/open";
+import { type Ready, sortAll } from "./all";
 import { t } from "./copy";
-import { alreadyCounted, alreadyThere, cardChanged, isDoubleTap } from "./logic";
+import { alreadyCounted, alreadyThere, cardChanged, isDoubleTap, otherSum } from "./logic";
 import type { Match } from "./match";
 import { putBack, removed, setRemoved } from "./removed";
 import "./Waiting.css";
@@ -85,11 +86,95 @@ export function Waiting({ purchases }: { purchases: Purchase[] | null }) {
     };
   }, []);
 
+  const [busy, setBusy] = useState(false);
+  const [oneByOne, setOneByOne] = useState(false);
+  const { sorted, sorting } = useSorted(items, purchases, busy);
+  const all = oneByOne ? null : sorted;
+  const onAdd = async () => {
+    setBusy(true);
+    await addAll(sorted!.ready, sorted!.counted);
+    setBusy(false);
+  };
+  const onOne = () => {
+    cardChanged();
+    setOneByOne(true);
+    heading.current!.focus({ preventScroll: true }); // the button goes away
+  };
+
   return (
     <section class="waiting" aria-labelledby="waiting-title" ref={card}>
-      <h2 id="waiting-title" ref={heading} tabIndex={-1}>{items.length > 1 ? t("titleMany", { count: items.length }) : t("title")}</h2>
-      {purchases ? <Card item={first} others={items.slice(1)} purchases={purchases} /> : <CardSkeleton />}
+      <h2 id="waiting-title" ref={heading} tabIndex={-1}>
+        {all ? t("titleAll", { count: all.ready.length }) : items.length > 1 ? t("titleMany", { count: items.length }) : t("title")}
+      </h2>
+      {all ? <AddAll sorted={all} busy={busy} onAdd={onAdd} onOne={onOne} />
+        : sorting && !oneByOne ? <CardSkeleton />
+        : purchases ? <Card item={first} others={items.slice(1)} purchases={purchases} /> : <CardSkeleton />}
     </section>
+  );
+}
+
+const AT_ONCE = 6;
+
+/** Adds everything that is clear, and takes away what the totals have already. */
+export async function addAll(ready: Ready[], counted: Item[]) {
+  if (isDoubleTap()) return;
+  cardChanged();
+  const jobs = [
+    ...ready.map(({ item, purchase }) => ({ item, run: () => api.post("/api/purchases", { id: item.id, ...purchase, date: item.date }) })),
+    ...counted.map((item) => ({ item, run: () => api.del(`/api/waiting/${item.id}`) })),
+  ];
+  let added = 0;
+  let wrong: unknown = null; // one that is refused does not stop the others
+  const one = async ({ item, run }: (typeof jobs)[number]) => {
+    try {
+      await run();
+      setRemoved(item.id, true);
+      if (!counted.includes(item)) added++;
+    } catch (error) {
+      wrong ??= error;
+    }
+  };
+  await mutate(async () => {
+    for (let i = 0; i < jobs.length; i += AT_ONCE) await Promise.all(jobs.slice(i, i + AT_ONCE).map(one));
+  });
+  cardChanged();
+  if (wrong) fail(wrong);
+  else toast(t("addedAll", { count: added }));
+}
+
+type Sorted = Awaited<ReturnType<typeof sortAll>>;
+
+/** What can be added with one tap. Null while it is being sorted, and when there is only one or none. */
+function useSorted(items: Item[], purchases: Purchase[] | null, busy: boolean): { sorted: Sorted | null; sorting: boolean } {
+  const many = items.filter((item) => item.from === "account").length > 1;
+  const [found, setFound] = useState<Sorted | "failed" | null>(null);
+  const recurring = state.value?.recurring;
+  useEffect(() => {
+    if (busy || !many || !purchases) return;
+    let current = true;
+    const show = (next: Sorted | "failed") => { if (current) setFound(next); };
+    sortAll(items, purchases, recurring ?? []).then(show, () => show("failed"));
+    return () => { current = false; };
+  }, [items, purchases, recurring, busy, many]);
+  const sorted = found && found !== "failed" && found.ready.length > 1 && (many || busy) ? found : null;
+  return { sorted, sorting: many && !found };
+}
+
+/** For a bank that brings a month at once: one tap instead of fifty. */
+function AddAll({ sorted: { ready, counted }, busy, onAdd, onOne }: { sorted: Sorted; busy: boolean; onAdd: () => void; onOne: () => void }) {
+  const sums = new Map<Category, number>();
+  for (const { purchase } of ready) sums.set(purchase.category, (sums.get(purchase.category) ?? 0) + purchase.amount);
+  return (
+    <>
+      <ul class="waiting-all">
+        {[...sums].sort((a, b) => b[1] - a[1]).map(([category, sum]) => (
+          <li key={category}><Icon name={category} size={22} /><span>{categoryName(category)}</span><strong>{exactMoney(sum)}</strong></li>
+        ))}
+      </ul>
+      {counted.length > 0 && <p>{t(counted.length === 1 ? "countedOne" : "countedMany", { count: counted.length })}</p>}
+      <Button variant="cta" full busy={busy} onClick={onAdd}>{t("addAll", { count: ready.length })}</Button>
+      <button type="button" class="waiting-change" disabled={busy} onClick={onOne}>{t("oneByOne")}</button>
+    </>
   );
 }
 
@@ -103,9 +188,9 @@ function Card({ item, others, purchases }: { item: Item; others: Item[]; purchas
 
   useEffect(() => {
     let current = true;
-    const unknown: Match = { name: payment.name, service: null, category: null };
+    const unknown: Match = { name: payment.name, service: null, category: item.category ?? null };
     // The companies are many, so they are only fetched when something waits.
-    import("./match").then(({ matchPayment }) => matchPayment(payment, purchases)).catch(() => unknown)
+    import("./match").then(({ matchItem }) => matchItem(item, purchases)).catch(() => unknown)
       .then((match) => { if (current) setFound({ id: item.id, match }); });
     return () => { current = false; };
   }, [payment, purchases]);
@@ -135,6 +220,7 @@ function Card({ item, others, purchases }: { item: Item; others: Item[]; purchas
   const inKronor = foreign ? t("foreign", { amount: foreign }) : t("inKronor");
   const note = amount === null ? inKronor
     : !category ? t("what")
+    : otherSum(found.match, item.date, state.value?.recurring ?? []) ? t("otherSum", { name })
     : alreadyThere(item, amount, purchases, others) ? t("have", { amount: exactMoney(amount), when: dayOf(item.date, true) })
     : null;
 

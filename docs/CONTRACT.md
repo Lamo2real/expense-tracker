@@ -45,7 +45,7 @@ One function behind CloudFront `/api/*` (Lambda Function URL, AWS_IAM + OAC). En
   `increment(pk, sk, field, *, below)` (atomic counter), `move(old, new)` (delete and write in one step), `delete_all(pk, *, keep=None)`, `get_many(keys)` and `add(pk, sk, field)` (see the amendment on statistics and sign-in).
 - JSON answers of 1 KB or more are gzipped when the browser accepts it.
 - Router: `@route("POST", "/api/loans", auth="user"|"owner"|"key"|None)` on `def f(req) -> dict | Response`; `req.user` (dict: id,email,name,role,lang...), `req.json`, `req.params`, `req.query`, `req.host`, `req.ip`; `raise ApiError(status, code)`.
-- Table env `TABLE`; keys `pk`,`sk`,`gsi1pk`,`gsi1sk`, TTL `ttl`. Items: `U#<id>`/`PROFILE|REC#<id>|LOAN#<id>|BUY#<yyyy-mm-dd>#<id>|BUDGETS|KEY#<credid>|NET#<hash>|S#<session id>|SEEN#<yyyy-mm>|STARTED|BRANDQ#<hash of the search>|WAITKEY|WAIT#<id>` (`NET#`: networks the person has signed in from, hashed, 90 days; `BRANDQ#`: see live lookup below; `S#`, `SEEN#` and `STARTED`: see the amendment on statistics and sign-in; `WAITKEY`, `WAIT#`: see the amendment on payments from the phone); `EMAIL#<email>`/`USER`; `CRED#<credid>`/`USER`; `STATS`/`START|MONTH#<yyyy-mm>|SHOWN#<yyyy-mm>`; `INVITE#<sha256>`/`INVITE`; `CODE#<email>`/`<hash of the browser cookie>`; `CHAL#<id>`/`CHAL`; `RATE#<hash of the key>`/`RATE`.
+- Table env `TABLE`; keys `pk`,`sk`,`gsi1pk`,`gsi1sk`, TTL `ttl`. Items: `U#<id>`/`PROFILE|REC#<id>|LOAN#<id>|BUY#<yyyy-mm-dd>#<id>|BUDGETS|KEY#<credid>|NET#<hash>|S#<session id>|SEEN#<yyyy-mm>|STARTED|BRANDQ#<hash of the search>|WAITKEY|WAIT#<id>|BANK#<id>|BANKSTATE#<hash>|BANKTX#<id>|BANKCLOSE#<session>` (`NET#`: networks the person has signed in from, hashed, 90 days; `BRANDQ#`: see live lookup below; `S#`, `SEEN#` and `STARTED`: see the amendment on statistics and sign-in; `WAITKEY`, `WAIT#`: see the amendment on payments from the phone); `EMAIL#<email>`/`USER`; `CRED#<credid>`/`USER`; `STATS`/`START|MONTH#<yyyy-mm>|SHOWN#<yyyy-mm>`; `INVITE#<sha256>`/`INVITE`; `CODE#<email>`/`<hash of the browser cookie>`; `CHAL#<id>`/`CHAL`; `RATE#<hash of the key>`/`RATE`.
 - Env: `TABLE`, `OWNER_EMAIL_PARAM`, `GMAIL_USER_PARAM`, `GMAIL_PASSWORD_PARAM` (SSM SecureString names). Public host is header `x-app-host`, set by a CloudFront Function, never trusted from elsewhere.
 - **Tenant isolation**: every financial key is built from `req.user["id"]` only. No endpoint accepts a user id for financial data. Owner endpoints return `Person` only and `people.py` never reads financial items (deleting a person uses `delete_all`).
 
@@ -275,3 +275,20 @@ A payment with the company and sum of a subscription or bill that is due the sam
 - `POST /api/summaries` (no sign-in, `Origin` required) sends last month to everyone who is due, once. It answers `{sent, failed, left}`; call again while `left` is above 0. Only the 1st to the 5th. `.github/workflows/monthly-summary.yml` calls it.
 - A mail goes only to the person it is about. Gmail's copy in the sender's mailbox is removed over IMAP (never the owner's own), and while that does not work, nothing is sent to others.
 - `PUT /api/me {summary: false}` turns it off.
+
+## Amendment (binding): purchases from the bank
+`bank.py` reads accounts through Enable Banking, the licensed company between Kolla and the banks. It asks for account information only and never for payments.
+
+| Route (all `owner`) | Answer |
+|---|---|
+| `GET /api/banks` | `{banks: string[]}`, the Swedish banks that work now. 409 `bank_off` without a key |
+| `POST /api/banks/connect` `{bank}` | `{url}`, where the person approves. They come back to `/bank?code=&state=` |
+| `POST /api/banks/finish` `{code, state}` | `{bank}`. The state works once, within an hour, for the person who got it: 400 `bad_state`. 409 `no_accounts` when the account is not linked at Enable Banking |
+| `POST /api/banks/sync` | `{new}`. Each bank is asked at most every sixth hour, when the app opens |
+| `DELETE /api/banks/:id` | 204. Ends the approval at the bank too, and tries again later when that fails |
+
+- Booked purchases wait on Home as `from: "account"`, written like a payment from the phone, with `category` from the card networks' shop code. Incoming money and transfers between own accounts are left out. Their ids start with `ba4c`; `BANKTX#` remembers each for 400 days, so that none comes twice.
+- "Add all" takes only what is clear: known category, kronor, not there already, and no bill from the same company with another sum. What is under Every month with the same sum is removed from the waiting ones.
+- Saved: the bank's name, Enable Banking's ids and keyed hashes of account numbers. Never an account number, a balance or income.
+- **Only the owner.** Without a contract Enable Banking shows only accounts that the owner has linked there. Before others may use it: the contract, the privacy page, and the routes' `auth`.
+- `State.banks` is missing for those who cannot connect a bank, and while no key is stored.

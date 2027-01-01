@@ -238,3 +238,13 @@ invites. You need admin access. Try it once before you need it.
    ```
 
 It covers bills, subscriptions, loans, purchases and spending limits. Income, names and accounts are not touched.
+
+## Connect your bank (optional)
+
+Only the owner can use this. Without a contract, Enable Banking shows only the accounts you link there yourself.
+
+1. Sign in at <https://enablebanking.com/sign-in> and register an API application: **production**, a key made in the browser, redirect
+   URL `https://<your address>/bank`, and `https://<your address>/privacy` for both privacy and terms. A `.pem` file is saved in Downloads.
+2. On the application, choose "Activate by linking accounts" and link every account Kolla should read.
+3. Run `scripts/set-bank.sh ~/Downloads/<application id>.pem`. It tries the key before it saves it. Then delete the file.
+4. In Kolla: Profile, Your bank. The approval has to be renewed at least every 180 days; Kolla says when.

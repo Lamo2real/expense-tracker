@@ -1,6 +1,6 @@
 import { compact, findServices, serviceNamed, type Service } from "../../data/services";
-import type { Payment } from "../../lib/payment";
-import type { Category, Purchase } from "../../lib/types";
+import { type Payment, readPayment } from "../../lib/payment";
+import type { Category, Purchase, Waiting } from "../../lib/types";
 import { buyCategory } from "../add/logic";
 
 /** What was bought. A null category means that the person must choose. */
@@ -69,4 +69,10 @@ export async function matchPayment(payment: Shop, purchases: Purchase[]): Promis
   if (!company) return { name: readable(name), service: null, category: place };
   const chosen = newest(purchases, (p) => p.service === company.id)?.category;
   return { name: company.name, service: company.id, category: chosen ?? buyCategory(company.category) ?? place };
+}
+
+/** With the bank's own word for the kind of shop, when Kolla does not know it. */
+export async function matchItem(item: Waiting, purchases: Purchase[]): Promise<Match> {
+  const match = await matchPayment(readPayment(item), purchases);
+  return { ...match, category: match.category ?? item.category ?? null };
 }

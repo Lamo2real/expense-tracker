@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Category, MonthTotal, Purchase, Recurring } from "../../lib/types";
-import { bars, change, joinYears, normalMonth, periodTotal, priceRises, ranked, yearlySubscriptions } from "./logic";
+import { usualFor, bars, change, joinYears, normalMonth, periodTotal, priceRises, ranked, yearlySubscriptions } from "./logic";
 
 const buy = (date: string, amount: number, category: Category = "food"): Purchase =>
   ({ id: date + amount, name: "x", category, service: null, date, amount });
@@ -79,4 +79,15 @@ test("subscriptions per year and price rises use prices that have started", () =
   expect(priceRises([item], "2026-03")).toEqual([{ item, before: 100, after: 120, from: "2026-02" }]);
   const yearly: Recurring = { ...item, prices: [{ from: "2025-01", amount: 100, every: 1 }, { from: "2026-02", amount: 1000, every: 12 }] };
   expect(priceRises([yearly], "2026-03")).toEqual([]); // paid once a year now, which is not a rise
+});
+
+test("a month is compared with the other months, never with itself", () => {
+  const month = (ym: string, food: number) => ({ month: ym, total: food, fixed: 0, by_category: { food } });
+  const overview = { year: 2026, current_month: "2026-12", months: [month("2026-10", 300000), month("2026-11", 900000), month("2026-12", 0)] };
+  const purchases = [["2026-10-02", 300000], ["2026-11-02", 900000]].map(([date, amount], i) =>
+    ({ id: String(i), name: "ICA", category: "food", service: null, date, amount })) as never[];
+  expect(usualFor({ overview, purchases }, ["food"], "all", "2026-11")?.get("food")).toBe(300000);
+  expect(usualFor({ overview, purchases }, ["food"], "all", "2026-12")?.get("food")).toBe(600000);
+  const first = { ...overview, months: overview.months.slice(1) };
+  expect(usualFor({ overview: first, purchases }, ["food"], "all", "2026-11")).toBeNull();
 });

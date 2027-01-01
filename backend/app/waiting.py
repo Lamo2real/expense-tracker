@@ -12,12 +12,13 @@ from typing import Any
 
 from app.auth import _TURNING, _limit
 from app.counts import today
-from app.expenses import _date, _keep, _new_id, _pk
+from app.expenses import _category, _date, _keep, _new_id, _pk
 from app.http import ApiError, Request, hash_token, new_key, route
 from app.store import db
 
 MAX_WAITING = 50
 KEEP_SECONDS = 30 * 86400
+KEEP_ACCOUNT = 90 * 86400  # from the bank itself (bank.py), which Kolla asks for only once
 SAME_SECONDS = 60  # a phone can send one payment twice
 
 # Texts from a bank can hold more than the payment. Codes are not saved, and balances are taken out.
@@ -59,7 +60,7 @@ def add_waiting(req: Request) -> dict[str, Any]:
     saved = db.query(_pk(req), "WAIT#")
     if any(payment.items() <= item.items() and now - item["at"] < SAME_SECONDS for item in saved):
         return {}
-    if len(saved) >= MAX_WAITING:
+    if sum(item["from"] != "account" for item in saved) >= MAX_WAITING:
         raise ApiError(409, "too_many_items")
     # The id follows from the payment, so that two calls at the same moment write one item.
     waiting_id = hash_token(json.dumps([source, title, text, now // SAME_SECONDS]))[:16]
@@ -77,7 +78,7 @@ def put_back(req: Request) -> None:
     waiting_id = _new_id(req.params)
     _limit(f"waiting-back#{req.user['id']}", 60, 3600)
     source, title, text, at = (req.json.get(field) for field in ("from", "title", "text", "at"))
-    if source not in ("tap", "bank"):
+    if source not in ("tap", "bank", "account"):
         raise ApiError(400, "bad_from")
     if not isinstance(title, str) or not isinstance(text, str):
         raise ApiError(400, "bad_text")
@@ -85,15 +86,19 @@ def put_back(req: Request) -> None:
     if not (title or text) or (source == "bank" and _CODE.search(f"{title}\n{text}")):
         raise ApiError(400, "bad_text")
     now = int(time.time())
-    if type(at) is not int or not now - KEEP_SECONDS < at <= now:
+    keep = KEEP_ACCOUNT if source == "account" else KEEP_SECONDS
+    if type(at) is not int or not now - keep < at <= now:
         raise ApiError(400, "bad_at")
     item = {"id": waiting_id, "from": source, "title": title, "text": text, "date": _date(req.json, "date")}
+    if "category" in req.json:
+        item["category"] = _category(req.json)
 
     saved = db.query(_pk(req), "WAIT#")
-    if len(saved) >= MAX_WAITING and all(other["id"] != waiting_id for other in saved):
+    others = sum(other["from"] != "account" and other["id"] != waiting_id for other in saved)
+    if source != "account" and others >= MAX_WAITING:
         raise ApiError(409, "too_many_items")
     sk = f"WAIT#{waiting_id}"
-    db.put({"pk": _pk(req), "sk": sk} | item | {"at": at, "ttl": at + KEEP_SECONDS})
+    db.put({"pk": _pk(req), "sk": sk} | item | {"at": at, "ttl": at + keep})
     _keep(req, sk)
 
 

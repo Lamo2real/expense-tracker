@@ -123,13 +123,14 @@ export function readPayment({ from, title, text }: Pick<Waiting, "from" | "title
   const [head, body] = [title, text].map((words) => tidy(from === "bank" ? words.replace(WHEN, "") : words)) as [string, string];
   const top = takeSums(head);
   const main = takeSums(body);
-  const sums = [...top.sums, ...main.sums];
+  // The bank's own sum is exact. One in the title is a rate, or what a friend wrote.
+  const sums = from === "account" ? main.sums : [...top.sums, ...main.sums];
   const kronor = sums.filter((sum) => sum.kronor);
   // "Updated from 1 kr to 4 kr" costs 4 kr.
   const changed = new RegExp(`(?:from|från) ${SUM} (?:to|till) ${SUM}`, "i").test(main.rest);
   const sum = kronor.at(changed ? -1 : 0);
   const money = { amount: sum?.ore ?? null, foreign: sum ? null : sums[0]?.text ?? null };
-  if (from === "tap") return { ...money, name: cleanShop(head), written: shopOnly(head), person: false, skip: null };
+  if (from !== "bank") return { ...money, name: cleanShop(head), written: shopOnly(head), person: false, skip: null };
 
   const shop = shopIn(top.rest, main.rest).replace(HAPPENED, "");
   // The words of a shop's own name say nothing about the payment: "Retur Café".

@@ -19,3 +19,6 @@
   justify-self: center; min-height: 48px; margin: calc(-1 * var(--s2)) 0 calc(-1 * var(--s3)); padding: 0 var(--s4);
   font-weight: 620; text-decoration: underline; text-underline-offset: 0.25em;
 }
+.waiting-all li { display: flex; align-items: center; gap: var(--s3); min-height: 40px; }
+.waiting-all li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.waiting-all li strong { font-variant-numeric: tabular-nums; white-space: nowrap; }

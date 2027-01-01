@@ -104,6 +104,15 @@ def revoke_sessions(store: Store, user_id: str) -> None:
     store.update(f"U#{user_id}", "PROFILE", {"sessions_from": int(time.time()) + 1})
 
 
+def _end_banks(pk: str) -> None:
+    from app import bank  # it needs this file
+
+    try:
+        bank.end_all(pk)
+    except Exception as error:  # the approvals end by themselves too, and must not stop anyone from leaving
+        print(f"banks not ended: {type(error).__name__}")
+
+
 def delete_user(store: Store, user: Item) -> bool:
     """Remove a user and everything they saved. The profile goes last: if something fails on the way, the
     person is still in the owner's list, switched off, and can be deleted again. `deleting` also makes a
@@ -111,6 +120,7 @@ def delete_user(store: Store, user: Item) -> bool:
     pk = f"U#{user['id']}"
     store.update(pk, "PROFILE", {"status": "disabled", "deleting": True})
     delete_passkeys(store, user["id"])
+    _end_banks(pk)
     if user.get("invite"):
         store.delete(f"INVITE#{user['invite']}", "INVITE")
     store.delete_all(f"CODE#{user['email']}")
@@ -217,6 +227,7 @@ def _as_owner(user: Item) -> Item:
     for other in db.query_users():
         if other["role"] == "owner" and other["id"] != user["id"]:
             db.update(other["pk"], "PROFILE", {"role": "user"})
+            _end_banks(other["pk"])  # only the owner can have them, or end them
     if user["role"] == "owner":
         return user
     return db.update(user["pk"], "PROFILE", {"role": "owner"}) or user

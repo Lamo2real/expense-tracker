@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from typing import Any
 
-from app import auth, counts, loans
+from app import auth, config, counts, loans
 from app.auth import _limit, me_json
 from app.counts import today
 from app.http import ApiError, Request, key_works, route
@@ -41,11 +41,12 @@ def state(req: Request) -> dict[str, Any]:
     month = f"{now:%Y-%m}"
 
     # Side by side, and only the year that is shown: the time does not grow with the years of purchases.
-    with ThreadPoolExecutor(7) as pool:
+    with ThreadPoolExecutor(8) as pool:
         allowed = pool.submit(_limit, f"state#{req.user['id']}", 120, 60)
         found = [pool.submit(db.query, _pk(req), prefix) for prefix in ("REC#", "LOAN#", f"BUY#{year}-")]
         limits = pool.submit(db.get, _pk(req), "BUDGETS")
         from_phone = pool.submit(db.query, _pk(req), "WAIT")  # the payments, and the key that sends them
+        linked = pool.submit(_linked_banks, req)
         pool.submit(counts.seen, req.user, now)
     allowed.result()
     costs, owned_loans, purchases = ([_public(item) for item in query.result()] for query in found)
@@ -58,14 +59,37 @@ def state(req: Request) -> dict[str, Any]:
         "purchases": purchases,
         "budgets": budgets,
         "overview": overview(year, month, recurring, owned_loans, purchases),
+        **linked.result(),
     } | _phone(req.user, from_phone.result())
+
+
+def _linked_banks(req: Request) -> dict[str, Any]:
+    """Left out for those who cannot connect a bank: see bank.py."""
+    if req.user["role"] != "owner":
+        return {}
+    try:
+        if not config.bank_ready():
+            return {}
+    except Exception as error:  # the settings live in another service, and Kolla opens without them
+        print(f"bank settings failed: {type(error).__name__}")
+        return {}
+    banks = [
+        {"id": bank["sk"].removeprefix("BANK#"), "bank": bank["bank"], "until": bank["until"]}
+        for bank in db.query(_pk(req), "BANK#")
+    ]
+    return {"banks": banks}
 
 
 def _phone(user: Item, items: list[Item]) -> dict[str, Any]:
     """The payments that wait for a yes, newest first, and whether the phone is set up to send them."""
     key = next((item for item in items if item["sk"] == "WAITKEY"), None)
     fields = ("id", "from", "title", "text", "date", "at")
-    waiting = [{field: item[field] for field in fields} for item in items if item is not key]
+    waiting = [
+        {field: item[field] for field in fields}
+        | ({"category": item["category"]} if "category" in item else {})  # a guess from the bank
+        for item in items
+        if item is not key
+    ]
     return {
         "waiting": sorted(waiting, key=lambda item: item["at"], reverse=True),
         "phone": "off" if not key or not key_works(user, key) else "on" if key["used"] else "new",
